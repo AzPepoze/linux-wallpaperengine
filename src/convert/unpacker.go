@@ -1,10 +1,15 @@
-package main
+package convert
 
 import (
 	"encoding/binary"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"linux-wallpaperengine/src/utils"
 )
 
 type FileEntry struct {
@@ -25,8 +30,8 @@ func readPkgString(r io.Reader) (string, error) {
 	return string(buf), nil
 }
 
-func extractPkg(pkgPath, outputDir string) error {
-	Debug("Unpacker: Opening package %s", pkgPath)
+func ExtractPkg(pkgPath, outputDir string) error {
+	utils.Debug("Unpacker: Opening package %s", pkgPath)
 	f, err := os.Open(pkgPath)
 	if err != nil {
 		return err
@@ -37,13 +42,13 @@ func extractPkg(pkgPath, outputDir string) error {
 	if err != nil {
 		return err
 	}
-	Debug("Unpacker: Package Version: %s", version)
+	utils.Debug("Unpacker: Package Version: %s", version)
 
 	var fileCount uint32
 	if err := binary.Read(f, binary.LittleEndian, &fileCount); err != nil {
 		return err
 	}
-	Debug("Unpacker: File Count: %d", fileCount)
+	utils.Debug("Unpacker: File Count: %d", fileCount)
 
 	entries := make([]FileEntry, fileCount)
 	for i := uint32(0); i < fileCount; i++ {
@@ -58,7 +63,6 @@ func extractPkg(pkgPath, outputDir string) error {
 	}
 
 	dataStartPos, _ := f.Seek(0, io.SeekCurrent)
-	Debug("Unpacker: Data starts at offset %d", dataStartPos)
 	
 	if err := os.MkdirAll(outputDir, 0755); err != nil {
 		return err
@@ -66,7 +70,7 @@ func extractPkg(pkgPath, outputDir string) error {
 
 	for i, entry := range entries {
 		if i%10 == 0 || i == int(fileCount)-1 {
-			Debug("Unpacker: Extracting file %d/%d: %s", i+1, fileCount, entry.Name)
+			utils.Debug("Unpacker: Extracting file %d/%d: %s", i+1, fileCount, entry.Name)
 		}
 		destPath := filepath.Join(outputDir, entry.Name)
 		if err := os.MkdirAll(filepath.Dir(destPath), 0755); err != nil {
@@ -87,6 +91,40 @@ func extractPkg(pkgPath, outputDir string) error {
 		}
 	}
 
-	Debug("Unpacker: Extraction completed successfully")
+	utils.Debug("Unpacker: Extraction completed successfully")
 	return nil
+}
+
+func BulkConvertTextures(root string, outDir string) {
+	utils.Info("Starting bulk texture conversion in parallel...")
+	var convertedCount int32
+	var wg sync.WaitGroup
+
+	TextureOutDir = outDir
+	if outDir != "" {
+		os.MkdirAll(outDir, 0755)
+	}
+
+	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err == nil && !info.IsDir() && strings.HasSuffix(path, ".tex") {
+			wg.Add(1)
+			go func(p string) {
+				defer wg.Done()
+				_, err := LoadTexture(p)
+				if err != nil {
+					utils.Warn("Failed to convert %s: %v", p, err)
+				} else {
+					atomic.AddInt32(&convertedCount, 1)
+				}
+			}(path)
+		}
+		return nil
+	})
+
+	if err != nil {
+		utils.Error("Error walking through directory: %v", err)
+	}
+
+	wg.Wait()
+	utils.Info("Bulk conversion finished. Processed %d textures.", convertedCount)
 }

@@ -1,4 +1,4 @@
-package main
+package convert
 
 import (
 	"bytes"
@@ -8,13 +8,20 @@ import (
 	"image/png"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
+
+	"linux-wallpaperengine/src/utils"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/mauserzjeh/dxt"
 	"github.com/pierrec/lz4/v4"
 )
+
+// TextureOutDir is the directory where converted PNGs will be saved.
+// If empty, they will be saved in the same directory as the source .tex file.
+var TextureOutDir string
 
 func readInt(r io.Reader) uint32 {
 	var v uint32
@@ -34,8 +41,8 @@ func swapRB(pix []byte) {
 	}
 }
 
-func decodeTexToImage(path string) (image.Image, error) {
-	Debug("Decoding texture: %s", path)
+func DecodeTexToImage(path string) (image.Image, error) {
+	utils.Debug("Decoding texture: %s", path)
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -44,7 +51,7 @@ func decodeTexToImage(path string) (image.Image, error) {
 
 	magic1 := readString(f, 8)
 	f.Seek(1, io.SeekCurrent)
-	_ = readString(f, 8) // magic2
+	_ = readString(f, 8)
 	f.Seek(1, io.SeekCurrent)
 
 	if magic1 != "TEXV0005" {
@@ -53,12 +60,12 @@ func decodeTexToImage(path string) (image.Image, error) {
 
 	format := readInt(f)
 	f.Seek(4, io.SeekCurrent)
-	_ = readInt(f) // texW
-	_ = readInt(f) // texH
+	_ = readInt(f)
+	_ = readInt(f)
 	imgW := readInt(f)
 	imgH := readInt(f)
 
-	Debug("  Format: %d, Target Size: %dx%d", format, imgW, imgH)
+	utils.Debug("    Format: %d, Target Size: %dx%d", format, imgW, imgH)
 
 	readInt(f)
 	containerMagic := readString(f, 8)
@@ -89,7 +96,7 @@ func decodeTexToImage(path string) (image.Image, error) {
 			if i == 0 && j == 0 {
 				finalData := data
 				if isLZ4 {
-					Debug("  Decompressing LZ4: %d -> %d", dataSize, decompressedSize)
+					utils.Debug("    Decompressing LZ4: %d -> %d", dataSize, decompressedSize)
 					decodedLZ4 := make([]byte, decompressedSize)
 					if _, err := lz4.UncompressBlock(data, decodedLZ4); err != nil {
 						return nil, err
@@ -109,24 +116,31 @@ func decodeTexToImage(path string) (image.Image, error) {
 
 				switch {
 				case uint32(len(finalData)) == expectedRGBA:
-					Debug("  Type: RGBA")
+					utils.Debug("    Type: RGBA")
 					pix = finalData
-					swapRB(pix)
+					// swapRB(pix)
+					for k := 0; k < len(finalData); k += 4 {
+						opacity := pix[k+3]
+						pix[k] = opacity
+						pix[k+1] = opacity
+						pix[k+2] = opacity
+						pix[k+3] = opacity
+					}
 				case uint32(len(finalData)) == expectedDXT5 || format == 6:
-					Debug("  Type: DXT5")
+					utils.Debug("    Type: DXT5")
 					pix, err = dxt.DecodeDXT5(finalData, uint(mW), uint(mH))
 					if err != nil {
 						return nil, err
 					}
 					fixAlpha(pix, int(mW), int(mH))
 				case uint32(len(finalData)) == expectedDXT1 || format == 4 || format == 7:
-					Debug("  Type: DXT1")
+					utils.Debug("    Type: DXT1")
 					pix, err = dxt.DecodeDXT1(finalData, uint(mW), uint(mH))
 					if err != nil {
 						return nil, err
 					}
 				case format == 9 && uint32(len(finalData)) == expectedRGBA/4:
-					Debug("  Type: R8 (Grayscale/Mask)")
+					utils.Debug("    Type: R8 (Grayscale/Mask)")
 					pix = make([]byte, mW*mH*4)
 					for k := 0; k < int(mW*mH); k++ {
 						val := finalData[k]
@@ -136,19 +150,24 @@ func decodeTexToImage(path string) (image.Image, error) {
 						pix[k*4+3] = 255
 					}
 				case format == 8 && uint32(len(finalData)) == expectedRGBA/2:
-					Debug("  Type: RG88")
-					pix = make([]byte, mW*mH*4)
-					for k := 0; k < int(mW*mH); k++ {
-						pix[k*4] = finalData[k*2]
-						pix[k*4+1] = finalData[k*2+1]
-						pix[k*4+2] = 0
-						pix[k*4+3] = 255
+					utils.Debug("    Type: RG88")
+					numPixels := int(mW) * int(mH)
+					pix = make([]byte, numPixels*4)
+
+					for i := 0; i < numPixels; i++ {
+						lum := finalData[i*2+1] // Byte 2: Opacity
+
+						// Write 4 bytes to destination
+						pix[i*4+0] = lum // R
+						pix[i*4+1] = lum // G
+						pix[i*4+2] = lum // B
+						pix[i*4+3] = lum // A
 					}
 				default:
-					return nil, fmt.Errorf("unsupported format %d with size %d (Expected RGBA: %d, DXT5: %d, DXT1: %d)", format, len(finalData), expectedRGBA, expectedDXT5, expectedDXT1)
+					return nil, fmt.Errorf("unsupported format %d with size %d", format, len(finalData))
 				}
 
-				Debug("  Successfully decoded: %s", path)
+				utils.Debug("    Successfully decoded: %s", path)
 				rgbaImg := &image.RGBA{
 					Pix:    pix,
 					Stride: int(mW * 4),
@@ -166,30 +185,21 @@ func fixAlpha(pix []byte, width, height int) {
 		alphaThreshold = 200
 		edgeThreshold  = 2
 	)
-
 	stride := width * 4
-
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
 			idx := (y*width + x) * 4
 			alpha := pix[idx+3]
-
 			if alpha > alphaThreshold {
 				pix[idx+3] = 255
 				continue
 			}
-
 			pix[idx+3] = 0
-
 			if x == 0 || x == width-1 || y == 0 || y == height-1 {
 				continue
 			}
-
-			left := pix[idx-4+3]
-			right := pix[idx+4+3]
-			up := pix[idx-stride+3]
-			down := pix[idx+stride+3]
-
+			left, right := pix[idx-4+3], pix[idx+4+3]
+			up, down := pix[idx-stride+3], pix[idx+stride+3]
 			if (left > edgeThreshold && right > edgeThreshold) || (up > edgeThreshold && down > edgeThreshold) {
 				pix[idx+3] = 255
 			}
@@ -197,21 +207,28 @@ func fixAlpha(pix []byte, width, height int) {
 	}
 }
 
-func loadTexture(path string) (*ebiten.Image, error) {
-	pngPath := strings.TrimSuffix(path, ".tex") + ".png"
+func LoadTexture(path string) (*ebiten.Image, error) {
+	var pngPath string
+	if TextureOutDir != "" {
+		base := filepath.Base(path)
+		pngPath = filepath.Join(TextureOutDir, strings.TrimSuffix(base, ".tex")+".png")
+	} else {
+		pngPath = strings.TrimSuffix(path, ".tex") + ".png"
+	}
+
 	if _, err := os.Stat(pngPath); err == nil {
 		img, _, err := ebitenutil.NewImageFromFile(pngPath)
 		return img, err
 	}
 
-	img, err := decodeTexToImage(path)
+	img, err := DecodeTexToImage(path)
 	if err != nil {
 		return nil, err
 	}
 
 	if f, err := os.Create(pngPath); err == nil {
 		if err := png.Encode(f, img); err != nil {
-			Warn("Failed to encode PNG %s: %v", pngPath, err)
+			utils.Warn("Failed to encode PNG %s: %v", pngPath, err)
 			f.Close()
 			os.Remove(pngPath)
 		} else {
