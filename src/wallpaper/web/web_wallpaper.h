@@ -28,6 +28,7 @@ class WebWallpaper : public Scene2DWallpaper {
    private:
     void pollChild();
     void pollDmaBuf();
+    bool firstPaintedFrame();
     const char* activeFrameTransport() const;
     void stopChild();
 

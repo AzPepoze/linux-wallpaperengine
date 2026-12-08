@@ -109,5 +109,15 @@ int main() {
     CHECK(web_renderer::entryDirectoryPath("/index.html") == "/");
     CHECK(web_renderer::entryDirectoryPath("/wallpapers/x/index.html5") == "/wallpapers/x/index.html5");
 
+    // Published-but-unpresented frames are RGB-black with alpha set; painted frames are not.
+    const uint8_t unpresented[] = {0, 0, 0, 255, 0, 0, 0, 255};
+    CHECK(!web_renderer::frameHasVisiblePixels(unpresented, sizeof(unpresented)));
+    CHECK(!web_renderer::frameHasVisiblePixels(unpresented, 0));
+    CHECK(!web_renderer::frameHasVisiblePixels(nullptr, 0));
+    const uint8_t painted[] = {0, 0, 0, 255, 0, 0, 1, 255};
+    CHECK(web_renderer::frameHasVisiblePixels(painted, sizeof(painted)));
+    const uint8_t blue_only[] = {9, 0, 0, 0};
+    CHECK(web_renderer::frameHasVisiblePixels(blue_only, sizeof(blue_only)));
+
     return test::finish("web renderer shared checks");
 }

@@ -32,6 +32,17 @@ RenderEvent decodeInput(const WebInputMessage& msg);
 // is the project root and History calls targeting the base URL stay on the document origin.
 std::string entryDirectoryPath(const std::string& html_path);
 
+// True when any pixel has a nonzero color channel. Alpha is ignored: a frame published before the
+// page presents its first content is RGB-black with alpha set, so this separates published from painted.
+// Header-inline because the host links no web_renderer_shared.cpp (both sides include this header).
+inline bool frameHasVisiblePixels(const uint8_t* pixels, size_t size) {
+    if (!pixels) return false;
+    for (size_t i = 0; i + 2 < size; i += 4) {
+        if (pixels[i] || pixels[i + 1] || pixels[i + 2]) return true;
+    }
+    return false;
+}
+
 // Copies a BGRA8 frame under the buffer mutex; flip_y fixes bottom-up GL readbacks.
 bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, uint32_t height, bool flip_y = false);
 
