@@ -103,5 +103,11 @@ int main() {
     CHECK(strcmp(webTransportName(WebTransport::DmaBuf), "dma-buf") == 0);
     CHECK(strcmp(webTransportName(WebTransport::Auto), "auto") == 0);
 
+    CHECK(web_renderer::entryDirectoryPath("/wallpapers/x/index.html") == "/wallpapers/x/");
+    CHECK(web_renderer::entryDirectoryPath("/wallpapers/x/main.html") == "/wallpapers/x/main.html");
+    CHECK(web_renderer::entryDirectoryPath("index.html") == "index.html");
+    CHECK(web_renderer::entryDirectoryPath("/index.html") == "/");
+    CHECK(web_renderer::entryDirectoryPath("/wallpapers/x/index.html5") == "/wallpapers/x/index.html5");
+
     return test::finish("web renderer shared checks");
 }

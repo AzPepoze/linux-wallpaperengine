@@ -96,6 +96,14 @@ RenderEvent decodeInput(const WebInputMessage& msg) {
     return event;
 }
 
+std::string entryDirectoryPath(const std::string& html_path) {
+    const std::string name = "index.html";
+    if (html_path.size() > name.size() && html_path.compare(html_path.size() - name.size(), name.size(), name) == 0 &&
+        html_path[html_path.size() - name.size() - 1] == '/')
+        return html_path.substr(0, html_path.size() - name.size());
+    return html_path;
+}
+
 bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, uint32_t height, bool flip_y) {
     if (!frame || !bgra || width == 0 || height == 0) return false;
     if (frame->width != width || frame->height != height) return false;

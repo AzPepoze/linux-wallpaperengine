@@ -35,7 +35,7 @@ QuickWebView createQuickWebView(QQuickWindow& window, const std::string& html_pa
     view.engine = std::make_unique<QQmlEngine>();
     view.component = std::make_unique<QQmlComponent>(view.engine.get());
 
-    const QString url = QUrl::fromLocalFile(QString::fromStdString(html_path)).toString();
+    const QString url = QUrl::fromLocalFile(QString::fromStdString(entryDirectoryPath(html_path))).toString();
     view.component->setData(QStringLiteral("import QtQuick\nimport QtWebEngine\n"
                                            "WebEngineView { width: %1; height: %2; url: \"%3\"\n"
                                            "  backgroundColor: \"#000000\"\n"
@@ -59,6 +59,10 @@ QuickWebView createQuickWebView(QQuickWindow& window, const std::string& html_pa
     view.item->setHeight(window.height());
     view.item->setFocus(true);
     return view;
+}
+
+bool quickViewLoaded(const QuickWebView& view) {
+    return view.item && view.item->property("loadProgress").toInt() >= 100;
 }
 
 void renderQuickFrame(QQuickRenderControl& control) {
