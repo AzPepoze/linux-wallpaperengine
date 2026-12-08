@@ -205,7 +205,7 @@ target("linux-wallpaperengine")
     add_ldflags("-rdynamic", {force = true})
 
     local web_helper_sources =
-        "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp"
+        "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp|wallpaper/web/web_local_server.cpp"
     if is_mode("debug", "asan", "ubsan") then
         add_files("src/**.cpp" .. web_helper_sources .. "|shared/graphics/diagnostics/**.cpp" ..
                       "|wallpaper/2d/layers/text/text_raster.cpp" .. plugin_exclude)
@@ -240,7 +240,7 @@ if has_config("web") then
         add_files("src/wallpaper/web/web_renderer_main.cpp", "src/wallpaper/web/web_widget_backend.cpp",
                   "src/wallpaper/web/web_render_control.cpp", "src/wallpaper/web/web_vulkan_backend.cpp",
                   "src/wallpaper/web/web_quick_view.cpp", "src/wallpaper/web/web_dmabuf_ipc.cpp",
-                  "src/wallpaper/web/web_renderer_shared.cpp")
+                  "src/wallpaper/web/web_renderer_shared.cpp", "src/wallpaper/web/web_local_server.cpp")
         add_includedirs("src")
         add_packages("pkgconfig::Qt6WebEngineWidgets", "pkgconfig::Qt6WebEngineQuick", "vulkan-headers")
         add_syslinks("pthread", "dl", "vulkan")

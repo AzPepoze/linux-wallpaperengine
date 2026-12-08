@@ -146,7 +146,7 @@ RenderControlBackend::~RenderControlBackend() {
     delete impl_;
 }
 
-bool RenderControlBackend::start(const std::string& html_path, const std::string& user_properties_json, int ctrl_fd) {
+bool RenderControlBackend::start(const std::string& entry_url, const std::string& user_properties_json, int ctrl_fd) {
     Impl& d = *impl_;
 
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
@@ -184,7 +184,7 @@ bool RenderControlBackend::start(const std::string& html_path, const std::string
     }
     d.gl->glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
-    d.view = createQuickWebView(*d.window, html_path, user_properties_json, static_cast<int>(d.fps));
+    d.view = createQuickWebView(*d.window, entry_url, user_properties_json, static_cast<int>(d.fps));
     if (!d.view.item) return false;
 
     d.timer = std::make_unique<QTimer>();

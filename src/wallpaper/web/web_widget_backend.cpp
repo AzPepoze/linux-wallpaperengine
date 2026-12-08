@@ -35,7 +35,7 @@ WidgetBackend::~WidgetBackend() {
     delete view_;
 }
 
-bool WidgetBackend::start(const std::string& html_path, const std::string& user_properties_json, int ctrl_fd) {
+bool WidgetBackend::start(const std::string& entry_url, const std::string& user_properties_json, int ctrl_fd) {
     view_ = new QWebEngineView();
     view_->page()->setBackgroundColor(Qt::black);
     view_->resize(static_cast<int>(width_), static_cast<int>(height_));
@@ -54,7 +54,7 @@ bool WidgetBackend::start(const std::string& html_path, const std::string& user_
     view_->setAttribute(Qt::WA_DontShowOnScreen, true);
     view_->show();
     QObject::connect(view_, &QWebEngineView::loadFinished, view_, [this](bool) { loaded_ = true; });
-    view_->setUrl(QUrl::fromLocalFile(QString::fromStdString(entryDirectoryPath(html_path))));
+    view_->setUrl(QUrl(QString::fromStdString(entry_url)));
 
     render_timer_ = new QTimer();
     render_timer_->setInterval(static_cast<int>(1000 / (fps_ > 0 ? fps_ : 60)));
