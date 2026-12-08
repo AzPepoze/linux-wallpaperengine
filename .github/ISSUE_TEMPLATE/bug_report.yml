@@ -1,0 +1,62 @@
+name: Bug report
+description: Something is broken or renders wrong
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Fill in what you can — short and concrete beats long.
+        Remove personal data (home paths, usernames, tokens) from anything you paste.
+
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: A short description of the problem.
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: |
+        1. The command you ran (remove personal paths)
+        2. What you did next
+        3. What happened
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Expected behavior
+      description: What should have happened instead?
+    validations:
+      required: true
+
+  - type: dropdown
+    attributes:
+      label: Display server / compositor
+      options:
+        - Wayland (Hyprland)
+        - Wayland (KDE Plasma)
+        - Wayland (GNOME)
+        - Wayland (other wlroots-based)
+        - X11
+        - Not sure / other
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Version and distro
+      description: "Output of `linux-wallpaperengine --version`, and your distro. Example: `0.x (dev @abc1234), Arch Linux`"
+
+  - type: input
+    attributes:
+      label: Wallpaper
+      description: Steam Workshop ID, if the bug only happens with one wallpaper. Leave empty otherwise.
+
+  - type: textarea
+    attributes:
+      label: Logs or screenshots
+      description: Relevant log output or a screenshot. Trim it to the useful part and remove personal data.
