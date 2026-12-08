@@ -109,6 +109,52 @@ void checkConcurrentRaster(const TextRasterRequest& request) {
     }
 }
 
+// Unlimited width and no authored size, so the raster width is the measured text width.
+TextRasterResult rasterUnlimited(const std::string& font_path, const std::string& text) {
+    TextRasterRequest request = makeRequest(font_path, text);
+    request.config.size = {0.0f, 0.0f};
+    TextRasterResult result;
+    CHECK(rasterizeText(request, result));
+    return result;
+}
+
+// Runs of spaces are spacing, so wider runs must measure wider on a single line.
+void checkSpaceRuns(const std::string& font_path) {
+    const TextRasterResult one_space = rasterUnlimited(font_path, "( )");
+    const TextRasterResult two_spaces = rasterUnlimited(font_path, "(  )");
+    const TextRasterResult four_spaces = rasterUnlimited(font_path, "(    )");
+    CHECK(one_space.height == four_spaces.height);
+    CHECK(two_spaces.width > one_space.width);
+    CHECK(four_spaces.width > two_spaces.width);
+
+    const TextRasterResult no_space = rasterUnlimited(font_path, "ab");
+    const TextRasterResult single = rasterUnlimited(font_path, "a b");
+    const TextRasterResult double_space = rasterUnlimited(font_path, "a  b");
+    CHECK(single.width > no_space.width);
+    CHECK(double_space.width > single.width);
+
+    const TextRasterResult indented = rasterUnlimited(font_path, "  a");
+    const TextRasterResult plain_a = rasterUnlimited(font_path, "a");
+    CHECK(indented.width > plain_a.width);
+}
+
+// At a wrap point the space run is dropped: no trailing space on line one, none leading line two.
+void checkWrappedSpaces(const std::string& font_path) {
+    const TextRasterResult first_line = rasterUnlimited(font_path, "aa  bb");
+    TextRasterRequest wrapped = makeRequest(font_path, "aa  bb cc");
+    wrapped.config.size = {0.0f, 0.0f};
+    wrapped.config.limit_width = true;
+    wrapped.config.maxwidth = (float)first_line.width / first_line.pixel_scale;
+    TextRasterResult result;
+    CHECK(rasterizeText(wrapped, result));
+
+    const TextRasterResult two_lines = rasterUnlimited(font_path, "aa  bb\ncc");
+    CHECK(result.width == two_lines.width);
+    CHECK(result.height == two_lines.height);
+    CHECK(result.height > first_line.height);
+    CHECK(result.pixels == two_lines.pixels);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -142,6 +188,9 @@ int main(int argc, char** argv) {
     checkRaster("opaque", opaque);
     checkCrop("opaque", opaque);
     checkConcurrentRaster(opaque);
+
+    checkSpaceRuns(font_path);
+    checkWrappedSpaces(font_path);
 
     return test::finish("text raster tests");
 }
