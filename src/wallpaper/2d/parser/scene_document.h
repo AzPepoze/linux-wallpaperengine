@@ -166,10 +166,15 @@ struct LightObjectDocument {
     std::array<float, 3> color = {1.0f, 1.0f, 1.0f};
     float intensity = 1.0f;
     float radius = 0.0f;
+    // SceneScripts driving the fields above, when authored as property objects.
+    ScriptedValue color_script, intensity_script, radius_script;
 };
 
-// One visible point light, resolved at parse time; the legacy shader arrays hold four.
+// One visible point light; the legacy shader arrays hold four.
+// `origin` is the world position resolved from authored values at parse time; `object_id`
+// lets the renderer recompute it from the live scene tree (script-driven parents included).
 struct ScenePointLightDocument {
+    uint32_t object_id = 0;
     std::array<float, 3> origin = {0.0f, 0.0f, 0.0f};
     std::array<float, 3> color = {1.0f, 1.0f, 1.0f};
     float intensity = 1.0f;

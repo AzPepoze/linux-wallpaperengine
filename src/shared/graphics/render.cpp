@@ -15,6 +15,7 @@
 #include "shared/core/logger.h"
 #include "sokol_glue.h"
 #include "texture_size.h"
+#include "wallpaper/2d/tree/scene_tree.h"
 
 using render_internal::kFirstWallpaperBlendMode;
 using render_internal::kLastWallpaperBlendMode;
@@ -26,9 +27,49 @@ const GfxSampler& spriteSampler(const renderer_t* r, bool attachment, bool repea
     if (nearest) return wrap ? r->smp_nearest_repeat : r->smp_nearest_clamp;
     return wrap ? r->smp_repeat : r->smp_clamp;
 }
+
+// Live world origin of a scene object: SceneTree::worldTransform's chain (attachment, then local,
+// innermost first) applied to the origin, without allocating. False when the chain is broken or cyclic.
+bool liveWorldOrigin(const SceneTree* tree, uint32_t id, float out[3]) {
+    if (!tree || id == 0) return false;
+    const SceneTreeNode* chain[256];
+    size_t count = 0;
+    for (const SceneTreeNode* node = tree->find(id); node;) {
+        for (size_t i = 0; i < count; ++i)
+            if (chain[i]->id == node->id) return false;
+        if (count >= sizeof(chain) / sizeof(chain[0])) return false;
+        chain[count++] = node;
+        node = node->parent_id ? tree->find(node->parent_id) : nullptr;
+    }
+    if (count == 0) return false;
+
+    vec4 point = {0.0f, 0.0f, 0.0f, 1.0f};
+    for (size_t i = 0; i < count; ++i) {
+        mat4x4 local;
+        if (!tree->localTransform(chain[i]->id, local)) return false;
+        vec4 moved;
+        mat4x4_mul_vec4(moved, local, point);
+        memcpy(point, moved, sizeof(point));
+        if (i + 1 < count && !chain[i]->attachment.empty()) {
+            const auto& transforms = chain[i + 1]->attachment_transforms;
+            const auto attachment = transforms.find(chain[i]->attachment);
+            if (attachment != transforms.end()) {
+                mat4x4 matrix;
+                memcpy(matrix, attachment->second.data(), sizeof(mat4x4));
+                mat4x4_mul_vec4(moved, matrix, point);
+                memcpy(point, moved, sizeof(point));
+            }
+        }
+    }
+    out[0] = point[0];
+    out[1] = point[1];
+    out[2] = point[2];
+    return true;
+}
 }  // namespace
 
-void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneGeneralDocument& general) {
+void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneGeneralDocument& general,
+                         const SceneTree* scene_tree) {
     for (int i = 0; i < 4; ++i) {
         out.lights_position[i][0] = out.lights_position[i][1] = out.lights_position[i][2] = out.lights_position[i][3] =
             0.0f;
@@ -37,8 +78,11 @@ void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneG
     }
     for (int i = 0; i < general.point_light_count && i < 4; ++i) {
         const wallpaper_engine::ScenePointLightDocument& light = general.point_lights[i];
+        // Live tree position wins (scripts move parents and lights); the parsed origin is the fallback.
+        float origin[3] = {light.origin[0], light.origin[1], light.origin[2]};
+        liveWorldOrigin(scene_tree, light.object_id, origin);
         for (int channel = 0; channel < 3; ++channel) {
-            out.lights_position[i][channel] = light.origin[channel];
+            out.lights_position[i][channel] = origin[channel];
             out.lights_color_radius[i][channel] = light.color[channel] * light.intensity;
         }
         // Authored attenuation divides by the radius; a missing radius must not divide by zero.
@@ -112,7 +156,7 @@ void renderer_draw_sprite(EngineContext& ctx, renderer_t* r, sg_image img, sg_vi
         builtin.light_skylight_color[1] = ctx.scene.general.skylight_color[1];
         builtin.light_skylight_color[2] = ctx.scene.general.skylight_color[2];
         builtin.light_skylight_color[3] = 1.0f;
-        fill_builtin_lights(builtin, ctx.scene.general);
+        fill_builtin_lights(builtin, ctx.scene.general, ctx.scene.scene_tree);
 
         // Slot 0 is always the current effect input view.
         r->bind.views[0] = main_view;

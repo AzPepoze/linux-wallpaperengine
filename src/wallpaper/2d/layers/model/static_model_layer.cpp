@@ -75,7 +75,7 @@ void fillFrameBuiltins(const EngineContext& ctx, builtin_uniforms_t& out) {
     }
     out.light_ambient_color[3] = 1.0f;
     out.light_skylight_color[3] = 1.0f;
-    fill_builtin_lights(out, ctx.scene.general);
+    fill_builtin_lights(out, ctx.scene.general, ctx.scene.scene_tree);
 }
 
 void sceneCamera(const EngineContext& ctx, PerspectiveCamera& out) {

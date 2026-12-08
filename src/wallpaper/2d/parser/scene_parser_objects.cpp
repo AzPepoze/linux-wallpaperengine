@@ -80,6 +80,9 @@ void parseLightFields(const cJSON* object, LightObjectDocument& light) {
     parseVec(member(object, "color"), light.color.data(), 3);
     parseFloat(member(object, "intensity"), light.intensity);
     parseFloat(member(object, "radius"), light.radius);
+    readScript(member(object, "color"), light.color_script);
+    readScript(member(object, "intensity"), light.intensity_script);
+    readScript(member(object, "radius"), light.radius_script);
 }
 // `alpha` is either a number or an animated property: a fallback `value` plus keyframes under `animation`.
 void parseImageAlpha(const cJSON* alpha, ImageObjectDocument& image) {
