@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Audit scene schema fields in a wallpaper corpus against engine use in src/."""
+"""Audit scene schema fields in a wallpaper corpus against engine use in src/.
+
+Writes a Markdown page with coverage tables and a declare-style
+schema declaration of the Wallpaper Engine data format.
+"""
 
 import argparse
 import json
@@ -56,6 +60,24 @@ WORD_RE = re.compile(r"[A-Za-z0-9_]+")
 WORD_FULL_RE = re.compile(r"[A-Za-z0-9_]+\Z")
 QUOTED_RE = re.compile(r'"([^"\n]*)"')
 PARSER_LITERAL_RE = re.compile(r'"([a-z][a-z0-9_]{2,})"')
+VEC_VALUE_RE = re.compile(r"^-?\d+(\.\d+)?( -?\d+(\.\d+)?){1,3}$")
+
+CATEGORY_ORDER = ["scene", "project", "models", "materials", "effects", "other"]
+ROOT_INTERFACE_NAMES = {
+    "scene": "Scene",
+    "project": "Project",
+    "models": "Model",
+    "materials": "Material",
+    "effects": "Effect",
+    "other": "Other",
+}
+BOUND_CHILD_KEYS = {"user", "value", "script", "scriptproperties", "animation"}
+TRUNCATION_TYPES = {
+    "constantshadervalues": "{ [key: string]: unknown }",
+    "scriptproperties": "{ [key: string]: unknown }",
+    "combos": "{ [key: string]: number }",
+}
+DECLARE_TYPE_ORDER = ("string", "number", "boolean", "object", "array")
 
 
 class WallpaperSkip(Exception):
@@ -524,16 +546,7 @@ def run_audit(workshop_dirs, loose_dirs, src_root, limit):
     collected = collect_corpus(workshop_dirs, loose_dirs, limit)
     engine = build_engine_index(src_root)
     schema_output, engine_only = annotate_schema(collected["schema"], engine)
-    json_data = schema_document(
-        collected["schema"],
-        {
-            "wallpapers_read": len(collected["wallpapers_read"]),
-            "wallpapers_skipped": collected["wallpapers_skipped"],
-        },
-        engine,
-    )
     return {
-        "json_data": json_data,
         "coverage": collected,
         "schema_output": schema_output,
         "engine_only": engine_only,
@@ -576,132 +589,412 @@ def _node_enum(record, types):
     return distinct
 
 
-def _fill_missing_types(node):
-    if "type" not in node:
-        inferred = []
-        if "items" in node:
-            inferred.append("array")
-        if "properties" in node:
-            inferred.append("object")
-        node["type"] = sorted(inferred) if inferred else ["object"]
-    for child in (node.get("properties") or {}).values():
-        _fill_missing_types(child)
-    if "items" in node:
-        _fill_missing_types(node["items"])
+def _raw_segments(path):
+    return path.split(".") if path else []
 
 
-def build_schema_tree(stats, engine=None):
-    """Build the format-schema definitions tree from per-path stats."""
-    definitions = {}
-    for key, record in stats.items():
-        if isinstance(key, tuple) and len(key) == 2:
-            category, path = key
+def _parent_path(path):
+    segments = _raw_segments(path)
+    return ".".join(segments[:-1]) if len(segments) > 1 else ""
+
+
+def _last_segment(path):
+    segments = _raw_segments(path)
+    return segments[-1] if segments else ""
+
+
+def _strip_array_suffix(segment):
+    while segment.endswith("[]"):
+        segment = segment[:-2]
+    return segment
+
+
+def _singular_segment(segment):
+    if len(segment) > 3 and segment.endswith("ies"):
+        return segment[:-3] + "y"
+    if segment.endswith("sses"):
+        return segment[:-2]
+    if segment.endswith(("ches", "shes", "xes", "zes")):
+        return segment[:-2]
+    if segment.endswith("s") and not segment.endswith("ss"):
+        return segment[:-1]
+    return segment
+
+
+def _pascal_segment(segment):
+    stripped = _strip_array_suffix(segment)
+    if segment.endswith("[]") and stripped not in ("", "*"):
+        stripped = _singular_segment(stripped)
+    if stripped in ("", "*"):
+        return "Entry"
+    parts = [part for part in re.split(r"[^A-Za-z0-9]+", stripped) if part]
+    if not parts:
+        return "Entry"
+    return "".join(part[0].upper() + part[1:] for part in parts)
+
+
+def _category_key(category):
+    if category in CATEGORY_ORDER:
+        return (CATEGORY_ORDER.index(category), category)
+    return (len(CATEGORY_ORDER), category)
+
+
+def _root_name(category):
+    if category in ROOT_INTERFACE_NAMES:
+        return ROOT_INTERFACE_NAMES[category]
+    name = _pascal_segment(category)
+    return name if name != "Entry" else "Other"
+
+
+def _ref_basename_line(ref):
+    if isinstance(ref, (list, tuple)):
+        if len(ref) >= 3 and ref[2]:
+            basename = str(ref[2])
+        elif ref:
+            basename = str(ref[0]).replace("\\", "/").rsplit("/", 1)[-1]
         else:
-            text = str(key)
-            prefix, sep, rest = text.partition(":")
-            if sep:
-                category, path = prefix, rest
-            else:
-                category, path = "other", text
-        root = definitions.setdefault(category, {"type": ["object"]})
-        if not path:
+            return None
+        if len(ref) >= 2 and ref[1] is not None:
+            return "%s:%s" % (basename, ref[1])
+        return basename
+    text = str(ref)
+    if ":" in text:
+        path_part, _, line = text.rpartition(":")
+        if line.isdigit() and path_part:
+            basename = path_part.replace("\\", "/").rsplit("/", 1)[-1]
+            return "%s:%s" % (basename, line)
+    return text.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def _has_top_level_union(text):
+    depth = 0
+    in_quote = False
+    escaped = False
+    for char in text:
+        if in_quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_quote = False
             continue
-        node = root
-        for segment in path.split("."):
-            base = segment
-            depth = 0
-            while base.endswith("[]"):
-                base = base[:-2]
-                depth += 1
-            if not (base == "" and depth > 0):
-                properties = node.setdefault("properties", {})
-                if base not in properties:
-                    properties[base] = {}
-                node = properties[base]
-            for _ in range(depth):
-                if "items" not in node:
-                    node["items"] = {}
-                node = node["items"]
-        types = _schema_types(record)
-        if types:
-            node["type"] = types
-        count = _node_wallpaper_count(record)
-        if count is not None:
-            node["wallpapers"] = count
-        enum = _node_enum(record, types)
-        if enum is not None:
-            node["enum"] = enum
-        if "has_example" in record:
-            if record["has_example"]:
-                node["example"] = record.get("example")
-        elif record.get("example") is not None:
-            node["example"] = record["example"]
-        used_by_engine = record.get("used_by_engine")
-        engine_refs = record.get("engine_refs")
-        comment = record.get("comment")
-        if used_by_engine is None and engine is not None:
-            leaf = leaf_key(path)
-            refs = refs_for_leaf(engine, leaf)
-            used_by_engine, comment = classify_and_comment(category, path, leaf, refs)
-            engine_refs = ["%s:%d" % (ref[0], ref[1]) for ref in refs[:MAX_REFS]]
-        if used_by_engine is not None:
-            node["used_by_engine"] = used_by_engine
-        if engine_refs is not None:
-            node["engine_refs"] = list(engine_refs)
-        if comment is not None:
-            node["comment"] = comment
-    for root in definitions.values():
-        _fill_missing_types(root)
-    return definitions
+        if char == '"':
+            in_quote = True
+        elif char in "<{[(":
+            depth += 1
+        elif char in ">})]":
+            if depth > 0:
+                depth -= 1
+        elif char == "|" and depth == 0:
+            return True
+    return False
 
 
-def schema_document(stats, corpus_counts=None, engine=None):
-    """Build the top-level JSON document written to --out-json."""
-    wallpapers_read = 0
-    wallpapers_skipped = {}
-    if isinstance(corpus_counts, dict):
-        raw_read = corpus_counts.get(
-            "wallpapers_read", corpus_counts.get("count", 0)
-        )
-        if isinstance(raw_read, (set, list, tuple)):
-            wallpapers_read = len(raw_read)
-        elif isinstance(raw_read, int):
-            wallpapers_read = raw_read
-        raw_skipped = corpus_counts.get("wallpapers_skipped", {})
-        if isinstance(raw_skipped, dict):
-            wallpapers_skipped = {
-                str(reason): int(count) for reason, count in raw_skipped.items()
-            }
-    elif isinstance(corpus_counts, (list, tuple)):
-        if corpus_counts:
-            first = corpus_counts[0]
-            wallpapers_read = (
-                len(first) if isinstance(first, (set, list, tuple)) else int(first)
-            )
-        if len(corpus_counts) > 1 and isinstance(corpus_counts[1], dict):
-            wallpapers_skipped = {
-                str(reason): int(count)
-                for reason, count in corpus_counts[1].items()
-            }
-    elif isinstance(corpus_counts, int):
-        wallpapers_read = corpus_counts
+def _declare_normalized(record):
+    if not isinstance(record, dict):
+        record = {}
+    types = set(_schema_types(record))
+    types.discard("null")
+    raw_values = record.get("values")
+    if isinstance(raw_values, (set, frozenset, list, tuple)):
+        values = sorted(raw_values, key=lambda value: str(value))
+    else:
+        values = None
+    example = None if record.get("has_example") is False else record.get("example")
+    refs = []
+    for ref in record.get("engine_refs") or []:
+        rendered = _ref_basename_line(ref)
+        if rendered:
+            refs.append(rendered)
     return {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Wallpaper Engine scene data schema",
-        "description": "Format schema inferred from a corpus of real wallpapers. Each node also records whether the engine uses the field. Generated by utils/scene_schema_audit.py — do not hand-edit.",
-        "generated_by": "utils/scene_schema_audit.py",
-        "corpus": {
-            "wallpapers_read": wallpapers_read,
-            "wallpapers_skipped": wallpapers_skipped,
-        },
-        "definitions": build_schema_tree(stats, engine=engine),
+        "types": types,
+        "values": values,
+        "enum": _node_enum(record, types),
+        "example": example,
+        "wallpaper_count": _node_wallpaper_count(record),
+        "classification": record.get("used_by_engine") or record.get("classification"),
+        "refs": refs,
     }
 
 
-def write_json(json_data, out_path):
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(json_data, sort_keys=True, indent=1, ensure_ascii=False)
-    out_path.write_text(text + "\n", encoding="utf-8")
+def render_declare_schema(stats, corpus_read_count):
+    """Render declare-style schema lines from per-(category, path) stats."""
+    total = corpus_read_count
+    if isinstance(total, dict):
+        raw_total = total.get("wallpapers_read", total.get("count"))
+        total = len(raw_total) if isinstance(raw_total, (list, tuple, set)) else raw_total
+    if isinstance(total, (list, tuple, set)):
+        total = len(total)
+    if isinstance(total, bool) or not isinstance(total, int):
+        total = None
+    entries = {}
+    if isinstance(stats, dict):
+        for key in sorted(stats, key=lambda item: str(item)):
+            record = stats[key]
+            if isinstance(key, tuple) and len(key) == 2:
+                category, path = str(key[0]), str(key[1])
+            else:
+                text = str(key)
+                prefix, sep, rest = text.partition(":")
+                if sep:
+                    category, path = prefix, rest
+                else:
+                    category, path = "other", text
+            entries[(category, path)] = _declare_normalized(record)
+    if not entries:
+        return []
+
+    # ============================
+    # Tree links
+    # ============================
+
+    children = {}
+    for category, path in entries:
+        children.setdefault((category, _parent_path(path)), []).append(path)
+    for child_paths in children.values():
+        child_paths.sort()
+
+    def is_truncation_node(path):
+        return _strip_array_suffix(_last_segment(path)) in TRUNCATION_TYPES
+
+    def is_bound(category, path):
+        norm = entries.get((category, path))
+        if norm is None or not path:
+            return False
+        if norm["types"] and "object" not in norm["types"]:
+            return False
+        child_keys = set()
+        for child_path in children.get((category, path), []):
+            child_keys.add(_strip_array_suffix(_last_segment(child_path)))
+        return bool(child_keys) and child_keys <= BOUND_CHILD_KEYS and "value" in child_keys
+
+    bound_nodes = set()
+    for category, path in entries:
+        if is_bound(category, path):
+            bound_nodes.add((category, path))
+
+    def suppressed_by_ancestor(category, path):
+        segments = _raw_segments(path)
+        stripped = [_strip_array_suffix(segment) for segment in segments]
+        if any(segment in TRUNCATION_TYPES for segment in stripped[:-1]):
+            return True
+        for index in range(len(segments) - 1):
+            ancestor = ".".join(segments[: index + 1])
+            if (category, ancestor) in bound_nodes and stripped[index + 1] != "value":
+                return True
+        return False
+
+    # ============================
+    # Interface names
+    # ============================
+
+    categories = sorted({category for category, _path in entries}, key=_category_key)
+    candidates = []
+    for category in categories:
+        candidates.append((category, ""))
+    for category, path in entries:
+        if not path:
+            continue
+        norm = entries[(category, path)]
+        if norm["types"] and "object" not in norm["types"]:
+            continue
+        if not norm["types"] and (category, path) not in children:
+            continue
+        if (category, path) in bound_nodes:
+            continue
+        if is_truncation_node(path):
+            continue
+        if suppressed_by_ancestor(category, path):
+            continue
+        candidates.append((category, path))
+
+    interface_names = {}
+    taken_names = {}
+    for category, path in sorted(candidates, key=lambda item: (_category_key(item[0]), item[1])):
+        if path:
+            base = _root_name(category) + "".join(
+                _pascal_segment(segment) for segment in _raw_segments(path)
+            )
+        else:
+            base = _root_name(category)
+        name = base
+        suffix = 2
+        while name in taken_names and taken_names[name] != (category, path):
+            name = "%s%d" % (base, suffix)
+            suffix += 1
+        taken_names[name] = (category, path)
+        interface_names[(category, path)] = name
+
+    # ============================
+    # Type rendering
+    # ============================
+
+    used = {"bound": False, "vec": {}}
+
+    def vec_alias(norm):
+        if "string" not in norm["types"]:
+            return None
+        example = norm["example"]
+        if not isinstance(example, str) or not VEC_VALUE_RE.match(example):
+            return None
+        count = len(example.split(" "))
+        if count not in (2, 3, 4):
+            return None
+        for value in norm["values"] or []:
+            if not isinstance(value, str) or not VEC_VALUE_RE.match(value):
+                return None
+            if len(value.split(" ")) != count:
+                return None
+        return "Vec%dString" % count
+
+    def enum_literal(value):
+        text = str(value).replace("\\", "\\\\").replace('"', '\\"')
+        return '"%s"' % text
+
+    def bound_value_path(category, path):
+        options = [
+            child_path
+            for child_path in children.get((category, path), [])
+            if _strip_array_suffix(_last_segment(child_path)) == "value"
+        ]
+        if not options:
+            return None
+        options.sort(key=lambda p: (1 if _last_segment(p).endswith("[]") else 0, p))
+        return options[0]
+
+    def render_bound(category, path, active):
+        used["bound"] = True
+        value_path = bound_value_path(category, path)
+        inner = render_type(category, value_path, active) if value_path else "unknown"
+        return "Bound<%s>" % inner
+
+    def render_type(category, path, active=()):
+        if not path:
+            return interface_names.get((category, ""), _root_name(category))
+        norm = entries.get((category, path))
+        if norm is None:
+            return "unknown"
+        if is_truncation_node(path):
+            segment = _strip_array_suffix(_last_segment(path))
+            return TRUNCATION_TYPES[segment]
+        if (category, path) in active:
+            return "unknown"
+        active = active + ((category, path),)
+        if (category, path) in bound_nodes:
+            return render_bound(category, path, active)
+        ordered = [type_name for type_name in DECLARE_TYPE_ORDER if type_name in norm["types"]]
+        if not ordered:
+            return interface_names.get((category, path), "unknown")
+        parts = []
+        for type_name in ordered:
+            if type_name == "string":
+                alias = vec_alias(norm)
+                if alias is not None:
+                    used["vec"].setdefault(alias, norm["example"])
+                    parts.append(alias)
+                elif norm["enum"]:
+                    parts.append(" | ".join(enum_literal(value) for value in norm["enum"]))
+                else:
+                    parts.append("string")
+            elif type_name == "number":
+                parts.append("number")
+            elif type_name == "boolean":
+                parts.append("boolean")
+            elif type_name == "object":
+                parts.append(interface_names.get((category, path), "{ [key: string]: unknown }"))
+            elif type_name == "array":
+                segments = _raw_segments(path)
+                segments[-1] = _strip_array_suffix(segments[-1]) + "[]"
+                item_path = ".".join(segments)
+                if (category, item_path) not in entries:
+                    parts.append("unknown[]")
+                else:
+                    inner = render_type(category, item_path, active)
+                    if _has_top_level_union(inner):
+                        inner = "(%s)" % inner
+                    parts.append(inner + "[]")
+        return " | ".join(parts)
+
+    def engine_label(category, path, norm):
+        if is_truncation_node(path) and _strip_array_suffix(_last_segment(path)) == "constantshadervalues":
+            return "dynamic uniform"
+        classification = norm["classification"]
+        if classification == "used":
+            if norm["refs"]:
+                return "used (%s)" % norm["refs"][0]
+            return "used"
+        if classification == "parsed_only":
+            return "parsed only"
+        if classification == "editor_metadata":
+            return "ignored (editor metadata)"
+        if classification == "dynamic_uniform":
+            return "dynamic uniform"
+        return "IGNORED (no engine ref)"
+
+    def fields_for(category, path):
+        fields = []
+        for child_path in children.get((category, path), []):
+            segment = _last_segment(child_path)
+            stripped = _strip_array_suffix(segment)
+            is_element_fallback = False
+            if segment.endswith("[]"):
+                array_segments = _raw_segments(child_path)
+                array_segments[-1] = stripped
+                if (category, ".".join(array_segments)) in entries or not stripped:
+                    continue
+                is_element_fallback = True
+            if suppressed_by_ancestor(category, child_path):
+                continue
+            fields.append((stripped if segment.endswith("[]") else segment, child_path, is_element_fallback))
+        fields.sort(key=lambda field: (field[0], field[1]))
+        return fields
+
+    # ============================
+    # Interfaces
+    # ============================
+
+    blocks = []
+    emission = sorted(
+        candidates,
+        key=lambda item: (_category_key(item[0]), len(_raw_segments(item[1])), interface_names[item]),
+    )
+    for category, path in emission:
+        block = ["declare interface %s {" % interface_names[(category, path)]]
+        for field_name, field_path, is_element_fallback in fields_for(category, path):
+            norm = entries[(category, field_path)]
+            if is_element_fallback:
+                type_text = render_type(category, field_path) + "[]"
+            else:
+                type_text = render_type(category, field_path)
+            optional = (
+                "?"
+                if total is not None
+                and isinstance(norm["wallpaper_count"], int)
+                and norm["wallpaper_count"] < total
+                else ""
+            )
+            block.append(
+                "  %s%s: %s;  // engine: %s"
+                % (field_name, optional, type_text, engine_label(category, field_path, norm))
+            )
+        block.append("}")
+        blocks.append(block)
+
+    lines = []
+    for suffix in (2, 3, 4):
+        alias = "Vec%dString" % suffix
+        if alias in used["vec"]:
+            lines.append('type %s = string;  // "%s"' % (alias, used["vec"][alias]))
+    if used["bound"]:
+        lines.append("type Bound<T> = T | { user?: string; value?: T };")
+    if lines and blocks:
+        lines.append("")
+    for index, block in enumerate(blocks):
+        if index:
+            lines.append("")
+        lines.extend(block)
+    return lines
 
 
 def _md_cell(value):
@@ -734,8 +1027,7 @@ def _md_table(items):
     return lines
 
 
-def build_markdown(result, out_json_name):
-    json_data = result["json_data"]
+def build_markdown(result):
     coverage = result["coverage"]
     schema_output = result["schema_output"]
     lines = []
@@ -743,8 +1035,8 @@ def build_markdown(result, out_json_name):
     lines.append("")
     lines.append("Generated by `utils/scene_schema_audit.py` — do not hand-edit.")
     lines.append(
-        "The JSON output (`%s`) is the format schema declaration for "
-        "Wallpaper Engine scene data." % out_json_name
+        "Corpus coverage and a declare-style schema declaration for "
+        "Wallpaper Engine scene data."
     )
     lines.append("Regenerate: `python3 utils/scene_schema_audit.py`")
     lines.append("")
@@ -753,14 +1045,14 @@ def build_markdown(result, out_json_name):
     lines.append("| Item | Count |")
     lines.append("| --- | ---: |")
     lines.append("| Wallpapers found | %d |" % coverage["found"])
-    corpus_read = json_data["corpus"]["wallpapers_read"]
+    corpus_read = coverage["wallpapers_read"]
     read_count = corpus_read if isinstance(corpus_read, int) else len(corpus_read)
     lines.append("| Wallpapers read | %d |" % read_count)
     lines.append("| Wallpapers skipped | %d |" % coverage["skipped_wallpapers"])
     if coverage.get("missing_source_dirs"):
         lines.append("| Missing source dirs | %d |" % coverage["missing_source_dirs"])
     lines.append("")
-    skipped = json_data["corpus"]["wallpapers_skipped"]
+    skipped = coverage.get("wallpapers_skipped") or {}
     if skipped:
         lines.append("| Skip reason | Count |")
         lines.append("| --- | ---: |")
@@ -782,6 +1074,18 @@ def build_markdown(result, out_json_name):
     for classification in ("used", "parsed_only", "no_ref", "editor_metadata", "dynamic_uniform"):
         lines.append("| %s | %d |" % (classification, counts.get(classification, 0)))
     lines.append("")
+    lines.append("## Schema (declare-style)")
+    lines.append("")
+    lines.append(
+        "Generated declaration of the Wallpaper Engine data format. Not actual "
+        "TypeScript — documentation only. Each field is annotated with whether "
+        "the engine uses it."
+    )
+    lines.append("")
+    lines.append("```text")
+    lines.extend(render_declare_schema(schema_output, read_count))
+    lines.append("```")
+    lines.append("")
     lines.append("## Real gaps (no engine reference)")
     lines.append("")
     lines.extend(_md_table(_sorted_entries(schema_output, "no_ref")))
@@ -793,18 +1097,19 @@ def build_markdown(result, out_json_name):
     lines.append("## Enum and string values")
     lines.append("")
     lines.append(
-        "Distinct string values are listed in `%s` as `enum` on the field's "
-        "schema node when a field has at most %d distinct values. Fields with "
-        "more distinct values omit `enum`."
-        % (out_json_name, MAX_DISTINCT_VALUES)
+        "Distinct string values are listed in the schema above as literal "
+        "unions when a field has at most %d distinct values. Fields with "
+        "more distinct values omit the literal union. String fields whose "
+        "values are space-separated numbers use a Vec alias instead."
+        % MAX_DISTINCT_VALUES
     )
     lines.append("")
     return "\n".join(lines)
 
 
-def write_markdown(result, out_path, out_json_path):
+def write_markdown(result, out_path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    text = build_markdown(result, out_json_path.name)
+    text = build_markdown(result)
     out_path.write_text(text, encoding="utf-8")
 
 
@@ -820,6 +1125,10 @@ def run_self_test():
         wp = loose / "wp1"
         wp.mkdir(parents=True)
         scene = {
+            "general": {
+                "clearcolor": {"user": "backgroundcolor", "value": "0.1 0.2 0.3"},
+                "padding": 8,
+            },
             "objects": [
                 {
                     "size": [100, 100],
@@ -845,63 +1154,77 @@ def run_self_test():
             'auto *x = get("size");\n', encoding="utf-8"
         )
         (src / "wallpaper" / "runtime.cpp").write_text(
-            "int size = 1;\n", encoding="utf-8"
+            "int size = 1;\nint padding = 1;\n", encoding="utf-8"
         )
         result = run_audit([], [loose], src, None)
-        document = result["json_data"]
-        assert document["corpus"]["wallpapers_read"] == 1, (
-            "self-test: wallpaper not read: %r" % (document["corpus"],)
+        assert "json_data" not in result, "self-test: result must not carry JSON data"
+        assert not hasattr(build_parser().parse_args([]), "out_json"), (
+            "self-test: parser must not accept a JSON output option"
         )
-        assert not any(
-            isinstance(value, list) for value in document["corpus"].values()
-        ), "self-test: corpus must use counts only: %r" % (document["corpus"],)
-        definitions = document["definitions"]
-        assert "scene" in definitions, "self-test: missing definitions.scene"
-        size_entry = definitions["scene"]["properties"]["objects"]["items"][
-            "properties"
-        ]["size"]
+        assert len(result["coverage"]["wallpapers_read"]) == 1, (
+            "self-test: wallpaper not read: %r" % (result["coverage"],)
+        )
+        schema_output = result["schema_output"]
+        assert "scene:objects" in schema_output, "self-test: missing scene objects"
+        size_entry = schema_output["scene:objects[].size"]
         assert size_entry["used_by_engine"] == "used", (
             "self-test: size expected used, got %r" % (size_entry,)
         )
-        autosize_entry = definitions["scene"]["properties"]["objects"]["items"][
-            "properties"
-        ]["autosize"]
+        autosize_entry = schema_output["scene:objects[].autosize"]
         assert autosize_entry["used_by_engine"] == "no_ref", (
             "self-test: autosize expected no_ref, got %r" % (autosize_entry,)
         )
-        uniform_entry = (
-            definitions["scene"]["properties"]["objects"]["items"]["properties"][
-                "effects"
-            ]["items"]["properties"]["passes"]["items"]["properties"][
-                "constantshadervalues"
-            ]["properties"]["*"]
-        )
+        uniform_entry = schema_output[
+            "scene:objects[].effects[].passes[].constantshadervalues.*"
+        ]
         assert uniform_entry["used_by_engine"] == "dynamic_uniform", (
             "self-test: constantshadervalues expected dynamic_uniform, got %r"
             % (uniform_entry,)
         )
-        editor_entry = definitions["project"]["properties"]["muteineditor"]
+        editor_entry = schema_output["project:muteineditor"]
         assert editor_entry["used_by_engine"] == "editor_metadata", (
             "self-test: muteineditor expected editor_metadata, got %r" % (editor_entry,)
         )
-        models_autosize = definitions["models"]["properties"]["autosize"]
+        models_autosize = schema_output["models:autosize"]
         assert models_autosize["used_by_engine"] == "editor_metadata", (
             "self-test: models autosize expected editor_metadata, got %r"
             % (models_autosize,)
         )
-        stack = [definitions]
-        while stack:
-            current = stack.pop()
-            if isinstance(current, dict):
-                for node_key, node_value in current.items():
-                    if node_key == "wallpapers":
-                        assert type(node_value) is int, (
-                            "self-test: wallpapers must be a count, got %r"
-                            % (node_value,)
-                        )
-                    stack.append(node_value)
-            elif isinstance(current, list):
-                stack.extend(current)
+        for entry in schema_output.values():
+            assert type(entry["wallpaper_count"]) is int, (
+                "self-test: wallpaper_count must be a count, got %r" % (entry,)
+            )
+        schema_lines = render_declare_schema(schema_output, 1)
+        schema_text = "\n".join(schema_lines)
+        assert "declare interface SceneObject" in schema_text, (
+            "self-test: missing SceneObject interface: %s" % schema_text
+        )
+        assert "type Vec3String = string;" in schema_text, (
+            "self-test: missing Vec3String alias: %s" % schema_text
+        )
+        field_lines = [line for line in schema_lines if line.startswith("  ")]
+        assert any(
+            line.strip().startswith("padding") and "engine: used" in line
+            for line in field_lines
+        ), "self-test: padding line must be used: %r" % (field_lines,)
+        assert any(
+            line.strip().startswith("clearcolor") and "Bound<" in line
+            for line in field_lines
+        ), "self-test: clearcolor line must be bound: %r" % (field_lines,)
+        model_index = schema_lines.index("declare interface Model {")
+        model_lines = schema_lines[model_index : model_index + 6]
+        assert any(
+            line.strip().startswith("autosize") and "editor metadata" in line
+            for line in model_lines
+        ), "self-test: models autosize must be editor metadata: %r" % (model_lines,)
+        markdown = build_markdown(result)
+        assert "## Schema (declare-style)" in markdown, (
+            "self-test: markdown missing schema section"
+        )
+        assert "```text" in markdown, "self-test: markdown missing text fence"
+        assert ".json" not in markdown, (
+            "self-test: markdown must not reference a JSON output"
+        )
 
 
 # ============================
@@ -941,12 +1264,6 @@ def build_parser():
         help="Engine source tree to scan for field references (default: src)",
     )
     parser.add_argument(
-        "--out-json",
-        default="docs/scene-schema.json",
-        metavar="PATH",
-        help="JSON output path (default: docs/scene-schema.json)",
-    )
-    parser.add_argument(
         "--out-md",
         default="docs/scene-schema.md",
         metavar="PATH",
@@ -978,20 +1295,18 @@ def main(argv=None):
         workshop_dirs = [Path(p) for p in args.workshop_dir]
         loose_dirs = [Path(p) for p in args.loose_dir]
     result = run_audit(workshop_dirs, loose_dirs, Path(args.src_dir), args.limit)
-    out_json = Path(args.out_json)
     out_md = Path(args.out_md)
-    write_json(result["json_data"], out_json)
-    write_markdown(result, out_md, out_json)
+    write_markdown(result, out_md)
     coverage = result["coverage"]
     print("wallpapers found: %d" % coverage["found"])
-    corpus_read = result["json_data"]["corpus"]["wallpapers_read"]
+    corpus_read = coverage["wallpapers_read"]
     read_count = corpus_read if isinstance(corpus_read, int) else len(corpus_read)
     print("wallpapers read: %d" % read_count)
     print("wallpapers skipped: %d" % coverage["skipped_wallpapers"])
     if coverage.get("missing_source_dirs"):
         print("missing source dirs: %d" % coverage["missing_source_dirs"])
     print("schema fields: %d" % len(result["schema_output"]))
-    print("wrote %s and %s" % (args.out_json, args.out_md))
+    print("wrote %s" % args.out_md)
     return 0
 
 
