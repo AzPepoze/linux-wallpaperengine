@@ -70,7 +70,11 @@ bool SceneScriptBackend::layerExists(uint32_t id) {
 std::string SceneScriptBackend::layerName(uint32_t id) {
     if (Layer* layer = layerById(id)) return layer->name;
     if (ctx_.scene.scene_tree)
-        if (const SceneTreeNode* node = ctx_.scene.scene_tree->find(id)) return node->name;
+        if (const SceneTreeNode* node = ctx_.scene.scene_tree->find(id)) {
+            // Tree nodes carry a "[Class] " display prefix (see scene_builder); scripts see the plain name.
+            const size_t bracket = node->name.rfind("] ");
+            return bracket == std::string::npos ? node->name : node->name.substr(bracket + 2);
+        }
     return "";
 }
 
@@ -571,6 +575,29 @@ std::vector<uint32_t> SceneScriptBackend::childrenOf(uint32_t id) {
 }
 
 uint32_t SceneScriptBackend::findLayerByName(const std::string& name) {
+    // Wallpaper Engine's getLayer also finds group/container objects, which have no drawable layer;
+    // scripts position such containers (their children follow). Tree node names carry a "[Class] "
+    // display prefix (see scene_builder), so match the plain name after it.
+    if (const SceneTree* tree = ctx_.scene.scene_tree) {
+        const std::vector<uint32_t> roots = tree->rootIds();
+        std::vector<uint32_t> stack(roots.rbegin(), roots.rend());
+        stack.reserve(tree->size());
+        while (!stack.empty()) {
+            const uint32_t id = stack.back();
+            stack.pop_back();
+            const SceneTreeNode* node = tree->find(id);
+            if (!node) continue;
+            const std::string& display = node->name;
+            const bool plain_match = display == name ||
+                                     (display.size() > name.size() + 2 &&
+                                      display[display.size() - name.size() - 2] == ']' &&
+                                      display[display.size() - name.size() - 1] == ' ' &&
+                                      display.compare(display.size() - name.size(), name.size(), name) == 0);
+            if (plain_match) return id;
+            for (auto child = node->children.rbegin(); child != node->children.rend(); ++child)
+                stack.push_back(*child);
+        }
+    }
     for (const Layer* layer : ctx_.scene.layers)
         if (layer->scene_object_id != 0 && layer->name == name) return layer->scene_object_id;
     return 0;
