@@ -1,5 +1,6 @@
 #include "camera_path.h"
 
+#include <algorithm>
 #include <math.h>
 
 using wallpaper_engine::CameraPathDocument;
@@ -11,11 +12,21 @@ bool isPlayable(const CameraPathDocument& path) {
     return path.duration > 0.0f && !path.transforms.empty();
 }
 
+float slotDuration(const CameraPathDocument& path);
+
 float totalDuration(const std::vector<CameraPathDocument>& paths) {
     float total = 0.0f;
     for (const CameraPathDocument& path : paths)
-        if (isPlayable(path)) total += path.duration;
+        if (isPlayable(path)) total += slotDuration(path);
     return total;
+}
+
+// Seconds a path occupies in the queue. WE cuts to the next path once the path-local time passes
+// `duration - lastKeyTimestamp`, so a path whose last keyframe is early ends early; when the last
+// keyframe is at `duration` (the usual case) this is just the authored duration.
+float slotDuration(const CameraPathDocument& path) {
+    const float last = path.transforms.back().timestamp;
+    return std::max(last, path.duration - last);
 }
 
 // The playable path at `seconds` into one loop, with `seconds` made local to it.
@@ -23,11 +34,12 @@ const CameraPathDocument* pathAt(const std::vector<CameraPathDocument>& paths, f
     const CameraPathDocument* last = nullptr;
     for (const CameraPathDocument& path : paths) {
         if (!isPlayable(path)) continue;
-        if (seconds < path.duration) return &path;
-        seconds -= path.duration;
+        const float slot = slotDuration(path);
+        if (seconds < slot) return &path;
+        seconds -= slot;
         last = &path;
     }
-    seconds = last ? last->duration : 0.0f;  // float rounding at the very end of the loop
+    seconds = last ? slotDuration(*last) : 0.0f;  // float rounding at the very end of the loop
     return last;
 }
 
@@ -43,7 +55,9 @@ CameraPose blend(const CameraTransformDocument& from, const CameraTransformDocum
     const float span = to.timestamp - from.timestamp;
     if (span <= 0.0f) return poseOf(to);
     const float t = (seconds - from.timestamp) / span;
-    return {lerp(from.eye, to.eye, t), lerp(from.center, to.center, t), lerp(from.up, to.up, t)};
+    // WE interpolates with half the endpoint difference as both Hermite tangents, not linearly.
+    const float blend = -t * t * t + 1.5f * t * t + 0.5f * t;
+    return {lerp(from.eye, to.eye, blend), lerp(from.center, to.center, blend), lerp(from.up, to.up, blend)};
 }
 
 // Keyframes are in timestamp order; times outside them hold the nearest one.
