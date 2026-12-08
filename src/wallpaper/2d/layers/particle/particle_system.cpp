@@ -12,6 +12,7 @@
 #include "shared/core/utils.h"
 #include "shared/graphics/passes/shader_pass.h"
 #include "shared/graphics/texture_size.h"
+#include "wallpaper/2d/layers/model/model_material.h"
 
 #define TAG "PARTICLE"
 
@@ -43,6 +44,27 @@ bool materialUsesAdditiveBlend(const std::string& material_path, EngineContext& 
     const bool additive = has_blending && strcmp(blending->valuestring, "additive") == 0;
     cJSON_Delete(document);
     return has_blending ? additive : fallback;
+}
+
+// Material `usershadervalues` name user properties; resolve them before the pass compiles its uniforms.
+void applyMaterialUserShaderValues(ShaderPass* pass, const std::string& material_path, EngineContext& ctx) {
+    char absolute_path[1024];
+    if (material_path.empty() ||
+        !ctx.asset_mgr->resolvePath(material_path.c_str(), absolute_path, sizeof(absolute_path)))
+        return;
+
+    char* text = read_file_to_string(absolute_path);
+    if (!text) return;
+    cJSON_Minify(text);
+    cJSON* document = cJSON_Parse(text);
+    free(text);
+    if (!document) return;
+
+    const cJSON* pass_node = document;
+    const cJSON* passes = cJSON_GetObjectItemCaseSensitive(document, "passes");
+    if (cJSON_IsArray(passes) && cJSON_GetArraySize(passes) > 0) pass_node = cJSON_GetArrayItem(passes, 0);
+    for (auto& [name, values] : resolveUserShaderValues(pass_node, ctx.user_properties)) pass->uniforms[name] = values;
+    cJSON_Delete(document);
 }
 
 int wallpaperTextureFormatForImage(sg_image image) {
@@ -138,6 +160,7 @@ ParticleSystem* ParticleSystem::createFromPath(const char* particle_path, Engine
         cJSON_AddStringToObject(material_reference, "material", particle_system->config.material_path.c_str());
         particle_system->material_pass = new ShaderPass(material_reference, nullptr, ctx);
         cJSON_Delete(material_reference);
+        applyMaterialUserShaderValues(particle_system->material_pass, particle_system->config.material_path, ctx);
 
         ShaderPass* pass = particle_system->material_pass;
         if (particle_system->is_rope && pass->shader_name == "genericparticle")
