@@ -92,11 +92,19 @@ bool cameraPathZoom(const cJSON* object, float& zoom) {
     return true;
 }
 
-// A visible camera object may carry keyframed `zoom` / `origin` properties.
+// A visible camera object may carry keyframed `zoom` / `origin` properties. Its authored
+// origin/angles/fov are the runtime camera pose (last visible camera object wins, as in WE).
 void parseCameraPath(const cJSON* object, SceneCameraDocument& out) {
     float zoom = 1.0f;
     if (!cameraPathZoom(object, zoom)) return;
     out.zoom_scale = zoom;
+    out.object_origin = {0.0f, 0.0f, 0.0f};
+    out.object_angles = {0.0f, 0.0f, 0.0f};
+    out.object_fov = 0.0f;
+    parseVec(member(object, "origin"), out.object_origin.data(), 3);
+    parseVec(member(object, "angles"), out.object_angles.data(), 3);
+    parseFloat(member(object, "fov"), out.object_fov);
+    out.has_object_pose = true;
 
     const cJSON* zoom_animation = member(member(object, "zoom"), "animation");
     if (cJSON_IsObject(zoom_animation)) parseCurve(zoom_animation, "c0", out.zoom_curve);

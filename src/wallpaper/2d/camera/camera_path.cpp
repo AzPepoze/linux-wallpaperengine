@@ -69,6 +69,7 @@ bool sampleCameraPaths(const std::vector<CameraPathDocument>& paths, float secon
 void followCameraPaths(wallpaper_engine::SceneCameraDocument& camera, float seconds) {
     CameraPose pose;
     if (!sampleCameraPaths(camera.paths, seconds, pose)) return;
+    camera.path_driven = true;
     camera.eye = pose.eye;
     camera.center = pose.center;
     camera.up = pose.up;

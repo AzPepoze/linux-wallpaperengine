@@ -233,6 +233,16 @@ struct SceneCameraDocument {
     std::array<AnimationCurve, 3> origin_curves;
     // The camera object's zoom value (the lens size), multiplied into the view scale.
     float zoom_scale = 1.0f;
+
+    // Visible camera object pose: Wallpaper Engine uses the visible camera furthest down the layers
+    // list as the runtime camera (its origin/angles are the eye pose, looking along -Z rotated by
+    // the angles as authored in radians). The last visible camera object wins. A sampled camera
+    // path pose overrides it (see camera_path.cpp).
+    bool has_object_pose = false;
+    bool path_driven = false;
+    std::array<float, 3> object_origin = {0.0f, 0.0f, 0.0f};
+    std::array<float, 3> object_angles = {0.0f, 0.0f, 0.0f};
+    float object_fov = 0.0f;
 };
 
 struct SceneBloomDocument {

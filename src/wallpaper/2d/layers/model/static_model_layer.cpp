@@ -11,6 +11,7 @@
 #include "shared/core/vfs.h"
 #include "shared/graphics/render.h"
 #include "wallpaper/2d/camera/perspective_camera.h"
+#include "wallpaper/2d/tree/scene_tree.h"
 
 namespace {
 
@@ -247,8 +248,16 @@ void StaticModelLayer::drawReflection(EngineContext& ctx, float plane_y) {
 }
 
 void StaticModelLayer::drawWithCamera(EngineContext& ctx, const PerspectiveCamera& camera) {
+    // The scene-tree world transform (parents and script-set transforms included) replaces the
+    // authored local matrix, like image and particle layers; the local matrix is the fallback.
+    mat4x4 model;
+    memcpy(model, model_matrix_, sizeof(model));
+    if (scene_object_id != 0 && ctx.scene.scene_tree) {
+        mat4x4 world;
+        if (ctx.scene.scene_tree->worldTransform(scene_object_id, world)) memcpy(model, world, sizeof(model));
+    }
     MeshUniforms uniforms;
-    fillMeshUniforms(ctx, camera, model_matrix_, uniforms);
+    fillMeshUniforms(ctx, camera, model, uniforms);
     for (const MeshDraw& draw : draws_) {
         Material& material = materials_[draw.material];
         pipeline_variants::apply(material.pipeline);
