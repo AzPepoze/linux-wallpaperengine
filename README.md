@@ -128,6 +128,7 @@ Some references come from these projects:
 | Build, test and debug the program | [docs/development.md](docs/development.md) |
 | Take screenshots without a window | [docs/capture.md](docs/capture.md) |
 | See what works and what does not | [docs/features.md](docs/features.md) |
+| Every scene field, and whether the engine uses it | [docs/scene-schema.md](docs/scene-schema.md) |
 | Compare with the upstream launcher | [docs/compatibility.md](docs/compatibility.md) |
 | Learn the Wallpaper Engine file formats and behaviour | [docs/wallpaper-engine-knowledge.md](docs/wallpaper-engine-knowledge.md) |
 
