@@ -105,7 +105,7 @@ void RenderControlBackend::Impl::pollInput() {
 
 void RenderControlBackend::Impl::tick() {
     pollInput();
-    if (!window || !context || !surface || !fbo || !gl || !quickViewLoaded(view)) return;
+    if (!window || !context || !surface || !fbo || !gl) return;
 
     context->makeCurrent(surface.get());
     renderQuickFrame(control);
