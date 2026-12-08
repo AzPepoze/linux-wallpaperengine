@@ -49,8 +49,9 @@ MeshPipelineState parseMeshPipelineState(const cJSON* pass) {
     MeshPipelineState state;
     state.blend = blendMode(pass);
     state.cull_back_faces = !fieldEquals(pass, "cullmode", "nocull");
-    state.depth_test = !fieldEquals(pass, "depthtest", "disabled");
-    state.depth_write = !fieldEquals(pass, "depthwrite", "disabled");
+    state.depth_test = !fieldEquals(pass, "depthtest", "disabled") && !fieldEquals(pass, "depthtesting", "disabled");
+    state.depth_write =
+        !fieldEquals(pass, "depthwrite", "disabled") && !fieldEquals(pass, "depthwriting", "disabled");
     return state;
 }
 
