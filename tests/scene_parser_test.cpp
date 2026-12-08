@@ -344,6 +344,33 @@ void testUserBindings() {
     test::expect("user", !defaults.objects[1].visible, "and so is a condition binding");
 }
 
+void testBoundClearColor() {
+    const char* project = R"JSON({"general": {"properties": {
+      "backgroundcolor": {"type": "color", "value": "0 0 0"}}}})JSON";
+    const char* scene = R"JSON({
+      "general": {"clearcolor": {"user": "backgroundcolor", "value": "0 0 0"}}, "objects": []})JSON";
+    const std::string project_path = writeTemp(project);
+    const std::string scene_path = writeTemp(scene);
+
+    UserProperties properties;
+    test::expect("clear color", properties.loadProject(project_path), "clear color project defaults load");
+    properties.setFromString("backgroundcolor", "0.1 0.2 0.3");
+
+    SceneDocument bound;
+    test::expect("clear color", parseSceneFile(scene_path.c_str(), bound, &properties), "bound clear color parses");
+    unlink(project_path.c_str());
+    unlink(scene_path.c_str());
+
+    test::expect("clear color", bound.general.has_clear_color, "a bound clear color is read");
+    test::expect("clear color", bound.general.clear_color == (std::array<float, 4>{0.1f, 0.2f, 0.3f, 1.0f}),
+                 "the bound value fills the clear color");
+
+    const SceneDocument plain = parseText(R"({"general": {"clearcolor": "0.4 0.5 0.6"}, "objects": []})");
+    test::expect("clear color", plain.general.has_clear_color, "a plain clear color is still read");
+    test::expect("clear color", plain.general.clear_color == (std::array<float, 4>{0.4f, 0.5f, 0.6f, 1.0f}),
+                 "a plain clear color keeps its value");
+}
+
 void testBloomFlag() {
     const SceneDocument hdr_only = parseText(R"({"general": {"hdr": true}, "objects": []})");
     test::expect("bloom", !hdr_only.general.bloom.enabled, "hdr alone does not enable bloom");
@@ -610,6 +637,7 @@ int main(int argc, char** argv) {
     testEffectScripts();
     testPropertyAnimations();
     testUserBindings();
+    testBoundClearColor();
     testBloomFlag();
     testModelObjects();
     testCameraPathJson();
