@@ -536,6 +536,19 @@ def main(argv=None):
             entries.append(entry)
             print_entry(entry)
     entries.sort(key=lambda entry: entry["name"])
+    # Web pages can miss their paint window under parallel load; rerun
+    # blank web entries once, sequentially, before judging them.
+    for index, entry in enumerate(entries):
+        if not is_web_type(entry["type"]):
+            continue
+        if not {"blank", "no-frame"} & set(entry["flags"]):
+            continue
+        retry = sweep_one(
+            binary, assets_dir, out_dir, args.size, times, root / entry["name"]
+        )
+        retry["retried_sequentially"] = True
+        entries[index] = retry
+        print_entry(retry)
     total_s = time.monotonic() - total_start
     sheet = write_outputs(entries, out_dir, total_s=total_s, jobs=jobs)
     print("wallpapers: %d" % len(entries))
