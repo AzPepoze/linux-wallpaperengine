@@ -171,6 +171,10 @@ void testPipelineState() {
         stateOf(R"({"blending":"translucent","cullmode":"nocull","depthwrite":"disabled","depthtest":"disabled"})");
     CHECK(glass.blend == ShaderBlendMode::Alpha);
     CHECK(!glass.cull_back_faces && !glass.depth_test && !glass.depth_write);
+
+    // The long key spellings mean the same as the short ones.
+    const MeshPipelineState longKeys = stateOf(R"({"depthwriting":"disabled","depthtesting":"disabled"})");
+    CHECK(!longKeys.depth_test && !longKeys.depth_write);
     CHECK(stateOf(R"({"blending":"additive"})").blend == ShaderBlendMode::Additive);
     CHECK(stateOf(R"({"blending":"normal"})").blend == ShaderBlendMode::Disabled);
 }

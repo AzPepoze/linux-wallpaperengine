@@ -11,7 +11,8 @@
 #include "shared/graphics/shader/shader_compiler.h"
 #include "wallpaper/user_properties.h"
 
-// Render state of a model material pass from `blending`, `cullmode`, `depthtest` and `depthwrite`.
+// Render state of a model material pass from `blending`, `cullmode`, `depthtest`/`depthtesting` and
+// `depthwrite`/`depthwriting` (both spellings occur in authored materials).
 MeshPipelineState parseMeshPipelineState(const cJSON* pass);
 
 // Material constant values taken from user properties through the pass's `usershadervalues`.
