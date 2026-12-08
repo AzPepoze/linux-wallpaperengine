@@ -524,22 +524,178 @@ def run_audit(workshop_dirs, loose_dirs, src_root, limit):
     collected = collect_corpus(workshop_dirs, loose_dirs, limit)
     engine = build_engine_index(src_root)
     schema_output, engine_only = annotate_schema(collected["schema"], engine)
-    json_data = {
-        "generated_by": "utils/scene_schema_audit.py",
-        "corpus": {
-            "wallpapers_read": collected["wallpapers_read"],
+    json_data = schema_document(
+        collected["schema"],
+        {
+            "wallpapers_read": len(collected["wallpapers_read"]),
             "wallpapers_skipped": collected["wallpapers_skipped"],
-            "count": len(collected["wallpapers_read"]),
         },
-        "schema": schema_output,
-        "engine_only_fields": engine_only,
+        engine,
+    )
+    return {
+        "json_data": json_data,
+        "coverage": collected,
+        "schema_output": schema_output,
+        "engine_only": engine_only,
     }
-    return {"json_data": json_data, "coverage": collected}
 
 
 # ============================
 # Output
 # ============================
+
+
+def _schema_types(record):
+    mapped = set()
+    for type_name in record.get("types") or []:
+        mapped.add("boolean" if type_name == "bool" else type_name)
+    return sorted(mapped)
+
+
+def _node_wallpaper_count(record):
+    count = record.get("wallpaper_count")
+    if isinstance(count, int) and not isinstance(count, bool):
+        return count
+    wallpapers = record.get("wallpapers")
+    if isinstance(wallpapers, (set, list, tuple)):
+        return len(wallpapers)
+    if isinstance(wallpapers, int) and not isinstance(wallpapers, bool):
+        return wallpapers
+    return None
+
+
+def _node_enum(record, types):
+    if "string" not in types:
+        return None
+    values = record.get("values")
+    if values is None:
+        return None
+    distinct = sorted(values)
+    if not distinct or len(distinct) > MAX_DISTINCT_VALUES:
+        return None
+    return distinct
+
+
+def _fill_missing_types(node):
+    if "type" not in node:
+        inferred = []
+        if "items" in node:
+            inferred.append("array")
+        if "properties" in node:
+            inferred.append("object")
+        node["type"] = sorted(inferred) if inferred else ["object"]
+    for child in (node.get("properties") or {}).values():
+        _fill_missing_types(child)
+    if "items" in node:
+        _fill_missing_types(node["items"])
+
+
+def build_schema_tree(stats, engine=None):
+    """Build the format-schema definitions tree from per-path stats."""
+    definitions = {}
+    for key, record in stats.items():
+        if isinstance(key, tuple) and len(key) == 2:
+            category, path = key
+        else:
+            text = str(key)
+            prefix, sep, rest = text.partition(":")
+            if sep:
+                category, path = prefix, rest
+            else:
+                category, path = "other", text
+        root = definitions.setdefault(category, {"type": ["object"]})
+        if not path:
+            continue
+        node = root
+        for segment in path.split("."):
+            base = segment
+            depth = 0
+            while base.endswith("[]"):
+                base = base[:-2]
+                depth += 1
+            if not (base == "" and depth > 0):
+                properties = node.setdefault("properties", {})
+                if base not in properties:
+                    properties[base] = {}
+                node = properties[base]
+            for _ in range(depth):
+                if "items" not in node:
+                    node["items"] = {}
+                node = node["items"]
+        types = _schema_types(record)
+        if types:
+            node["type"] = types
+        count = _node_wallpaper_count(record)
+        if count is not None:
+            node["wallpapers"] = count
+        enum = _node_enum(record, types)
+        if enum is not None:
+            node["enum"] = enum
+        if "has_example" in record:
+            if record["has_example"]:
+                node["example"] = record.get("example")
+        elif record.get("example") is not None:
+            node["example"] = record["example"]
+        used_by_engine = record.get("used_by_engine")
+        engine_refs = record.get("engine_refs")
+        comment = record.get("comment")
+        if used_by_engine is None and engine is not None:
+            leaf = leaf_key(path)
+            refs = refs_for_leaf(engine, leaf)
+            used_by_engine, comment = classify_and_comment(category, path, leaf, refs)
+            engine_refs = ["%s:%d" % (ref[0], ref[1]) for ref in refs[:MAX_REFS]]
+        if used_by_engine is not None:
+            node["used_by_engine"] = used_by_engine
+        if engine_refs is not None:
+            node["engine_refs"] = list(engine_refs)
+        if comment is not None:
+            node["comment"] = comment
+    for root in definitions.values():
+        _fill_missing_types(root)
+    return definitions
+
+
+def schema_document(stats, corpus_counts=None, engine=None):
+    """Build the top-level JSON document written to --out-json."""
+    wallpapers_read = 0
+    wallpapers_skipped = {}
+    if isinstance(corpus_counts, dict):
+        raw_read = corpus_counts.get(
+            "wallpapers_read", corpus_counts.get("count", 0)
+        )
+        if isinstance(raw_read, (set, list, tuple)):
+            wallpapers_read = len(raw_read)
+        elif isinstance(raw_read, int):
+            wallpapers_read = raw_read
+        raw_skipped = corpus_counts.get("wallpapers_skipped", {})
+        if isinstance(raw_skipped, dict):
+            wallpapers_skipped = {
+                str(reason): int(count) for reason, count in raw_skipped.items()
+            }
+    elif isinstance(corpus_counts, (list, tuple)):
+        if corpus_counts:
+            first = corpus_counts[0]
+            wallpapers_read = (
+                len(first) if isinstance(first, (set, list, tuple)) else int(first)
+            )
+        if len(corpus_counts) > 1 and isinstance(corpus_counts[1], dict):
+            wallpapers_skipped = {
+                str(reason): int(count)
+                for reason, count in corpus_counts[1].items()
+            }
+    elif isinstance(corpus_counts, int):
+        wallpapers_read = corpus_counts
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Wallpaper Engine scene data schema",
+        "description": "Format schema inferred from a corpus of real wallpapers. Each node also records whether the engine uses the field. Generated by utils/scene_schema_audit.py — do not hand-edit.",
+        "generated_by": "utils/scene_schema_audit.py",
+        "corpus": {
+            "wallpapers_read": wallpapers_read,
+            "wallpapers_skipped": wallpapers_skipped,
+        },
+        "definitions": build_schema_tree(stats, engine=engine),
+    }
 
 
 def write_json(json_data, out_path):
@@ -581,11 +737,15 @@ def _md_table(items):
 def build_markdown(result, out_json_name):
     json_data = result["json_data"]
     coverage = result["coverage"]
-    schema_output = json_data["schema"]
+    schema_output = result["schema_output"]
     lines = []
     lines.append("# Scene schema")
     lines.append("")
     lines.append("Generated by `utils/scene_schema_audit.py` — do not hand-edit.")
+    lines.append(
+        "The JSON output (`%s`) is the format schema declaration for "
+        "Wallpaper Engine scene data." % out_json_name
+    )
     lines.append("Regenerate: `python3 utils/scene_schema_audit.py`")
     lines.append("")
     lines.append("## Corpus coverage")
@@ -593,7 +753,9 @@ def build_markdown(result, out_json_name):
     lines.append("| Item | Count |")
     lines.append("| --- | ---: |")
     lines.append("| Wallpapers found | %d |" % coverage["found"])
-    lines.append("| Wallpapers read | %d |" % len(json_data["corpus"]["wallpapers_read"]))
+    corpus_read = json_data["corpus"]["wallpapers_read"]
+    read_count = corpus_read if isinstance(corpus_read, int) else len(corpus_read)
+    lines.append("| Wallpapers read | %d |" % read_count)
     lines.append("| Wallpapers skipped | %d |" % coverage["skipped_wallpapers"])
     if coverage.get("missing_source_dirs"):
         lines.append("| Missing source dirs | %d |" % coverage["missing_source_dirs"])
@@ -631,9 +793,9 @@ def build_markdown(result, out_json_name):
     lines.append("## Enum and string values")
     lines.append("")
     lines.append(
-        "Distinct string values are listed in `%s` under `values` when a field "
-        "has at most %d distinct values. Fields with more distinct values have "
-        "`values: null` and a `distinct_count` instead."
+        "Distinct string values are listed in `%s` as `enum` on the field's "
+        "schema node when a field has at most %d distinct values. Fields with "
+        "more distinct values omit `enum`."
         % (out_json_name, MAX_DISTINCT_VALUES)
     )
     lines.append("")
@@ -671,6 +833,11 @@ def run_self_test():
         project = {"muteineditor": True, "title": "Fixture"}
         (wp / "scene.json").write_text(json.dumps(scene), encoding="utf-8")
         (wp / "project.json").write_text(json.dumps(project), encoding="utf-8")
+        models_dir = wp / "models"
+        models_dir.mkdir()
+        (models_dir / "x.json").write_text(
+            json.dumps({"autosize": True}), encoding="utf-8"
+        )
         src = root / "src"
         parser_dir = src / "wallpaper" / "parser"
         parser_dir.mkdir(parents=True)
@@ -681,32 +848,60 @@ def run_self_test():
             "int size = 1;\n", encoding="utf-8"
         )
         result = run_audit([], [loose], src, None)
-        schema = result["json_data"]["schema"]
-        assert result["json_data"]["corpus"]["wallpapers_read"] == ["wp1"], (
-            "self-test: wallpaper not read: %r" % (result["json_data"]["corpus"],)
+        document = result["json_data"]
+        assert document["corpus"]["wallpapers_read"] == 1, (
+            "self-test: wallpaper not read: %r" % (document["corpus"],)
         )
-        size_entry = schema.get("scene:objects[].size")
-        assert size_entry is not None, "self-test: missing scene:objects[].size"
+        assert not any(
+            isinstance(value, list) for value in document["corpus"].values()
+        ), "self-test: corpus must use counts only: %r" % (document["corpus"],)
+        definitions = document["definitions"]
+        assert "scene" in definitions, "self-test: missing definitions.scene"
+        size_entry = definitions["scene"]["properties"]["objects"]["items"][
+            "properties"
+        ]["size"]
         assert size_entry["used_by_engine"] == "used", (
             "self-test: size expected used, got %r" % (size_entry,)
         )
-        autosize_entry = schema.get("scene:objects[].autosize")
-        assert autosize_entry is not None, "self-test: missing scene:objects[].autosize"
+        autosize_entry = definitions["scene"]["properties"]["objects"]["items"][
+            "properties"
+        ]["autosize"]
         assert autosize_entry["used_by_engine"] == "no_ref", (
             "self-test: autosize expected no_ref, got %r" % (autosize_entry,)
         )
-        uniform_key = "scene:objects[].effects[].passes[].constantshadervalues.*"
-        uniform_entry = schema.get(uniform_key)
-        assert uniform_entry is not None, "self-test: missing %s" % uniform_key
+        uniform_entry = (
+            definitions["scene"]["properties"]["objects"]["items"]["properties"][
+                "effects"
+            ]["items"]["properties"]["passes"]["items"]["properties"][
+                "constantshadervalues"
+            ]["properties"]["*"]
+        )
         assert uniform_entry["used_by_engine"] == "dynamic_uniform", (
             "self-test: constantshadervalues expected dynamic_uniform, got %r"
             % (uniform_entry,)
         )
-        editor_entry = schema.get("project:muteineditor")
-        assert editor_entry is not None, "self-test: missing project:muteineditor"
+        editor_entry = definitions["project"]["properties"]["muteineditor"]
         assert editor_entry["used_by_engine"] == "editor_metadata", (
             "self-test: muteineditor expected editor_metadata, got %r" % (editor_entry,)
         )
+        models_autosize = definitions["models"]["properties"]["autosize"]
+        assert models_autosize["used_by_engine"] == "editor_metadata", (
+            "self-test: models autosize expected editor_metadata, got %r"
+            % (models_autosize,)
+        )
+        stack = [definitions]
+        while stack:
+            current = stack.pop()
+            if isinstance(current, dict):
+                for node_key, node_value in current.items():
+                    if node_key == "wallpapers":
+                        assert type(node_value) is int, (
+                            "self-test: wallpapers must be a count, got %r"
+                            % (node_value,)
+                        )
+                    stack.append(node_value)
+            elif isinstance(current, list):
+                stack.extend(current)
 
 
 # ============================
@@ -789,14 +984,13 @@ def main(argv=None):
     write_markdown(result, out_md, out_json)
     coverage = result["coverage"]
     print("wallpapers found: %d" % coverage["found"])
-    print(
-        "wallpapers read: %d"
-        % len(result["json_data"]["corpus"]["wallpapers_read"])
-    )
+    corpus_read = result["json_data"]["corpus"]["wallpapers_read"]
+    read_count = corpus_read if isinstance(corpus_read, int) else len(corpus_read)
+    print("wallpapers read: %d" % read_count)
     print("wallpapers skipped: %d" % coverage["skipped_wallpapers"])
     if coverage.get("missing_source_dirs"):
         print("missing source dirs: %d" % coverage["missing_source_dirs"])
-    print("schema fields: %d" % len(result["json_data"]["schema"]))
+    print("schema fields: %d" % len(result["schema_output"]))
     print("wrote %s and %s" % (args.out_json, args.out_md))
     return 0
 
