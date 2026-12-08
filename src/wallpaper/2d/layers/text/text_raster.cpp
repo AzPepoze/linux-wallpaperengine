@@ -13,7 +13,7 @@
 namespace {
 
 // Wallpaper Engine point sizes are authored in design units at a fixed ratio.
-constexpr float kDesignUnitsPerPoint = 4.0f;
+constexpr float kDesignUnitsPerPoint = 300.0f / 72.0f;
 // Supersampling factor of the generated glyph texture for crisp text.
 constexpr float kMaxTexturePixelScale = 2.0f;
 constexpr int kMaxTextureSize = 4096;
