@@ -40,6 +40,18 @@ EDITOR_METADATA_FIELDS = {
     "id",
 }
 
+# WE bakes model size/origin into the scene at crop time; verified against
+# previews of 3287654481 and 2867182492, where ignoring these matches WE.
+MODEL_EDITOR_METADATA_FIELDS = {
+    "autosize",
+    "cropoffset",
+}
+
+EDITOR_METADATA_ANY_CATEGORY = {
+    "muteineditor",
+    "locktransforms",
+}
+
 WORD_RE = re.compile(r"[A-Za-z0-9_]+")
 WORD_FULL_RE = re.compile(r"[A-Za-z0-9_]+\Z")
 QUOTED_RE = re.compile(r'"([^"\n]*)"')
@@ -349,8 +361,12 @@ def classify_and_comment(category, path, leaf, refs):
     segments = path_segments_stripped(path)
     if any(seg.startswith("ui_editor_") for seg in segments):
         return "editor_metadata", "Editor metadata — safe to ignore"
+    if leaf in EDITOR_METADATA_ANY_CATEGORY:
+        return "editor_metadata", "Editor metadata — safe to ignore"
     if category == "project" and leaf in EDITOR_METADATA_FIELDS:
         return "editor_metadata", "Editor metadata — safe to ignore"
+    if category == "models" and leaf in MODEL_EDITOR_METADATA_FIELDS:
+        return "editor_metadata", "Editor metadata — size/origin already baked into the scene by the editor; no runtime effect"
     if "constantshadervalues" in segments:
         return "dynamic_uniform", "Dynamic shader uniform — bound by name, check shader side"
     if not refs:
