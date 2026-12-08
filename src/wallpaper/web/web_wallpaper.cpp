@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <chrono>
 #include <string>
 #include <vector>
 
@@ -244,6 +245,7 @@ bool WebWallpaper::load(const std::string& path, EngineContext& ctx) {
     width_ = width;
     height_ = height;
     last_frame_counter_ = 0;
+    first_frame_seen_ = false;
 
     LOG_TAG_I("WEB", "Web wallpaper started (pid %d, %ux%u): %s", child, width, height, path.c_str());
     if (ctx.web.devtools)
@@ -323,6 +325,22 @@ void WebWallpaper::pollDmaBuf() {
 
 void WebWallpaper::update(float dt, EngineContext& ctx) {
     pollChild();
+    if (!first_frame_seen_) {
+        first_frame_seen_ = last_frame_counter_ > 0 || last_published_ > 0;
+        if (!first_frame_seen_ && !surface::hasSwapchain()) {
+            // Capture time outruns wall clock: wait bounded for the helper's first frame.
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            while (!first_frame_seen_ && child_pid_ > 0 && std::chrono::steady_clock::now() < deadline) {
+                usleep(5000);
+                pollChild();
+                first_frame_seen_ = last_frame_counter_ > 0 || last_published_ > 0;
+            }
+            if (!first_frame_seen_) {
+                first_frame_seen_ = true;
+                LOG_TAG_W("WEB", "No web frame published within 5s; continuing without a synchronised first frame");
+            }
+        }
+    }
     Scene2DWallpaper::update(dt, ctx);
     ctx.web_frame_transport = activeFrameTransport();
 }
@@ -414,6 +432,7 @@ void WebWallpaper::clear() {
     width_ = 0;
     height_ = 0;
     last_frame_counter_ = 0;
+    first_frame_seen_ = false;
     Scene2DWallpaper::clear();
 }
 

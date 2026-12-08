@@ -28,6 +28,10 @@ struct RenderEvent {
 
 RenderEvent decodeInput(const WebInputMessage& msg);
 
+// Path to hand to the view: the directory when the entry file is index.html, so the document URL
+// is the project root and History calls targeting the base URL stay on the document origin.
+std::string entryDirectoryPath(const std::string& html_path);
+
 // Copies a BGRA8 frame under the buffer mutex; flip_y fixes bottom-up GL readbacks.
 bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, uint32_t height, bool flip_y = false);
 
