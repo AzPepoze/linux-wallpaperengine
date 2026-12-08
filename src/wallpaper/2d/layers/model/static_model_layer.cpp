@@ -188,7 +188,7 @@ bool StaticModelLayer::loadMaterial(const std::string& path, EngineContext& ctx,
     if (!document) return false;
 
     cJSON* pass = firstPass(document);
-    const MeshPipelineState state = parseMeshPipelineState(pass);
+    MeshPipelineState state = parseMeshPipelineState(pass);
     out.reflection_slots = textureSlotsNamed(pass, kReflectionTarget);
     out.pass = std::make_unique<ShaderPass>(pass, nullptr, ctx);
     out.pass->mesh_geometry = true;
@@ -197,6 +197,7 @@ bool StaticModelLayer::loadMaterial(const std::string& path, EngineContext& ctx,
     cJSON_Delete(document);
 
     out.pass->init(ctx);
+    state.texcoord4 = out.pass->compiled.mesh_texcoord4;
     out.pipeline = ShaderCompiler::makeMeshPipeline(out.pass->compiled.shader, state);
     out.translucent = state.blend != ShaderBlendMode::Disabled;
     return out.pipeline.id != SG_INVALID_ID;

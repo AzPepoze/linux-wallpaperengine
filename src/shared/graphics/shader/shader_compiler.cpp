@@ -72,12 +72,12 @@ void setVertexAttribute(sg_pipeline_desc& desc, int slot, size_t offset, sg_vert
     desc.layout.attrs[slot].format = format;
 }
 
-void setMeshVertexLayout(sg_pipeline_desc& desc) {
+void setMeshVertexLayout(sg_pipeline_desc& desc, bool texcoord4) {
     desc.layout.buffers[0].stride = sizeof(mesh_vertex_t);
     setVertexAttribute(desc, 0, offsetof(mesh_vertex_t, position), SG_VERTEXFORMAT_FLOAT3);
     setVertexAttribute(desc, 1, offsetof(mesh_vertex_t, normal), SG_VERTEXFORMAT_FLOAT3);
     setVertexAttribute(desc, 2, offsetof(mesh_vertex_t, tangent), SG_VERTEXFORMAT_FLOAT4);
-    setVertexAttribute(desc, 3, offsetof(mesh_vertex_t, uv), SG_VERTEXFORMAT_FLOAT2);
+    setVertexAttribute(desc, 3, offsetof(mesh_vertex_t, uv), texcoord4 ? SG_VERTEXFORMAT_FLOAT4 : SG_VERTEXFORMAT_FLOAT2);
     desc.index_type = SG_INDEXTYPE_UINT32;
 }
 
@@ -98,7 +98,7 @@ GfxPipeline ShaderCompiler::makeMeshPipeline(sg_shader shader, const MeshPipelin
 
     sg_pipeline_desc pip_desc = {};
     pip_desc.shader = shader;
-    setMeshVertexLayout(pip_desc);
+    setMeshVertexLayout(pip_desc, state.texcoord4);
     pip_desc.cull_mode = state.cull_back_faces ? SG_CULLMODE_BACK : SG_CULLMODE_NONE;
     // With the right-handed camera, .mdl front faces arrive counter-clockwise on screen.
     pip_desc.face_winding = SG_FACEWINDING_CCW;
@@ -183,6 +183,8 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
     shader_backend_internal::apply_lighting_v1(compiled_vert_source, compiled_frag_source);
     shader_backend_internal::apply_view_projection_varying(compiled_vert_source, compiled_frag_source);
     result.vertex_layout = detectVertexLayout(compiled_vert_source, mesh_geometry);
+    result.mesh_texcoord4 = result.vertex_layout == ShaderVertexLayout::Mesh3D &&
+                            compiled_vert_source.find("a_TexCoordVec4") != std::string::npos;
 
     for (std::string* source : {&compiled_vert_source, &compiled_frag_source}) {
         if (source->find("Resolution") != std::string::npos) rewriteTextureResolutions(*source);
@@ -303,7 +305,9 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
         return result;
     }
 
-    result.pipeline = makePipeline(result.shader, result.vertex_layout, ShaderBlendMode::Disabled);
+    result.pipeline = result.vertex_layout == ShaderVertexLayout::Mesh3D
+                          ? makeMeshPipeline(result.shader, {.texcoord4 = result.mesh_texcoord4})
+                          : makePipeline(result.shader, result.vertex_layout, ShaderBlendMode::Disabled);
 
     const auto trace_pipeline = std::chrono::steady_clock::now();
     if (load_trace::enabled())
