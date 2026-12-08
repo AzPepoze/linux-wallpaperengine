@@ -79,6 +79,10 @@ void assign_matching_varying_locations(std::string& vertex_source, std::string& 
 // PerformLighting_V1 over the bound scene-light uniforms, and feeds it light
 // deltas computed in the vertex stage. No-op without the directive.
 void apply_lighting_v1(std::string& vertex_source, std::string& fragment_source);
+// Carries g_ViewProjectionMatrix from the vertex-stage object block to a fragment
+// shader that uses it across a mat4 varying. No-op when the fragment shader does
+// not use the matrix or the vertex shader cannot supply it.
+bool apply_view_projection_varying(std::string& vertex_source, std::string& fragment_source);
 
 bool compile_spirv_impl(SlangStage stage, const std::string& source, const char* source_name,
                         std::vector<uint32_t>& output);
