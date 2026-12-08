@@ -172,6 +172,171 @@ void remove_precision_statement(std::string& source) {
     }
 }
 
+struct ZeroUniformType {
+    const char* glsl_type;
+    const char* zero;
+};
+
+bool zero_uniform_type(const std::string& type, ZeroUniformType& out) {
+    if (type == "float") {
+        out = {"float", "0.0"};
+    } else if (type == "vec2" || type == "float2") {
+        out = {"vec2", "vec2(0.0)"};
+    } else if (type == "vec3" || type == "float3") {
+        out = {"vec3", "vec3(0.0)"};
+    } else if (type == "vec4" || type == "float4") {
+        out = {"vec4", "vec4(0.0)"};
+    } else if (type == "int") {
+        out = {"int", "0"};
+    } else if (type == "ivec2" || type == "int2") {
+        out = {"ivec2", "ivec2(0)"};
+    } else if (type == "ivec3" || type == "int3") {
+        out = {"ivec3", "ivec3(0)"};
+    } else if (type == "ivec4" || type == "int4") {
+        out = {"ivec4", "ivec4(0)"};
+    } else if (type == "uint") {
+        out = {"uint", "0u"};
+    } else if (type == "uvec2" || type == "uint2") {
+        out = {"uvec2", "uvec2(0u)"};
+    } else if (type == "uvec3" || type == "uint3") {
+        out = {"uvec3", "uvec3(0u)"};
+    } else if (type == "uvec4" || type == "uint4") {
+        out = {"uvec4", "uvec4(0u)"};
+    } else if (type == "bool") {
+        out = {"bool", "false"};
+    } else if (type == "bvec2" || type == "bool2") {
+        out = {"bvec2", "bvec2(false)"};
+    } else if (type == "bvec3" || type == "bool3") {
+        out = {"bvec3", "bvec3(false)"};
+    } else if (type == "bvec4" || type == "bool4") {
+        out = {"bvec4", "bvec4(false)"};
+    } else if (type == "mat2" || type == "float2x2") {
+        out = {"mat2", "mat2(0.0)"};
+    } else if (type == "mat3" || type == "float3x3") {
+        out = {"mat3", "mat3(0.0)"};
+    } else if (type == "mat4" || type == "float4x4") {
+        out = {"mat4", "mat4(0.0)"};
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool is_uniform_token_char(char c) {
+    return std::isalnum((unsigned char)c) || c == '_';
+}
+
+bool parse_uniform_token(const std::string& source, size_t& pos, std::string& token) {
+    while (pos < source.size() && std::isspace((unsigned char)source[pos])) ++pos;
+    const size_t start = pos;
+    while (pos < source.size() && is_uniform_token_char(source[pos])) ++pos;
+    if (pos == start) return false;
+    token = source.substr(start, pos - start);
+    return true;
+}
+
+// Unsupplied uniforms would become Slang global parameters on bindings Sokol never binds,
+// aliasing the builtin blocks on shared bindings; pin them to zero instead.
+void zero_leftover_uniforms(std::string& source, std::string& declarations) {
+    std::map<std::string, bool> emitted;
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find("uniform", search);
+        if (pos == std::string::npos) break;
+        const size_t after = pos + 7;
+        if ((pos > 0 && is_uniform_token_char(source[pos - 1])) ||
+            (after < source.size() && is_uniform_token_char(source[after]))) {
+            search = after;
+            continue;
+        }
+        const size_t line_start_raw = source.rfind('\n', pos);
+        const size_t line_start = line_start_raw == std::string::npos ? 0 : line_start_raw + 1;
+        const size_t comment = source.find("//", line_start);
+        if (comment != std::string::npos && comment < pos) {
+            search = after;
+            continue;
+        }
+        size_t cursor = after;
+        std::string type;
+        if (!parse_uniform_token(source, cursor, type)) {
+            search = after;
+            continue;
+        }
+        while (type == "lowp" || type == "mediump" || type == "highp") {
+            type.clear();
+            if (!parse_uniform_token(source, cursor, type)) break;
+        }
+        ZeroUniformType zero{};
+        if (type.empty() || !zero_uniform_type(type, zero)) {
+            search = after;
+            continue;
+        }
+        std::string name;
+        if (!parse_uniform_token(source, cursor, name)) {
+            search = after;
+            continue;
+        }
+        while (cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+        size_t array_count = 0;
+        bool skip = false;
+        if (cursor < source.size() && source[cursor] == '[') {
+            ++cursor;
+            while (cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+            const size_t digits_start = cursor;
+            while (cursor < source.size() && std::isdigit((unsigned char)source[cursor])) {
+                array_count = array_count * 10 + (size_t)(source[cursor] - '0');
+                ++cursor;
+            }
+            while (cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+            if (cursor == digits_start || cursor >= source.size() || source[cursor] != ']' || array_count == 0 ||
+                array_count > 1024) {
+                skip = true;
+            } else {
+                ++cursor;
+            }
+        }
+        while (!skip && cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+        if (skip || cursor >= source.size() || source[cursor] != ';') {
+            search = after;
+            continue;
+        }
+        size_t statement_start = pos;
+        const size_t layout = source.find("layout(", line_start);
+        if (layout != std::string::npos && layout < pos) {
+            const size_t semicolon = source.find(';', layout);
+            if (semicolon == std::string::npos || semicolon > pos) statement_start = layout;
+        }
+        std::string replacement;
+        if (!emitted.count(name)) {
+            emitted.emplace(name, true);
+            if (array_count > 0) {
+                const std::string zero_name = "_lwe_zero_" + name;
+                declarations += "const ";
+                declarations += zero.glsl_type;
+                declarations += " ";
+                declarations += zero_name;
+                declarations += "[";
+                declarations += std::to_string(array_count);
+                declarations += "] = ";
+                declarations += zero.glsl_type;
+                declarations += "[";
+                declarations += std::to_string(array_count);
+                declarations += "](";
+                for (size_t i = 0; i < array_count; ++i) {
+                    if (i) declarations += ", ";
+                    declarations += zero.zero;
+                }
+                declarations += ");\n";
+                replacement = "#define " + name + " " + zero_name;
+            } else {
+                replacement = "#define " + name + " (" + zero.zero + ")";
+            }
+        }
+        source.replace(statement_start, cursor - statement_start + 1, replacement);
+        search = statement_start + replacement.size();
+    }
+}
+
 std::string strip_version(std::string source) {
     const size_t version_pos = source.find("#version");
     if (version_pos != std::string::npos) {
@@ -371,6 +536,8 @@ std::string make_vulkan_source(const sg_shader_desc& desc, const std::string& or
         declarations += "(_lwe_view" + std::to_string(pair.view_slot) + ", _lwe_sampler" +
                         std::to_string(pair.sampler_slot) + ")\n";
     }
+
+    zero_leftover_uniforms(source, declarations);
 
     return "#version 450\n" + declarations + source;
 }

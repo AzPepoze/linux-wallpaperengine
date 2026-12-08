@@ -41,6 +41,37 @@ void testVertexInputsFollowPipelineLayout() {
 }
 }  // namespace
 
+// Uniforms no descriptor block binds (scene lights) must not reach Slang as global
+// parameters on colliding bindings; they are pinned to zero, bound ones stay untouched.
+void testLeftoverUniformsAreZeroed() {
+    sg_shader_desc desc = {};
+    desc.uniform_blocks[0].stage = SG_SHADERSTAGE_VERTEX;
+    desc.uniform_blocks[0].size = sizeof(float) * 16;
+    desc.uniform_blocks[0].glsl_uniforms[0].glsl_name = "g_ModelMatrix";
+    desc.uniform_blocks[0].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
+
+    const std::string source =
+        "uniform mat4 g_ModelMatrix;\n"
+        "uniform vec3 g_LightsPosition[4];\n"
+        "uniform float g_Unsupplied;\n"
+        "uniform sampler2D g_Texture9;\n"
+        "out vec4 v_Color;\n"
+        "void main() { v_Color = g_ModelMatrix * vec4(g_LightsPosition[1], 1.0) + vec4(g_Unsupplied); }\n";
+
+    const std::string vertex = make_vulkan_source(desc, source, SG_SHADERSTAGE_VERTEX);
+    CHECK(contains(vertex, "layout(std140, set = 0, binding = 0) uniform LweUniformBlock0"));
+    CHECK(contains(vertex, "mat4 g_ModelMatrix;"));
+    CHECK(!contains(vertex, "#define g_ModelMatrix"));
+    CHECK(contains(vertex,
+                   "const vec3 _lwe_zero_g_LightsPosition[4] = vec3[4](vec3(0.0), vec3(0.0), vec3(0.0), "
+                   "vec3(0.0));"));
+    CHECK(contains(vertex, "#define g_LightsPosition _lwe_zero_g_LightsPosition"));
+    CHECK(contains(vertex, "#define g_Unsupplied (0.0)"));
+    CHECK(!contains(vertex, "uniform vec3 g_LightsPosition"));
+    CHECK(!contains(vertex, "uniform float g_Unsupplied"));
+    CHECK(contains(vertex, "uniform sampler2D g_Texture9;"));
+}
+
 void testPreparationCacheIdentity() {
     sg_shader_desc a = {};
     a.attrs[0].glsl_name = "position";
@@ -70,6 +101,7 @@ void testPreparationCacheIdentity() {
 }
 
 int main() {
+    testLeftoverUniformsAreZeroed();
     testPreparationCacheIdentity();
     testVertexInputsFollowPipelineLayout();
     return test::finish("vulkan source tests");
