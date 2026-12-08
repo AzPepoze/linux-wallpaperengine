@@ -53,7 +53,7 @@ typedef struct {
     float position[3];
     float normal[3];
     float tangent[4];  // xyz plus handedness in w
-    float uv[2];
+    float uv[4];  // xy plus lightmap coords zw (four-float texcoords); absent coords stay zero
 } mesh_vertex_t;
 
 struct renderer_t {
@@ -133,7 +133,7 @@ static_assert(offsetof(builtin_uniforms_t, lights_color_radius) % 16 == 0,
 static_assert(sizeof(builtin_uniforms_t) % 16 == 0, "built-in uniform block must preserve std140 tail alignment");
 static_assert(sizeof(particle_builtin_uniforms_t) % 16 == 0,
               "particle built-in uniform block must preserve std140 alignment");
-static_assert(sizeof(mesh_vertex_t) == sizeof(float) * 12, "mesh vertices must be tightly packed");
+static_assert(sizeof(mesh_vertex_t) == sizeof(float) * 14, "mesh vertices must be tightly packed");
 #endif
 
 #ifdef __cplusplus

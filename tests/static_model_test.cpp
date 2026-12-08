@@ -125,7 +125,7 @@ void testPackFullLayout() {
     addElement(mesh, MdlVertexAttribute::Position, 3);
     addElement(mesh, MdlVertexAttribute::Normal, 3);
     addElement(mesh, MdlVertexAttribute::Tangent, 4);
-    addElement(mesh, MdlVertexAttribute::TexCoord, 4);  // four-float texcoords keep their first two
+    addElement(mesh, MdlVertexAttribute::TexCoord, 4);  // zw carries the lightmap coords
     mesh.vertices = {1, 2, 3, 0, 1, 0, 1, 0, 0, -1, 0.1f, 0.2f, 0.3f, 0.4f};
 
     const std::vector<mesh_vertex_t> packed = packMeshVertices(mesh);
@@ -133,6 +133,7 @@ void testPackFullLayout() {
     CHECK(packed[0].normal[1] == 1);
     CHECK(packed[0].tangent[0] == 1 && packed[0].tangent[3] == -1);
     CHECK(packed[0].uv[0] == 0.1f && packed[0].uv[1] == 0.2f);
+    CHECK(packed[0].uv[2] == 0.3f && packed[0].uv[3] == 0.4f);
     CHECK(packMeshVertices(MdlMesh{}).empty());
 }
 
