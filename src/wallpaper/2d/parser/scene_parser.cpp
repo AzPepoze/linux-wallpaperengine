@@ -214,7 +214,7 @@ bool parseSceneFile(const char* scene_json_path, SceneDocument& out, const UserP
             parseCameraPath(object, out.camera);
             out.objects.push_back(parseObject(object));
             const SceneObjectDocument& parsed = out.objects.back();
-            if (parsed.node.valid && parsed.visible && parsed.light.type == "point" &&
+            if (parsed.node.valid && parsed.visible && (parsed.light.type == "point" || parsed.light.type == "lpoint") &&
                 out.general.point_light_count < (int)out.general.point_lights.size()) {
                 ScenePointLightDocument& light = out.general.point_lights[out.general.point_light_count++];
                 light.origin = parsed.node.origin;
