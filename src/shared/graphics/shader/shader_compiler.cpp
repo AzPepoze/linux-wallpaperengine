@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <mutex>
 #include <regex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "shader_backend.h"
@@ -93,8 +95,70 @@ void applyBlendMode(sg_pipeline_desc& desc, ShaderBlendMode blend_mode) {
 
 }  // namespace
 
+namespace {
+
+// Identical shaders are compiled once per scene, not once per layer instance: scenes with hundreds of
+// layers exhaust the fixed shader/pipeline pools long before the distinct-shader count comes close.
+// Cached GPU objects are intentionally leaked for the process lifetime (destroying them at exit would
+// race sg_shutdown); callers receive borrowed handles that never destroy the cached objects.
+std::mutex& shaderCacheMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::unordered_map<std::string, CompiledShader*>& compiledShaderCache() {
+    static std::unordered_map<std::string, CompiledShader*> cache;
+    return cache;
+}
+
+std::unordered_map<std::string, GfxPipeline*>& pipelineCache() {
+    static std::unordered_map<std::string, GfxPipeline*> cache;
+    return cache;
+}
+
+CompiledShader borrowedView(const CompiledShader& owned) {
+    CompiledShader view;
+    view.shader = GfxShader::borrowed({owned.shader.id});
+    view.pipeline = GfxPipeline::borrowed({owned.pipeline.id});
+    view.vertex_layout = owned.vertex_layout;
+    view.mesh_texcoord4 = owned.mesh_texcoord4;
+    view.custom_uniform_blocks = owned.custom_uniform_blocks;
+    view.audio_spectrum_blocks = owned.audio_spectrum_blocks;
+    return view;
+}
+
+GfxPipeline cachePipeline(const std::string& key, GfxPipeline&& created) {
+    if (created.id == SG_INVALID_ID) return std::move(created);
+    auto* owned = new GfxPipeline(std::move(created));
+    {
+        const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+        pipelineCache()[key] = owned;
+    }
+    return GfxPipeline::borrowed({owned->id});
+}
+
+GfxPipeline* findPipeline(const std::string& key) {
+    const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+    const auto found = pipelineCache().find(key);
+    return found == pipelineCache().end() ? nullptr : found->second;
+}
+
+std::string meshPipelineCacheKey(sg_shader shader, const MeshPipelineState& state) {
+    std::string key = "M" + std::to_string(shader.id);
+    key += state.cull_back_faces ? ":c" : ":n";
+    key += state.depth_test ? ":t" : ":a";
+    key += state.depth_write ? ":w" : ":u";
+    key += state.texcoord4 ? ":4" : ":2";
+    key += ":" + std::to_string((int)state.blend);
+    return key;
+}
+
+}  // namespace
+
 GfxPipeline ShaderCompiler::makeMeshPipeline(sg_shader shader, const MeshPipelineState& state) {
     if (shader.id == SG_INVALID_ID) return {};
+    const std::string key = meshPipelineCacheKey(shader, state);
+    if (GfxPipeline* hit = findPipeline(key)) return GfxPipeline::borrowed({hit->id});
 
     sg_pipeline_desc pip_desc = {};
     pip_desc.shader = shader;
@@ -108,12 +172,16 @@ GfxPipeline ShaderCompiler::makeMeshPipeline(sg_shader shader, const MeshPipelin
     applyBlendMode(pip_desc, state.blend);
     // Opaque materials still write an alpha value; keep the scene's own alpha instead.
     if (state.blend == ShaderBlendMode::Disabled) pip_desc.colors[0].write_mask = SG_COLORMASK_RGB;
-    return pipeline_variants::make(pip_desc);
+    GfxPipeline created = pipeline_variants::make(pip_desc);
+    return cachePipeline(key, std::move(created));
 }
 
 GfxPipeline ShaderCompiler::makePipeline(sg_shader shader, ShaderVertexLayout layout, ShaderBlendMode blend_mode) {
     if (shader.id == SG_INVALID_ID) return {};
     if (layout == ShaderVertexLayout::Mesh3D) return makeMeshPipeline(shader, {.blend = blend_mode});
+    const std::string key = "P" + std::to_string(shader.id) + ":" + std::to_string((int)layout) + ":" +
+                            std::to_string((int)blend_mode);
+    if (GfxPipeline* hit = findPipeline(key)) return GfxPipeline::borrowed({hit->id});
 
     sg_pipeline_desc pip_desc = {};
     pip_desc.shader = shader;
@@ -154,7 +222,8 @@ GfxPipeline ShaderCompiler::makePipeline(sg_shader shader, ShaderVertexLayout la
     }
 
     applyBlendMode(pip_desc, blend_mode);
-    return pipeline_variants::make(pip_desc);
+    GfxPipeline created = pipeline_variants::make(pip_desc);
+    return cachePipeline(key, std::move(created));
 }
 
 CompiledShader ShaderCompiler::compile(const std::string& shader_name, const std::string& vertSource,
@@ -174,6 +243,27 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
                                      const std::string& fragSource,
                                      const std::map<std::string, std::vector<float>>& uniforms, int textureCount,
                                      bool mesh_geometry, bool create_gpu_objects) {
+    std::string cache_key;
+    if (create_gpu_objects) {
+        // The descriptor layout depends on the sources, the texture count and which uniform names are
+        // bound (values never affect it), so those inputs alone identify the compiled shader.
+        cache_key = shader_name;
+        cache_key += '\0';
+        cache_key += vertSource;
+        cache_key += '\0';
+        cache_key += fragSource;
+        cache_key += '\0';
+        cache_key += std::to_string(textureCount);
+        cache_key += mesh_geometry ? ":mesh" : ":sprite";
+        for (const auto& [name, values] : uniforms) {
+            (void)values;
+            cache_key += '\0';
+            cache_key += name;
+        }
+        const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+        const auto found = compiledShaderCache().find(cache_key);
+        if (found != compiledShaderCache().end()) return borrowedView(*found->second);
+    }
     const auto trace_start = std::chrono::steady_clock::now();
     CompiledShader result;
     std::string compiled_vert_source = vertSource;
@@ -321,6 +411,14 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
         effect_log.info("Created pipeline for %s", shader_name.c_str());
     }
 
+    if (result.pipeline.id != SG_INVALID_ID) {
+        auto* owned = new CompiledShader(std::move(result));
+        {
+            const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+            compiledShaderCache()[cache_key] = owned;
+        }
+        return borrowedView(*owned);
+    }
     return result;
 }
 
