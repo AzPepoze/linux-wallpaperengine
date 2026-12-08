@@ -454,6 +454,9 @@ add_test("project_tests", {"tests/project_info_test.cpp", "src/wallpaper/project
 add_test("vfs_package_tests", {"tests/vfs_package_test.cpp", "src/shared/core/vfs.cpp",
                                 "src/shared/core/logger.cpp"})
 
+add_test("asset_provider_tests", {"tests/asset_provider_test.cpp", "src/shared/assets/providers/asset_provider.cpp",
+                                  "src/shared/core/vfs.cpp", "src/shared/core/logger.cpp"})
+
 add_test("user_properties_tests", {"tests/user_properties_test.cpp", "src/wallpaper/user_properties.cpp",
                                    "src/wallpaper/project_info.cpp", "src/wallpaper/video/video_properties.cpp",
                                    "src/shared/core/vfs.cpp", "src/shared/core/logger.cpp"},
