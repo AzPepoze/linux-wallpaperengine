@@ -398,6 +398,120 @@ std::string apply_varying_locations(const std::string& source, const char* direc
     }
     return result;
 }
+
+// ============================
+// LightingV1
+// ============================
+
+// WE's `#require LightingV1` block is not shipped in its shader headers; the
+// *4 fragment shaders only rely on PerformLighting_V1 over the scene point
+// lights. Derive it from that call signature plus common_pbr_2.h, which every
+// such shader includes before the directive: light positions arrive from the
+// vertex stage (builtin block 1), color/radius from the fragment builtin block.
+const char* kLightingV1Fragment = R"GLSL(in vec3 v_LweLightDelta0;
+in vec3 v_LweLightDelta1;
+in vec3 v_LweLightDelta2;
+in vec3 v_LweLightDelta3;
+vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewDir, vec3 specularTint,
+                        vec3 baseReflectance, float roughness, float metallic) {
+    vec3 result = vec3(0.0);
+    if (dot(g_LightsColorRadius[0].rgb, g_LightsColorRadius[0].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta0, viewDir, albedo, g_LightsColorRadius[0].rgb,
+                                        g_LightsColorRadius[0].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    if (dot(g_LightsColorRadius[1].rgb, g_LightsColorRadius[1].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta1, viewDir, albedo, g_LightsColorRadius[1].rgb,
+                                        g_LightsColorRadius[1].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    if (dot(g_LightsColorRadius[2].rgb, g_LightsColorRadius[2].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta2, viewDir, albedo, g_LightsColorRadius[2].rgb,
+                                        g_LightsColorRadius[2].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    if (dot(g_LightsColorRadius[3].rgb, g_LightsColorRadius[3].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta3, viewDir, albedo, g_LightsColorRadius[3].rgb,
+                                        g_LightsColorRadius[3].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    return result;
+}
+)GLSL";
+
+const char* kLightingV1VertexDecls =
+    "out vec3 v_LweLightDelta0;\n"
+    "out vec3 v_LweLightDelta1;\n"
+    "out vec3 v_LweLightDelta2;\n"
+    "out vec3 v_LweLightDelta3;\n";
+
+// Replaces the `#require LightingV1` line; returns false when absent.
+bool replace_lighting_v1_directive(std::string& source) {
+    size_t start = 0;
+    while (start < source.size()) {
+        const size_t end = source.find('\n', start);
+        const size_t length = (end == std::string::npos ? source.size() : end) - start;
+        const std::string line = source.substr(start, length);
+        const size_t hash = line.find_first_not_of(" \t\r");
+        bool match = false;
+        if (hash != std::string::npos && line.compare(hash, 8, "#require") == 0) {
+            size_t token = hash + 8;
+            while (token < line.size() && (line[token] == ' ' || line[token] == '\t')) ++token;
+            match = line.compare(token, 10, "LightingV1") == 0 &&
+                    (token + 10 >= line.size() || !is_uniform_token_char(line[token + 10]));
+        }
+        if (match) {
+            source.replace(start, length, kLightingV1Fragment);
+            return true;
+        }
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return false;
+}
+
+// Appends per-light delta assignments after every `v_WorldPos = <expr>;` (the
+// anchor every paired vertex shader provides); returns the assignment count.
+int inject_light_deltas(std::string& source) {
+    const std::string anchor = "v_WorldPos";
+    int count = 0;
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(anchor, search);
+        if (pos == std::string::npos) break;
+        const size_t after = pos + anchor.size();
+        if ((pos > 0 && is_uniform_token_char(source[pos - 1])) ||
+            (after < source.size() && is_uniform_token_char(source[after]))) {
+            search = after;
+            continue;
+        }
+        size_t cursor = after;
+        while (cursor < source.size() && (source[cursor] == ' ' || source[cursor] == '\t')) ++cursor;
+        if (cursor >= source.size() || source[cursor] != '=') {
+            search = after;
+            continue;
+        }
+        const size_t semicolon = source.find(';', cursor);
+        const size_t line_end = source.find('\n', cursor);
+        if (semicolon == std::string::npos || (line_end != std::string::npos && semicolon > line_end)) {
+            search = after;
+            continue;
+        }
+        std::string expr = source.substr(cursor + 1, semicolon - cursor - 1);
+        const size_t first = expr.find_first_not_of(" \t\r");
+        const size_t last = expr.find_last_not_of(" \t\r");
+        if (first == std::string::npos) {
+            search = after;
+            continue;
+        }
+        expr = expr.substr(first, last - first + 1);
+        std::string insertion;
+        for (int light = 0; light < 4; ++light) {
+            insertion += " v_LweLightDelta" + std::to_string(light) + " = g_LightsPosition[" + std::to_string(light) +
+                         "] - (" + expr + ");";
+        }
+        source.insert(semicolon + 1, insertion);
+        ++count;
+        search = semicolon + 1 + insertion.size();
+    }
+    return count;
+}
 }  // namespace
 
 namespace shader_backend_internal {
@@ -409,6 +523,13 @@ void assign_matching_varying_locations(std::string& vertex_source, std::string& 
     collect_varyings(fragment_source, "in", locations, next_location);
     vertex_source = apply_varying_locations(vertex_source, "out", locations);
     fragment_source = apply_varying_locations(fragment_source, "in", locations);
+}
+
+void apply_lighting_v1(std::string& vertex_source, std::string& fragment_source) {
+    if (!replace_lighting_v1_directive(fragment_source)) return;
+    vertex_source = kLightingV1VertexDecls + vertex_source;
+    if (inject_light_deltas(vertex_source) == 0)
+        core_log.warn("LightingV1: vertex shader has no v_WorldPos assignment; scene lights will be undefined");
 }
 
 bool prepare_vulkan_bindings(sg_shader_desc* desc) {

@@ -75,6 +75,10 @@ namespace shader_backend_internal {
 bool prepare_vulkan_bindings(sg_shader_desc* desc);
 std::string make_vulkan_source(const sg_shader_desc& desc, const std::string& original, sg_shader_stage stage);
 void assign_matching_varying_locations(std::string& vertex_source, std::string& fragment_source);
+// Replaces WE's `#require LightingV1` in the fragment source with a derived
+// PerformLighting_V1 over the bound scene-light uniforms, and feeds it light
+// deltas computed in the vertex stage. No-op without the directive.
+void apply_lighting_v1(std::string& vertex_source, std::string& fragment_source);
 
 bool compile_spirv_impl(SlangStage stage, const std::string& source, const char* source_name,
                         std::vector<uint32_t>& output);
