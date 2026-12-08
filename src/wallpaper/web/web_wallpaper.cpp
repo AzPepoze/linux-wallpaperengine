@@ -21,11 +21,13 @@
 #include "shared/core/build_config.h"
 #include "shared/core/logger.h"
 #include "shared/core/utils.h"
+#include "shared/graphics/backend/gpu_readback.h"
 #include "shared/graphics/backend/surface.h"
 #include "shared/graphics/gfx_resource.h"
 #include "wallpaper/2d/scene_builder.h"
 #include "wallpaper/web/web_dmabuf_ipc.h"
 #include "wallpaper/web/web_ipc.h"
+#include "wallpaper/web/web_renderer_shared.h"
 
 extern char** environ;
 
@@ -323,22 +325,48 @@ void WebWallpaper::pollDmaBuf() {
     frame_->consumed_frame.store(published, std::memory_order_release);
 }
 
+bool WebWallpaper::firstPaintedFrame() {
+    if (!frame_ || image_.id == SG_INVALID_ID) return false;
+    if (frame_->transport == 1) {
+        if (!dmabuf_ready_ || last_published_ == 0) return false;
+        // pollDmaBuf blits synchronously (submit + queue wait), so image_ holds the newest frame.
+        const GpuImageReadbackResult readback = gpu_readback_image_rgba8(image_);
+        if (!readback.success) return true;  // cannot verify pixels; keep the publish-based release
+        return web_renderer::frameHasVisiblePixels(readback.rgba_data.data(), readback.rgba_data.size());
+    }
+    if (last_frame_counter_ == 0) return false;
+    const int lock_result = pthread_mutex_lock(&frame_->mutex);
+    if (lock_result == EOWNERDEAD)
+        pthread_mutex_consistent(&frame_->mutex);
+    else if (lock_result != 0)
+        return false;
+    const uint8_t* pixels = reinterpret_cast<const uint8_t*>(frame_) + sizeof(WebFrameBuffer);
+    const bool painted =
+        web_renderer::frameHasVisiblePixels(pixels, static_cast<size_t>(frame_->width) * frame_->height * 4);
+    pthread_mutex_unlock(&frame_->mutex);
+    return painted;
+}
+
 void WebWallpaper::update(float dt, EngineContext& ctx) {
     pollChild();
     if (!first_frame_seen_) {
-        first_frame_seen_ = last_frame_counter_ > 0 || last_published_ > 0;
-        if (!first_frame_seen_ && !surface::hasSwapchain()) {
-            // Capture time outruns wall clock: wait bounded for the helper's first frame.
+        if (!surface::hasSwapchain()) {
+            // Headless: capture time outruns wall clock. Publishing starts at load completion,
+            // before the page presents its first frame, so wait bounded for a painted frame.
+            first_frame_seen_ = firstPaintedFrame();
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+            int polls = 0;
             while (!first_frame_seen_ && child_pid_ > 0 && std::chrono::steady_clock::now() < deadline) {
                 usleep(5000);
                 pollChild();
-                first_frame_seen_ = last_frame_counter_ > 0 || last_published_ > 0;
+                if (++polls % 10 == 0) first_frame_seen_ = firstPaintedFrame();  // pixel check at ~20 Hz
             }
             if (!first_frame_seen_) {
                 first_frame_seen_ = true;
-                LOG_TAG_W("WEB", "No web frame published within 5s; continuing without a synchronised first frame");
+                LOG_TAG_W("WEB", "No painted web frame within 5s; continuing without a synchronised first frame");
             }
+        } else {
+            first_frame_seen_ = last_frame_counter_ > 0 || last_published_ > 0;
         }
     }
     Scene2DWallpaper::update(dt, ctx);
