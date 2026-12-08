@@ -160,6 +160,22 @@ struct ModelObjectDocument {
     bool reflected = false;
 };
 
+// A light object (`light: "point"` and kin); placement lives in the node's origin.
+struct LightObjectDocument {
+    std::string type;  // authored `light` value, empty when the object is not a light
+    std::array<float, 3> color = {1.0f, 1.0f, 1.0f};
+    float intensity = 1.0f;
+    float radius = 0.0f;
+};
+
+// One visible point light, resolved at parse time; the legacy shader arrays hold four.
+struct ScenePointLightDocument {
+    std::array<float, 3> origin = {0.0f, 0.0f, 0.0f};
+    std::array<float, 3> color = {1.0f, 1.0f, 1.0f};
+    float intensity = 1.0f;
+    float radius = 0.0f;
+};
+
 // One animated scene property. Properties of an object that link via parent/children share a single timeline.
 struct SceneObjectDocument {
     SceneObjectKind kind = SceneObjectKind::Unknown;
@@ -175,6 +191,7 @@ struct SceneObjectDocument {
     TextObjectDocument text;
     SoundObjectDocument sound;
     ModelObjectDocument model;
+    LightObjectDocument light;
     std::vector<EffectInstanceDocument> effects;
     std::vector<PropertyAnimationDocument> animations;
     // A visible camera object drives the scene camera; camera_zoom is its lens-size value.
@@ -254,6 +271,10 @@ struct SceneGeneralDocument {
     std::array<float, 2> orthogonal_projection = {0.0f, 0.0f};
 
     SceneBloomDocument bloom;
+
+    // Visible point lights in file order (at most four); filled by the parser from light objects.
+    std::array<ScenePointLightDocument, 4> point_lights;
+    int point_light_count = 0;
 };
 
 struct SceneDocument {

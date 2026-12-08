@@ -213,6 +213,15 @@ bool parseSceneFile(const char* scene_json_path, SceneDocument& out, const UserP
         cJSON_ArrayForEach(object, objects) {
             parseCameraPath(object, out.camera);
             out.objects.push_back(parseObject(object));
+            const SceneObjectDocument& parsed = out.objects.back();
+            if (parsed.node.valid && parsed.visible && parsed.light.type == "point" &&
+                out.general.point_light_count < (int)out.general.point_lights.size()) {
+                ScenePointLightDocument& light = out.general.point_lights[out.general.point_light_count++];
+                light.origin = parsed.node.origin;
+                light.color = parsed.light.color;
+                light.intensity = parsed.light.intensity;
+                light.radius = parsed.light.radius;
+            }
             float zoom = 1.0f;
             if (cameraPathZoom(object, zoom)) {
                 out.objects.back().camera_path = true;

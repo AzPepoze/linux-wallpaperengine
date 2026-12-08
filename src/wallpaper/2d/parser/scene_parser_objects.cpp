@@ -74,6 +74,13 @@ void parseModelFields(const cJSON* object, ModelObjectDocument& model) {
     readPlainString(object, "model", model.model);
     model.reflected = parseBool(member(object, "reflected"), false);
 }
+
+void parseLightFields(const cJSON* object, LightObjectDocument& light) {
+    readPlainString(object, "light", light.type);
+    parseVec(member(object, "color"), light.color.data(), 3);
+    parseFloat(member(object, "intensity"), light.intensity);
+    parseFloat(member(object, "radius"), light.radius);
+}
 // `alpha` is either a number or an animated property: a fallback `value` plus keyframes under `animation`.
 void parseImageAlpha(const cJSON* alpha, ImageObjectDocument& image) {
     if (cJSON_IsNumber(alpha)) {
@@ -224,6 +231,7 @@ SceneObjectDocument parseObject(const cJSON* object) {
     parseTextFields(object, doc.text);
     parseSoundFields(object, doc.sound);
     parseModelFields(object, doc.model);
+    parseLightFields(object, doc.light);
     parseEffects(object, doc.effects);
     for (const char* property : {"origin", "scale", "angles", "color", "alpha"}) {
         parsePropertyAnimation(object, property, doc.animations);

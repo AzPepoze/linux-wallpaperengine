@@ -72,6 +72,42 @@ void testLeftoverUniformsAreZeroed() {
     CHECK(contains(vertex, "uniform sampler2D g_Texture9;"));
 }
 
+// Scene point lights are descriptor members now: the authored declarations are stripped and
+// re-emitted inside the builtin blocks, never pinned to the zero macros leftover uniforms get.
+void testLightsAreBoundMembers() {
+    sg_shader_desc desc = {};
+    desc.uniform_blocks[1].stage = SG_SHADERSTAGE_VERTEX;
+    desc.uniform_blocks[1].size = sizeof(float) * 32;
+    desc.uniform_blocks[1].glsl_uniforms[0].glsl_name = "g_LightsPosition";
+    desc.uniform_blocks[1].glsl_uniforms[0].type = SG_UNIFORMTYPE_FLOAT3;
+    desc.uniform_blocks[1].glsl_uniforms[0].array_count = 4;
+    desc.uniform_blocks[2].stage = SG_SHADERSTAGE_FRAGMENT;
+    desc.uniform_blocks[2].size = sizeof(float) * 36;
+    desc.uniform_blocks[2].glsl_uniforms[0].glsl_name = "g_LightsColorRadius";
+    desc.uniform_blocks[2].glsl_uniforms[0].type = SG_UNIFORMTYPE_FLOAT4;
+    desc.uniform_blocks[2].glsl_uniforms[0].array_count = 4;
+
+    const std::string vertex = make_vulkan_source(
+        desc, "uniform vec3 g_LightsPosition[4];\nout vec3 v_Dir;\nvoid main() { v_Dir = g_LightsPosition[1]; }\n",
+        SG_SHADERSTAGE_VERTEX);
+    CHECK(contains(vertex, "layout(std140, set = 0, binding = 1) uniform LweUniformBlock1"));
+    CHECK(contains(vertex, "vec3 g_LightsPosition[4];"));
+    CHECK(!contains(vertex, "_lwe_zero_g_LightsPosition"));
+    CHECK(!contains(vertex, "#define g_LightsPosition"));
+    CHECK(contains(vertex, "v_Dir = g_LightsPosition[1];"));
+
+    const std::string fragment = make_vulkan_source(
+        desc,
+        "uniform vec4 g_LightsColorRadius[4];\nout vec4 v_Color;\nvoid main() { v_Color = "
+        "g_LightsColorRadius[2]; }\n",
+        SG_SHADERSTAGE_FRAGMENT);
+    CHECK(contains(fragment, "layout(std140, set = 0, binding = 2) uniform LweUniformBlock2"));
+    CHECK(contains(fragment, "vec4 g_LightsColorRadius[4];"));
+    CHECK(!contains(fragment, "_lwe_zero_g_LightsColorRadius"));
+    CHECK(!contains(fragment, "#define g_LightsColorRadius"));
+    CHECK(contains(fragment, "v_Color = g_LightsColorRadius[2];"));
+}
+
 void testPreparationCacheIdentity() {
     sg_shader_desc a = {};
     a.attrs[0].glsl_name = "position";
@@ -102,6 +138,7 @@ void testPreparationCacheIdentity() {
 
 int main() {
     testLeftoverUniformsAreZeroed();
+    testLightsAreBoundMembers();
     testPreparationCacheIdentity();
     testVertexInputsFollowPipelineLayout();
     return test::finish("vulkan source tests");

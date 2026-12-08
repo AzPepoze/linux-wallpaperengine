@@ -209,7 +209,7 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
     shd_desc.uniform_blocks[0].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
 
     shd_desc.uniform_blocks[1].stage = SG_SHADERSTAGE_VERTEX;
-    shd_desc.uniform_blocks[1].size = sizeof(builtin_uniforms_t) - sizeof(mat4x4);
+    shd_desc.uniform_blocks[1].size = kBuiltinVertexBlockSize;
     shd_desc.uniform_blocks[1].glsl_uniforms[0].glsl_name = "g_ModelViewProjectionMatrixInverse";
     shd_desc.uniform_blocks[1].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
     const char* builtin_names[] = {"g_TextureResolution",
@@ -232,16 +232,21 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
                                              SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT3,
                                              SG_UNIFORMTYPE_FLOAT3};
     constexpr int kBuiltinMemberCount = sizeof(builtin_names) / sizeof(builtin_names[0]);
-    static_assert(kBuiltinMemberCount + 2 <= SG_MAX_UNIFORMBLOCK_MEMBERS);
+    // Fragment block adds one light array and tint on top of the shared prefix.
+    static_assert(kBuiltinMemberCount + 3 <= SG_MAX_UNIFORMBLOCK_MEMBERS);
     for (int i = 0; i < kBuiltinMemberCount; ++i) {
         shd_desc.uniform_blocks[1].glsl_uniforms[i + 1].glsl_name = builtin_names[i];
         shd_desc.uniform_blocks[1].glsl_uniforms[i + 1].type = builtin_types[i];
     }
 
     shd_desc.uniform_blocks[1].glsl_uniforms[1].array_count = 5;
+    // Authored as vec3[4]; std140 vec3 elements stride 16 bytes, matching the vec4 CPU storage.
+    shd_desc.uniform_blocks[1].glsl_uniforms[kBuiltinMemberCount + 1].glsl_name = "g_LightsPosition";
+    shd_desc.uniform_blocks[1].glsl_uniforms[kBuiltinMemberCount + 1].type = SG_UNIFORMTYPE_FLOAT3;
+    shd_desc.uniform_blocks[1].glsl_uniforms[kBuiltinMemberCount + 1].array_count = 4;
 
     shd_desc.uniform_blocks[2].stage = SG_SHADERSTAGE_FRAGMENT;
-    shd_desc.uniform_blocks[2].size = sizeof(builtin_uniforms_t) - sizeof(mat4x4) + sizeof(float) * 4;
+    shd_desc.uniform_blocks[2].size = kBuiltinFragmentBlockSize;
     shd_desc.uniform_blocks[2].glsl_uniforms[0].glsl_name = "g_ModelViewProjectionMatrixInverse";
     shd_desc.uniform_blocks[2].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
     for (int i = 0; i < kBuiltinMemberCount; ++i) {
@@ -249,8 +254,11 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
         shd_desc.uniform_blocks[2].glsl_uniforms[i + 1].type = builtin_types[i];
     }
     shd_desc.uniform_blocks[2].glsl_uniforms[1].array_count = 5;
-    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].glsl_name = "tint";
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].glsl_name = "g_LightsColorRadius";
     shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].type = SG_UNIFORMTYPE_FLOAT4;
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].array_count = 4;
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 2].glsl_name = "tint";
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 2].type = SG_UNIFORMTYPE_FLOAT4;
 
     int next_uniform_slot = 3;
     if (result.vertex_layout != ShaderVertexLayout::Sprite2D) {
