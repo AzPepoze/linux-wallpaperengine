@@ -191,11 +191,19 @@ ImageLayer::ScreenRect TextLayer::screenRect(EngineContext& ctx) const {
         anchor_y = rect.height * 0.5f;
 
     // Padding expands the texture around the glyphs, so anchor by the glyph box inside it, not the padded edge.
+    // A mirrored placement negates a rect dimension, so order the 0..half-dimension pad range lo..hi.
     float pad_screen_x = 0.0f;
     float pad_screen_y = 0.0f;
-    if (size[0] > 0.0f) pad_screen_x = std::clamp(rect.width * config_.padding / size[0], 0.0f, rect.width * 0.5f);
-    if (size[1] > 0.0f)
-        pad_screen_y = std::clamp(rect.height * config_.padding / size[1], 0.0f, rect.height * 0.5f);
+    if (size[0] > 0.0f) {
+        const float half_width = rect.width * 0.5f;
+        pad_screen_x =
+            std::clamp(rect.width * config_.padding / size[0], std::min(0.0f, half_width), std::max(0.0f, half_width));
+    }
+    if (size[1] > 0.0f) {
+        const float half_height = rect.height * 0.5f;
+        pad_screen_y = std::clamp(rect.height * config_.padding / size[1], std::min(0.0f, half_height),
+                                  std::max(0.0f, half_height));
+    }
     if (config_.horizontal_align == "left")
         anchor_x += pad_screen_x;
     else if (config_.horizontal_align == "right")
