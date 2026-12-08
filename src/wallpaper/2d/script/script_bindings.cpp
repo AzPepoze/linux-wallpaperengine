@@ -707,6 +707,7 @@ void ScriptBindings::removeDestroyed() {
 }
 
 void ScriptBindings::update(float dt) {
+    if (user_properties_pending_) ScriptEngine::instance().setUserProperties(user_properties_);
     animations_.update(dt);
     const float width = ctx_.renderer.view_width, height = ctx_.renderer.view_height;
     if (width > 0.0f && height > 0.0f && (width != view_width_ || height != view_height_)) {
