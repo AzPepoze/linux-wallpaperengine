@@ -347,7 +347,7 @@ std::string strip_version(std::string source) {
     return source;
 }
 
-bool parse_varying_line(const std::string& line, const char* direction, std::string& name) {
+bool parse_varying_line(const std::string& line, const char* direction, std::string& name, int& slots) {
     std::string source = line;
     const size_t comment = source.find("//");
     if (comment != std::string::npos) source.erase(comment);
@@ -362,6 +362,16 @@ bool parse_varying_line(const std::string& line, const char* direction, std::str
 
     std::string type;
     if (!(stream >> type >> name)) return false;
+    // A matrix varying occupies one location per column.
+    if (type == "mat2" || type == "float2x2") {
+        slots = 2;
+    } else if (type == "mat3" || type == "float3x3") {
+        slots = 3;
+    } else if (type == "mat4" || type == "float4x4") {
+        slots = 4;
+    } else {
+        slots = 1;
+    }
     const size_t terminator = name.find_first_of(";[");
     if (terminator != std::string::npos) name.erase(terminator);
     return !name.empty();
@@ -373,8 +383,10 @@ void collect_varyings(const std::string& source, const char* direction, std::map
     std::string line;
     while (std::getline(lines, line)) {
         std::string name;
-        if (!parse_varying_line(line, direction, name) || locations.count(name)) continue;
-        locations[name] = next_location++;
+        int slots = 1;
+        if (!parse_varying_line(line, direction, name, slots) || locations.count(name)) continue;
+        locations[name] = next_location;
+        next_location += slots;
     }
 }
 
@@ -385,7 +397,8 @@ std::string apply_varying_locations(const std::string& source, const char* direc
     std::string line;
     while (std::getline(lines, line)) {
         std::string name;
-        if (parse_varying_line(line, direction, name)) {
+        int slots = 1;
+        if (parse_varying_line(line, direction, name, slots)) {
             const auto location = locations.find(name);
             if (location != locations.end() && line.find("layout(") == std::string::npos) {
                 const size_t first = line.find_first_not_of(" \t");
@@ -512,6 +525,93 @@ int inject_light_deltas(std::string& source) {
     }
     return count;
 }
+
+// ============================
+// Screen aspect and view-projection
+// ============================
+
+// WE declares `uniform vec3 g_Screen` (width, height, aspect) and its reflection
+// code scales normal.xy by g_Screen.z so the offsets stay pixel-consistent on
+// both axes. Our builtin blocks declare g_Screen as the vec2 (width, height)
+// already written by the CPU; widening it to vec3 would shift every following
+// std140 member, so derive the same aspect from the pair that is bound.
+void rewrite_screen_aspect(std::string& source) {
+    const char* name = "g_Screen";
+    const size_t name_len = std::strlen(name);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) break;
+        const size_t end = pos + name_len;
+        if ((pos > 0 && is_uniform_token_char(source[pos - 1])) ||
+            (end < source.size() && is_uniform_token_char(source[end])) || end + 2 > source.size() ||
+            source.compare(end, 2, ".z") != 0 ||
+            (end + 2 < source.size() && is_uniform_token_char(source[end + 2]))) {
+            search = end;
+            continue;
+        }
+        const char* replacement = "(g_Screen.x / g_Screen.y)";
+        source.replace(pos, end + 2 - pos, replacement);
+        search = pos + std::strlen(replacement);
+    }
+}
+
+bool is_whole_token_at(const std::string& source, size_t pos, size_t len) {
+    if (pos > 0 && is_uniform_token_char(source[pos - 1])) return false;
+    const size_t end = pos + len;
+    return end >= source.size() || !is_uniform_token_char(source[end]);
+}
+
+bool has_whole_token(const std::string& source, const char* name) {
+    const size_t name_len = std::strlen(name);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) return false;
+        if (is_whole_token_at(source, pos, name_len)) return true;
+        search = pos + name_len;
+    }
+}
+
+// True when the name is used outside its own `uniform ... name;` declaration
+// (a commented-out line does not count).
+bool has_non_declaration_token(const std::string& source, const char* name) {
+    const size_t name_len = std::strlen(name);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) return false;
+        search = pos + name_len;
+        if (!is_whole_token_at(source, pos, name_len)) continue;
+        const size_t line_start_raw = source.rfind('\n', pos);
+        const size_t line_start = line_start_raw == std::string::npos ? 0 : line_start_raw + 1;
+        const size_t first_token = source.find_first_not_of(" \t\r", line_start);
+        if (first_token != std::string::npos && source.compare(first_token, 2, "//") == 0) continue;
+        const size_t line_end = source.find('\n', pos);
+        const size_t uniform_pos = source.find("uniform", line_start);
+        const size_t semicolon = source.find(';', pos);
+        const bool declaration = uniform_pos != std::string::npos && uniform_pos < pos &&
+                                 semicolon != std::string::npos &&
+                                 (line_end == std::string::npos || semicolon < line_end);
+        if (!declaration) return true;
+    }
+}
+
+void replace_whole_token(std::string& source, const char* name, const char* replacement) {
+    const size_t name_len = std::strlen(name);
+    const size_t replacement_len = std::strlen(replacement);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) return;
+        if (!is_whole_token_at(source, pos, name_len)) {
+            search = pos + name_len;
+            continue;
+        }
+        source.replace(pos, name_len, replacement);
+        search = pos + replacement_len;
+    }
+}
 }  // namespace
 
 namespace shader_backend_internal {
@@ -530,6 +630,33 @@ void apply_lighting_v1(std::string& vertex_source, std::string& fragment_source)
     vertex_source = kLightingV1VertexDecls + vertex_source;
     if (inject_light_deltas(vertex_source) == 0)
         core_log.warn("LightingV1: vertex shader has no v_WorldPos assignment; scene lights will be undefined");
+}
+
+// WE's reflection code transforms the world normal by CAST3X3(g_ViewProjectionMatrix)
+// in the fragment shader, but that matrix is only bound to the vertex-stage object
+// block (configureParticleBuiltins); the fragment builtin block is already at
+// Sokol's 16-member cap. The matrix is constant for a whole draw, so carry it
+// across the stage interface instead: the vertex stage assigns it from the bound
+// uniform at the top of main, the fragment stage reads the varying. No-op when
+// the fragment shader does not use the matrix, the vertex shader cannot supply
+// it, or no main body anchor exists.
+bool apply_view_projection_varying(std::string& vertex_source, std::string& fragment_source) {
+    const char* name = "g_ViewProjectionMatrix";
+    const char* varying = "v_LweViewProjectionMatrix";
+    if (!has_non_declaration_token(fragment_source, name)) return false;
+    if (!has_whole_token(vertex_source, name)) return false;
+    if (has_whole_token(vertex_source, varying) || has_whole_token(fragment_source, varying)) return false;
+    const size_t main_pos = vertex_source.find("void main");
+    if (main_pos == std::string::npos) return false;
+    const size_t brace = vertex_source.find('{', main_pos);
+    if (brace == std::string::npos) return false;
+
+    remove_uniform_declaration(fragment_source, name);
+    replace_whole_token(fragment_source, name, varying);
+    fragment_source = std::string("in mat4 ") + varying + ";\n" + fragment_source;
+    vertex_source.insert(brace + 1, std::string("\n\t") + varying + " = " + name + ";\n");
+    vertex_source = std::string("out mat4 ") + varying + ";\n" + vertex_source;
+    return true;
 }
 
 bool prepare_vulkan_bindings(sg_shader_desc* desc) {
@@ -561,6 +688,7 @@ bool prepare_vulkan_bindings(sg_shader_desc* desc) {
 std::string make_vulkan_source(const sg_shader_desc& desc, const std::string& original, sg_shader_stage stage) {
     std::string source = strip_version(original);
     remove_precision_statement(source);
+    rewrite_screen_aspect(source);
 
     if (stage == SG_SHADERSTAGE_VERTEX) {
         // Slang numbers vertex inputs by declaration order, but the pipeline layout follows desc.attrs.

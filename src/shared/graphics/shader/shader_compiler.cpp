@@ -181,6 +181,7 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
     ShaderSourceProcessor::normalizePreprocessor(compiled_vert_source);
     ShaderSourceProcessor::normalizePreprocessor(compiled_frag_source);
     shader_backend_internal::apply_lighting_v1(compiled_vert_source, compiled_frag_source);
+    shader_backend_internal::apply_view_projection_varying(compiled_vert_source, compiled_frag_source);
     result.vertex_layout = detectVertexLayout(compiled_vert_source, mesh_geometry);
 
     for (std::string* source : {&compiled_vert_source, &compiled_frag_source}) {
