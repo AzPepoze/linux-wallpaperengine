@@ -17,6 +17,7 @@ int main() {
     // The shim embeds the properties and applies them itself.
     const std::string shim = web_renderer::buildShimScript("{\"a\":{\"value\":1}}", 30);
     CHECK(shim.find("wallpaperRegisterAudioListener") != std::string::npos);
+    CHECK(shim.find("Object.defineProperty(window, 'wallpaperPropertyListener'") != std::string::npos);
     CHECK(shim.find("{\"a\":{\"value\":1}}") != std::string::npos);
     CHECK(shim.find("\"fps\":30") != std::string::npos);
 

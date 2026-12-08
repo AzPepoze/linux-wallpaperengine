@@ -15,7 +15,43 @@ const char* kShimTemplate = R"JS(
     if (window.__lweShimInstalled) return;
     window.__lweShimInstalled = true;
 
-    window.wallpaperPropertyListener = window.wallpaperPropertyListener || {};
+    // Seed the properties the moment the page registers its listener, not only on the
+    // timers below: services constructed after registration read the stored values in
+    // their constructors, and a first batch delivered to a half-built page can make a
+    // subscriber throw and be dropped before later applies can reach it.
+    var listener = window.wallpaperPropertyListener || {};
+    var seededListener = null;
+    var seeding = false;
+    function applyToListener(l) {
+        if (seeding || !l || l === seededListener || typeof l.applyUserProperties !== 'function') return;
+        seededListener = l;
+        seeding = true;
+        try {
+            if (typeof l.applyGeneralProperties === 'function') l.applyGeneralProperties({"fps":@FPS@});
+        } catch (e) {}
+        try {
+            l.applyUserProperties(@USER_PROPS@);
+        } catch (e) {}
+        seeding = false;
+    }
+    try {
+        Object.defineProperty(window, 'wallpaperPropertyListener', {
+            configurable: true,
+            enumerable: true,
+            get: function () {
+                return listener;
+            },
+            set: function (v) {
+                listener = v;
+                applyToListener(v);
+            },
+        });
+    } catch (e) {
+        try {
+            window.wallpaperPropertyListener = listener;
+        } catch (e) {}
+    }
+
     window.__lweAudioCallback = null;
     window.wallpaperRegisterAudioListener = function (cb) {
         window.__lweAudioCallback = (typeof cb === 'function') ? cb : null;
