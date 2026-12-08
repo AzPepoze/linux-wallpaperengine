@@ -17,6 +17,7 @@
 #ifdef __cplusplus
 struct EngineContext;
 class AssetManager;
+class SceneTree;
 namespace wallpaper_engine {
 struct SceneGeneralDocument;
 }
@@ -185,7 +186,9 @@ constexpr size_t kBuiltinVertexBlockSize = sizeof(builtin_uniforms_t) - sizeof(m
 constexpr size_t kBuiltinFragmentBlockSize = kBuiltinVertexBlockSize + sizeof(vec4);
 
 // Writes the scene's point lights into the builtin arrays; unused slots stay zero.
-void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneGeneralDocument& general);
+// When a scene tree is given, each light's position is its live world origin from the tree.
+void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneGeneralDocument& general,
+                         const SceneTree* scene_tree = nullptr);
 // Assembles fragment block 2 (kBuiltinFragmentBlockSize bytes) from the CPU builtins plus tint.
 void assemble_fragment_builtins(const builtin_uniforms_t& builtins, const float tint[4], uint8_t* out);
 #endif

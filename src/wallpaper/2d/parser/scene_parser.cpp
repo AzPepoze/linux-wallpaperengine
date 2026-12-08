@@ -5,7 +5,10 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <cmath>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "scene_parser_internal.h"
@@ -176,6 +179,55 @@ void resolveUserBindings(cJSON* node, const UserProperties& properties, std::vec
         resolveUserBindings(child, properties, keys);
 }
 
+// ============================
+// Point lights
+// ============================
+
+// One node's local transform (T * Rz * Ry * Rx * S) applied to a point; document angles are radians.
+std::array<float, 3> applyNodeToPoint(const SceneNodeDocument& node, const std::array<float, 3>& point) {
+    std::array<float, 3> out = {point[0] * node.scale[0], point[1] * node.scale[1], point[2] * node.scale[2]};
+    const float cos_x = std::cos(node.angles[0]), sin_x = std::sin(node.angles[0]);
+    const float cos_y = std::cos(node.angles[1]), sin_y = std::sin(node.angles[1]);
+    const float cos_z = std::cos(node.angles[2]), sin_z = std::sin(node.angles[2]);
+    out = {out[0], out[1] * cos_x - out[2] * sin_x, out[1] * sin_x + out[2] * cos_x};
+    out = {out[0] * cos_y + out[2] * sin_y, out[1], -out[0] * sin_y + out[2] * cos_y};
+    out = {out[0] * cos_z - out[1] * sin_z, out[0] * sin_z + out[1] * cos_z, out[2]};
+    return {out[0] + node.origin[0], out[1] + node.origin[1], out[2] + node.origin[2]};
+}
+
+// World origin from authored values: parents may sit anywhere in file order, so walk the chain by id.
+std::array<float, 3> resolveLightOrigin(const SceneObjectDocument& light,
+                                        const std::unordered_map<uint32_t, const SceneObjectDocument*>& by_id) {
+    std::array<float, 3> point = {0.0f, 0.0f, 0.0f};
+    std::unordered_set<uint32_t> visited;
+    const SceneObjectDocument* node = &light;
+    while (node && visited.insert(node->node.id).second) {
+        point = applyNodeToPoint(node->node, point);
+        const auto parent = node->node.parent_id ? by_id.find(node->node.parent_id) : by_id.end();
+        node = parent != by_id.end() ? parent->second : nullptr;
+    }
+    return point;
+}
+
+// Visible `point`/`lpoint` objects in file order fill the legacy point slots (at most four).
+void collectPointLights(SceneDocument& out) {
+    std::unordered_map<uint32_t, const SceneObjectDocument*> by_id;
+    for (const SceneObjectDocument& object : out.objects)
+        if (object.node.valid) by_id[object.node.id] = &object;
+
+    for (const SceneObjectDocument& object : out.objects) {
+        if (!object.node.valid || !object.visible) continue;
+        if (object.light.type != "point" && object.light.type != "lpoint") continue;
+        if (out.general.point_light_count >= (int)out.general.point_lights.size()) continue;
+        ScenePointLightDocument& light = out.general.point_lights[out.general.point_light_count++];
+        light.object_id = object.node.id;
+        light.origin = resolveLightOrigin(object, by_id);
+        light.color = object.light.color;
+        light.intensity = object.light.intensity;
+        light.radius = object.light.radius;
+    }
+}
+
 }  // namespace
 
 bool parseSceneObject(const char* object_json, SceneObjectDocument& out) {
@@ -213,21 +265,13 @@ bool parseSceneFile(const char* scene_json_path, SceneDocument& out, const UserP
         cJSON_ArrayForEach(object, objects) {
             parseCameraPath(object, out.camera);
             out.objects.push_back(parseObject(object));
-            const SceneObjectDocument& parsed = out.objects.back();
-            if (parsed.node.valid && parsed.visible && (parsed.light.type == "point" || parsed.light.type == "lpoint") &&
-                out.general.point_light_count < (int)out.general.point_lights.size()) {
-                ScenePointLightDocument& light = out.general.point_lights[out.general.point_light_count++];
-                light.origin = parsed.node.origin;
-                light.color = parsed.light.color;
-                light.intensity = parsed.light.intensity;
-                light.radius = parsed.light.radius;
-            }
             float zoom = 1.0f;
             if (cameraPathZoom(object, zoom)) {
                 out.objects.back().camera_path = true;
                 out.objects.back().camera_zoom = zoom;
             }
         }
+        collectPointLights(out);
     }
 
     cJSON_Delete(root);
