@@ -32,7 +32,6 @@ class WidgetBackend : public FrameRenderer {
     uint32_t fps_ = 60;
     QWebEngineView* view_ = nullptr;
     QTimer* render_timer_ = nullptr;
-    bool loaded_ = false;
     int ctrl_fd_ = -1;
 };
 

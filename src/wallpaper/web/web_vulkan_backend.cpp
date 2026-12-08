@@ -158,7 +158,7 @@ void VulkanBackend::Impl::pollInput() {
 
 void VulkanBackend::Impl::tick() {
     pollInput();
-    if (!window || !quickViewLoaded(view)) return;
+    if (!window) return;
 
     const int slot = acquireDmaBuf(frame);
     window->setRenderTarget(

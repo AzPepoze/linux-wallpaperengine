@@ -53,7 +53,6 @@ bool WidgetBackend::start(const std::string& entry_url, const std::string& user_
 
     view_->setAttribute(Qt::WA_DontShowOnScreen, true);
     view_->show();
-    QObject::connect(view_, &QWebEngineView::loadFinished, view_, [this](bool) { loaded_ = true; });
     view_->setUrl(QUrl(QString::fromStdString(entry_url)));
 
     render_timer_ = new QTimer();
@@ -132,7 +131,7 @@ void WidgetBackend::handleInput(const WebInputMessage& msg) {
 }
 
 void WidgetBackend::capture() {
-    if (!view_ || !loaded_) return;
+    if (!view_) return;
     QImage image = view_->grab().toImage();
     if (image.format() != QImage::Format_ARGB32) image = image.convertToFormat(QImage::Format_ARGB32);
     if (image.width() != static_cast<int>(width_) || image.height() != static_cast<int>(height_)) return;

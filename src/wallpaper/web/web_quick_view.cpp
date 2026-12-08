@@ -61,10 +61,6 @@ QuickWebView createQuickWebView(QQuickWindow& window, const std::string& entry_u
     return view;
 }
 
-bool quickViewLoaded(const QuickWebView& view) {
-    return view.item && view.item->property("loadProgress").toInt() >= 100;
-}
-
 void renderQuickFrame(QQuickRenderControl& control) {
     control.polishItems();
     control.beginFrame();

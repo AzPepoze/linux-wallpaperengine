@@ -26,9 +26,6 @@ struct QuickWebView {
 QuickWebView createQuickWebView(QQuickWindow& window, const std::string& entry_url,
                                 const std::string& user_properties_json, int fps);
 
-// True once the view's document load has finished (loadProgress reaches 100).
-bool quickViewLoaded(const QuickWebView& view);
-
 // Runs one offscreen render pass (polish/beginFrame/sync/render/endFrame).
 void renderQuickFrame(QQuickRenderControl& control);
 
