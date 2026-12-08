@@ -65,6 +65,7 @@ void parseGeneral(const cJSON* general, SceneDocument& out) {
     parseVec(cJSON_GetObjectItemCaseSensitive(general, "skylightcolor"), out.general.skylight_color.data(), 3);
 
     const cJSON* clear_color = cJSON_GetObjectItemCaseSensitive(general, "clearcolor");
+    if (cJSON_IsObject(clear_color)) clear_color = cJSON_GetObjectItemCaseSensitive(clear_color, "value");
     if (cJSON_IsString(clear_color) && clear_color->valuestring) {
         float r, g, b;
         if (sscanf(clear_color->valuestring, "%f %f %f", &r, &g, &b) == 3) {
