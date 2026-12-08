@@ -225,11 +225,12 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
                                    "g_PointerState",
                                    "g_LightAmbientColor",
                                    "g_LightSkylightColor"};
+    // Light colors are authored vec3; std140 vec3 still occupies a 16-byte slot, matching the vec4 CPU storage.
     const sg_uniform_type builtin_types[] = {SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT,
                                              SG_UNIFORMTYPE_FLOAT,  SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT2,
                                              SG_UNIFORMTYPE_MAT4,   SG_UNIFORMTYPE_MAT4,   SG_UNIFORMTYPE_FLOAT2,
-                                             SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT4,
-                                             SG_UNIFORMTYPE_FLOAT4};
+                                             SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT3,
+                                             SG_UNIFORMTYPE_FLOAT3};
     constexpr int kBuiltinMemberCount = sizeof(builtin_names) / sizeof(builtin_names[0]);
     static_assert(kBuiltinMemberCount + 2 <= SG_MAX_UNIFORMBLOCK_MEMBERS);
     for (int i = 0; i < kBuiltinMemberCount; ++i) {
