@@ -12,7 +12,7 @@ struct CameraPose {
     std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
 };
 
-// Plays the paths one after another and loops, interpolating linearly between keyframes.
+// Plays the paths one after another and loops, interpolating smoothly between keyframes.
 // False when no path has a duration and a keyframe, so the caller keeps its fixed camera.
 bool sampleCameraPaths(const std::vector<wallpaper_engine::CameraPathDocument>& paths, float seconds,
                        CameraPose& out);
