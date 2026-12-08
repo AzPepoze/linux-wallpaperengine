@@ -74,6 +74,8 @@ class SceneScriptBackend : public ScriptSceneBackend {
     bool sortLayer(uint32_t id, int index) override;
     // Object ids whose destruction was requested since the last call.
     std::vector<uint32_t> takeDestroyed();
+    // Drops the cached scene indexes; the next lookup rebuilds them from the current tree and layers.
+    void invalidateLayerIndexes();
     // Called with each object created by a script so its own scripts and animations get bound.
     void setCreatedHandler(std::function<void(const wallpaper_engine::SceneObjectDocument&)> handler) {
         created_handler_ = std::move(handler);
@@ -108,12 +110,25 @@ class SceneScriptBackend : public ScriptSceneBackend {
     static constexpr uint32_t kTargetBase = 0x40000000u;
 
     Layer* layerById(uint32_t id) const;
+    // Scene indexes rebuilt lazily after the tree or layer list changes shape; scripts query them every frame.
+    void rebuildLayerIndex() const;
+    void rebuildNameIndex() const;
+    uint32_t findLayerByNameSlow(const std::string& name) const;
     uint32_t targetHandle(const AnimationTarget& target);
     const AnimationTarget* target(uint32_t handle) const;
     class ImageLayer* imageById(uint32_t id) const;
 
     EngineContext& ctx_;
     SceneAnimations& animations_;
+    mutable std::unordered_map<uint32_t, Layer*> layer_by_id_;
+    mutable size_t layer_by_id_size_ = 0;
+    mutable const Layer* const* layer_by_id_data_ = nullptr;
+    mutable bool layer_by_id_valid_ = false;
+    mutable std::unordered_map<std::string, uint32_t> name_index_;
+    mutable const class SceneTree* name_index_tree_ = nullptr;
+    mutable size_t name_index_tree_size_ = 0;
+    mutable size_t name_index_layers_size_ = 0;
+    mutable bool name_index_valid_ = false;
     std::vector<AnimationTarget> targets_;
     std::unordered_map<uint32_t, std::string> initial_configs_;
     std::map<uint32_t, std::shared_ptr<ModelData>> models_;
