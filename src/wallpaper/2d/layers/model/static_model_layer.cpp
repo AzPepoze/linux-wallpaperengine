@@ -21,7 +21,7 @@ constexpr const char* kReflectionTarget = "_rt_Reflection";
 struct MeshUniforms {
     builtin_uniforms_t builtins;
     struct {
-        uint8_t builtins[sizeof(builtin_uniforms_t) - sizeof(mat4x4)];
+        uint8_t builtins[kBuiltinFragmentBlockSize - sizeof(float) * 4];
         float tint[4];
     } fragment;
     particle_builtin_uniforms_t object;
@@ -75,6 +75,7 @@ void fillFrameBuiltins(const EngineContext& ctx, builtin_uniforms_t& out) {
     }
     out.light_ambient_color[3] = 1.0f;
     out.light_skylight_color[3] = 1.0f;
+    fill_builtin_lights(out, ctx.scene.general);
 }
 
 void sceneCamera(const EngineContext& ctx, PerspectiveCamera& out) {
@@ -87,8 +88,8 @@ void fillMeshUniforms(const EngineContext& ctx, const PerspectiveCamera& camera,
     mat4x4_mul(out.builtins.mvp, camera.view_projection, model);
     mat4x4_invert(out.builtins.mvp_inverse, out.builtins.mvp);
 
-    memcpy(out.fragment.builtins, reinterpret_cast<const uint8_t*>(&out.builtins) + sizeof(mat4x4),
-           sizeof(out.fragment.builtins));
+    const float white_tint[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    assemble_fragment_builtins(out.builtins, white_tint, out.fragment.builtins);
     out.fragment.tint[0] = out.fragment.tint[1] = out.fragment.tint[2] = out.fragment.tint[3] = 1.0f;
 
     out.object = {};
@@ -104,7 +105,7 @@ void applyMeshUniforms(const MeshUniforms& uniforms) {
     const sg_range mvp = SG_RANGE(uniforms.builtins.mvp);
     sg_apply_uniforms(0, &mvp);
     const sg_range vertex_builtins = {reinterpret_cast<const uint8_t*>(&uniforms.builtins) + sizeof(mat4x4),
-                                      sizeof(builtin_uniforms_t) - sizeof(mat4x4)};
+                                      kBuiltinVertexBlockSize};
     sg_apply_uniforms(1, &vertex_builtins);
     const sg_range fragment_builtins = SG_RANGE(uniforms.fragment);
     sg_apply_uniforms(2, &fragment_builtins);

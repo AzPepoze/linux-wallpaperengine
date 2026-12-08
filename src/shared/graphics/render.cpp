@@ -28,6 +28,33 @@ const GfxSampler& spriteSampler(const renderer_t* r, bool attachment, bool repea
 }
 }  // namespace
 
+void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneGeneralDocument& general) {
+    for (int i = 0; i < 4; ++i) {
+        out.lights_position[i][0] = out.lights_position[i][1] = out.lights_position[i][2] = out.lights_position[i][3] =
+            0.0f;
+        out.lights_color_radius[i][0] = out.lights_color_radius[i][1] = out.lights_color_radius[i][2] =
+            out.lights_color_radius[i][3] = 0.0f;
+    }
+    for (int i = 0; i < general.point_light_count && i < 4; ++i) {
+        const wallpaper_engine::ScenePointLightDocument& light = general.point_lights[i];
+        for (int channel = 0; channel < 3; ++channel) {
+            out.lights_position[i][channel] = light.origin[channel];
+            out.lights_color_radius[i][channel] = light.color[channel] * light.intensity;
+        }
+        // Authored attenuation divides by the radius; a missing radius must not divide by zero.
+        out.lights_color_radius[i][3] = light.radius > 0.0f ? light.radius : 1.0f;
+    }
+}
+
+void assemble_fragment_builtins(const builtin_uniforms_t& builtins, const float tint[4], uint8_t* out) {
+    const uint8_t* tail = reinterpret_cast<const uint8_t*>(&builtins) + sizeof(mat4x4);
+    const size_t prefix = offsetof(builtin_uniforms_t, lights_position) - sizeof(mat4x4);
+    memcpy(out, tail, prefix);
+    const size_t color_offset = offsetof(builtin_uniforms_t, lights_color_radius) - sizeof(mat4x4);
+    memcpy(out + prefix, tail + color_offset, sizeof(builtins.lights_color_radius));
+    memcpy(out + prefix + sizeof(builtins.lights_color_radius), tint, sizeof(float) * 4);
+}
+
 void renderer_draw_sprite(EngineContext& ctx, renderer_t* r, sg_image img, sg_view main_view, float x, float y, float w,
                           float h, float rotation, float tint[4], bool additive, const render_effect_pass_t* pass,
                           bool replace, sg_buffer quad_buffer, bool nearest) {
@@ -85,6 +112,7 @@ void renderer_draw_sprite(EngineContext& ctx, renderer_t* r, sg_image img, sg_vi
         builtin.light_skylight_color[1] = ctx.scene.general.skylight_color[1];
         builtin.light_skylight_color[2] = ctx.scene.general.skylight_color[2];
         builtin.light_skylight_color[3] = 1.0f;
+        fill_builtin_lights(builtin, ctx.scene.general);
 
         // Slot 0 is always the current effect input view.
         r->bind.views[0] = main_view;
@@ -158,14 +186,12 @@ void renderer_draw_sprite(EngineContext& ctx, renderer_t* r, sg_image img, sg_vi
 
         sg_range b_range = SG_RANGE(builtin.mvp);
         sg_apply_uniforms(0, &b_range);
-        constexpr size_t kBuiltinRestSize = sizeof(builtin_uniforms_t) - sizeof(mat4x4);
         const uint8_t* builtin_rest = reinterpret_cast<const uint8_t*>(&builtin) + sizeof(mat4x4);
-        sg_range res_range = {.ptr = builtin_rest, .size = kBuiltinRestSize};
+        sg_range res_range = {.ptr = builtin_rest, .size = kBuiltinVertexBlockSize};
         sg_apply_uniforms(1, &res_range);
 
-        alignas(16) uint8_t fragment_uniforms[kBuiltinRestSize + sizeof(float) * 4] = {};
-        memcpy(fragment_uniforms, builtin_rest, kBuiltinRestSize);
-        memcpy(fragment_uniforms + kBuiltinRestSize, tint, sizeof(float) * 4);
+        alignas(16) uint8_t fragment_uniforms[kBuiltinFragmentBlockSize] = {};
+        assemble_fragment_builtins(builtin, tint, fragment_uniforms);
         sg_range fragment_range = {.ptr = fragment_uniforms, .size = sizeof(fragment_uniforms)};
         sg_apply_uniforms(2, &fragment_range);
     } else {

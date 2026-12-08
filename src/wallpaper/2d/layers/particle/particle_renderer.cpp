@@ -231,6 +231,7 @@ void ParticleSystem::draw(EngineContext& ctx) {
             builtins.light_skylight_color[1] = ctx.scene.general.skylight_color[1];
             builtins.light_skylight_color[2] = ctx.scene.general.skylight_color[2];
             builtins.light_skylight_color[3] = 1.0f;
+            fill_builtin_lights(builtins, ctx.scene.general);
 
             particle_builtin_uniforms_t particle_builtins = {};
             memcpy(particle_builtins.model_matrix, model, sizeof(mat4x4));
