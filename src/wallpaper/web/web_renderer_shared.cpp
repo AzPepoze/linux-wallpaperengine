@@ -3,6 +3,8 @@
 #include <sched.h>
 #include <string.h>
 
+#include <vector>
+
 namespace web_renderer {
 
 namespace {
@@ -102,6 +104,148 @@ std::string entryDirectoryPath(const std::string& html_path) {
         html_path[html_path.size() - name.size() - 1] == '/')
         return html_path.substr(0, html_path.size() - name.size());
     return html_path;
+}
+
+std::string wallpaperRootPath(const std::string& html_path) {
+    const size_t slash = html_path.rfind('/');
+    if (slash == std::string::npos) return "";
+    return html_path.substr(0, slash + 1);
+}
+
+namespace {
+
+bool isUnreserved(char c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' ||
+           c == '_' || c == '~';
+}
+
+std::string escapePathSegment(const std::string& segment) {
+    static const char* kHex = "0123456789ABCDEF";
+    std::string out;
+    for (const char c : segment) {
+        if (isUnreserved(c)) {
+            out += c;
+        } else {
+            const auto byte = static_cast<unsigned char>(c);
+            out += '%';
+            out += kHex[byte >> 4];
+            out += kHex[byte & 0xF];
+        }
+    }
+    return out;
+}
+
+int hexValue(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+std::optional<std::string> percentDecode(const std::string& text) {
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] != '%') {
+            out += text[i];
+            continue;
+        }
+        if (i + 2 >= text.size()) return std::nullopt;
+        const int hi = hexValue(text[i + 1]);
+        const int lo = hexValue(text[i + 2]);
+        if (hi < 0 || lo < 0) return std::nullopt;
+        out += static_cast<char>((hi << 4) | lo);
+        i += 2;
+    }
+    return out;
+}
+
+std::string lowerAscii(std::string text) {
+    for (char& c : text) {
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return text;
+}
+
+}  // namespace
+
+std::string entryHttpUrl(const std::string& html_path, uint16_t port) {
+    std::string url = "http://127.0.0.1:" + std::to_string(port);
+    const size_t slash = html_path.rfind('/');
+    const std::string name = slash == std::string::npos ? html_path : html_path.substr(slash + 1);
+    if (name.empty() || name == "index.html") return url + "/";
+    return url + "/" + escapePathSegment(name);
+}
+
+std::optional<std::string> resolveServedPath(const std::string& root, const std::string& url_path) {
+    const std::string raw = url_path.substr(0, url_path.find_first_of("?#"));
+    const std::optional<std::string> decoded = percentDecode(raw);
+    if (!decoded || decoded->find('\0') != std::string::npos) return std::nullopt;
+
+    const bool want_index = decoded->empty() || decoded->back() == '/';
+    std::vector<std::string> segments;
+    size_t pos = 0;
+    while (pos <= decoded->size()) {
+        const size_t slash = decoded->find('/', pos);
+        const std::string segment = decoded->substr(pos, slash == std::string::npos ? std::string::npos : slash - pos);
+        if (segment == "..") {
+            if (segments.empty()) return std::nullopt;
+            segments.pop_back();
+        } else if (!segment.empty() && segment != ".") {
+            segments.push_back(segment);
+        }
+        if (slash == std::string::npos) break;
+        pos = slash + 1;
+    }
+
+    std::string root_norm = root;
+    if (!root_norm.empty() && root_norm.back() != '/') root_norm += '/';
+    std::string path = root_norm;
+    for (size_t i = 0; i < segments.size(); ++i) {
+        if (i > 0) path += '/';
+        path += segments[i];
+    }
+    if (want_index) {
+        if (!path.empty() && path.back() != '/') path += '/';
+        path += "index.html";
+    }
+    return path;
+}
+
+std::string mimeTypeForPath(const std::string& path) {
+    const size_t slash = path.rfind('/');
+    const std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos || dot + 1 >= name.size()) return "application/octet-stream";
+    const std::string ext = lowerAscii(name.substr(dot + 1));
+
+    if (ext == "html" || ext == "htm") return "text/html; charset=utf-8";
+    if (ext == "js" || ext == "mjs") return "text/javascript; charset=utf-8";
+    if (ext == "css") return "text/css; charset=utf-8";
+    if (ext == "json" || ext == "map") return "application/json; charset=utf-8";
+    if (ext == "txt") return "text/plain; charset=utf-8";
+    if (ext == "xml") return "application/xml; charset=utf-8";
+    if (ext == "wasm") return "application/wasm";
+    if (ext == "png") return "image/png";
+    if (ext == "jpg" || ext == "jpeg") return "image/jpeg";
+    if (ext == "gif") return "image/gif";
+    if (ext == "svg") return "image/svg+xml";
+    if (ext == "ico") return "image/x-icon";
+    if (ext == "webp") return "image/webp";
+    if (ext == "bmp") return "image/bmp";
+    if (ext == "avif") return "image/avif";
+    if (ext == "woff") return "font/woff";
+    if (ext == "woff2") return "font/woff2";
+    if (ext == "ttf") return "font/ttf";
+    if (ext == "otf") return "font/otf";
+    if (ext == "mp4") return "video/mp4";
+    if (ext == "webm") return "video/webm";
+    if (ext == "mov") return "video/quicktime";
+    if (ext == "mp3") return "audio/mpeg";
+    if (ext == "wav") return "audio/wav";
+    if (ext == "ogg") return "audio/ogg";
+    if (ext == "pdf") return "application/pdf";
+    return "application/octet-stream";
 }
 
 bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, uint32_t height, bool flip_y) {

@@ -109,6 +109,63 @@ int main() {
     CHECK(web_renderer::entryDirectoryPath("/index.html") == "/");
     CHECK(web_renderer::entryDirectoryPath("/wallpapers/x/index.html5") == "/wallpapers/x/index.html5");
 
+    CHECK(web_renderer::wallpaperRootPath("/wallpapers/x/index.html") == "/wallpapers/x/");
+    CHECK(web_renderer::wallpaperRootPath("/wallpapers/x/main.html") == "/wallpapers/x/");
+    CHECK(web_renderer::wallpaperRootPath("index.html") == "");
+    CHECK(web_renderer::wallpaperRootPath("/index.html") == "/");
+
+    CHECK(web_renderer::entryHttpUrl("/wallpapers/x/index.html", 8080) == "http://127.0.0.1:8080/");
+    CHECK(web_renderer::entryHttpUrl("/wallpapers/x/main.html", 8080) == "http://127.0.0.1:8080/main.html");
+    CHECK(web_renderer::entryHttpUrl("index.html", 9) == "http://127.0.0.1:9/");
+    CHECK(web_renderer::entryHttpUrl("/wallpapers/x/my page.html", 9) == "http://127.0.0.1:9/my%20page.html");
+
+    const auto root_index = web_renderer::resolveServedPath("/wallpapers/x/", "/");
+    CHECK(root_index && *root_index == "/wallpapers/x/index.html");
+    const auto empty_index = web_renderer::resolveServedPath("/wallpapers/x/", "");
+    CHECK(empty_index && *empty_index == "/wallpapers/x/index.html");
+    const auto subdir = web_renderer::resolveServedPath("/wallpapers/x/", "/assets/");
+    CHECK(subdir && *subdir == "/wallpapers/x/assets/index.html");
+    const auto nested = web_renderer::resolveServedPath("/wallpapers/x/", "/images/Logo.svg");
+    CHECK(nested && *nested == "/wallpapers/x/images/Logo.svg");
+    const auto query = web_renderer::resolveServedPath("/wallpapers/x/", "/main.js?v=1");
+    CHECK(query && *query == "/wallpapers/x/main.js");
+    const auto encoded = web_renderer::resolveServedPath("/wallpapers/x/", "/my%20file.js");
+    CHECK(encoded && *encoded == "/wallpapers/x/my file.js");
+    const auto dotdot_inside = web_renderer::resolveServedPath("/wallpapers/x/", "/a/../b.js");
+    CHECK(dotdot_inside && *dotdot_inside == "/wallpapers/x/b.js");
+    const auto dot_segment = web_renderer::resolveServedPath("/wallpapers/x/", "/./b.js");
+    CHECK(dot_segment && *dot_segment == "/wallpapers/x/b.js");
+    const auto relative_root = web_renderer::resolveServedPath("", "/b.js");
+    CHECK(relative_root && *relative_root == "b.js");
+    CHECK(!web_renderer::resolveServedPath("/wallpapers/x/", "/../secret"));
+    CHECK(!web_renderer::resolveServedPath("/wallpapers/x/", "/a/../../secret"));
+    CHECK(!web_renderer::resolveServedPath("/wallpapers/x/", "/%2e%2e/secret"));
+    CHECK(!web_renderer::resolveServedPath("/wallpapers/x/", "/%2E%2E%2fsecret"));
+    CHECK(!web_renderer::resolveServedPath("/wallpapers/x/", "/100%zz.js"));
+    CHECK(!web_renderer::resolveServedPath("/wallpapers/x/", "/a%00b.js"));
+
+    CHECK(web_renderer::mimeTypeForPath("/w/index.html") == "text/html; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/main.JS") == "text/javascript; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/mod.mjs") == "text/javascript; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/styles.css") == "text/css; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/data.json") == "application/json; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/app.js.map") == "application/json; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/module.wasm") == "application/wasm");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.png") == "image/png");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.JPG") == "image/jpeg");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.jpeg") == "image/jpeg");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.gif") == "image/gif");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.svg") == "image/svg+xml");
+    CHECK(web_renderer::mimeTypeForPath("/w/favicon.ico") == "image/x-icon");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.woff") == "font/woff");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.woff2") == "font/woff2");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.ttf") == "font/ttf");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.mp4") == "video/mp4");
+    CHECK(web_renderer::mimeTypeForPath("/w/a.webm") == "video/webm");
+    CHECK(web_renderer::mimeTypeForPath("/w/notes.txt") == "text/plain; charset=utf-8");
+    CHECK(web_renderer::mimeTypeForPath("/w/blob.bin") == "application/octet-stream");
+    CHECK(web_renderer::mimeTypeForPath("/w/noext") == "application/octet-stream");
+
     // Published-but-unpresented frames are RGB-black with alpha set; painted frames are not.
     const uint8_t unpresented[] = {0, 0, 0, 255, 0, 0, 0, 255};
     CHECK(!web_renderer::frameHasVisiblePixels(unpresented, sizeof(unpresented)));

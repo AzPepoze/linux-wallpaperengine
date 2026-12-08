@@ -22,7 +22,8 @@ struct QuickWebView {
 };
 
 // Creates the QML WebEngineView with the Wallpaper Engine shim installed; empty on failure.
-QuickWebView createQuickWebView(QQuickWindow& window, const std::string& html_path,
+// entry_url is the document URL (loopback http, or file:// when the loopback server is unavailable).
+QuickWebView createQuickWebView(QQuickWindow& window, const std::string& entry_url,
                                 const std::string& user_properties_json, int fps);
 
 // True once the view's document load has finished (loadProgress reaches 100).

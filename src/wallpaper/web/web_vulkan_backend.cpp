@@ -175,7 +175,7 @@ VulkanBackend::~VulkanBackend() {
     delete impl_;
 }
 
-bool VulkanBackend::start(const std::string& html_path, const std::string& user_properties_json, int ctrl_fd) {
+bool VulkanBackend::start(const std::string& entry_url, const std::string& user_properties_json, int ctrl_fd) {
     Impl& d = *impl_;
 
     d.vulkan.setExtensions(QQuickGraphicsConfiguration::preferredInstanceExtensions());
@@ -224,7 +224,7 @@ bool VulkanBackend::start(const std::string& html_path, const std::string& user_
     }
 
     d.window->resize(static_cast<int>(d.width), static_cast<int>(d.height));
-    d.view = createQuickWebView(*d.window, html_path, user_properties_json, static_cast<int>(d.fps));
+    d.view = createQuickWebView(*d.window, entry_url, user_properties_json, static_cast<int>(d.fps));
     if (!d.view.item) return false;
 
     d.timer = std::make_unique<QTimer>();

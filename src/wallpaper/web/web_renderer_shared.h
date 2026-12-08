@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 
 #include "wallpaper/web/web_ipc.h"
@@ -30,7 +31,24 @@ RenderEvent decodeInput(const WebInputMessage& msg);
 
 // Path to hand to the view: the directory when the entry file is index.html, so the document URL
 // is the project root and History calls targeting the base URL stay on the document origin.
+// Used for the file:// fallback document URL when the loopback server is unavailable.
 std::string entryDirectoryPath(const std::string& html_path);
+
+// Directory containing the entry file, with a trailing '/' (empty when html_path has no directory).
+// This is the wallpaper root served by the loopback server.
+std::string wallpaperRootPath(const std::string& html_path);
+
+// Document URL on the loopback server: the root URL for an index.html entry, so base-href and
+// History calls resolve on one http origin; otherwise the percent-escaped entry file name.
+std::string entryHttpUrl(const std::string& html_path, uint16_t port);
+
+// Maps a request path to a file under root ("" and "/" and trailing-slash paths get index.html
+// appended); percent-decodes and normalizes "." / ".." segments. Empty when the path would
+// escape root or is malformed.
+std::optional<std::string> resolveServedPath(const std::string& root, const std::string& url_path);
+
+// Content-Type for a served path, chosen by (case-insensitive) extension.
+std::string mimeTypeForPath(const std::string& path);
 
 // True when any pixel has a nonzero color channel. Alpha is ignored: a frame published before the
 // page presents its first content is RGB-black with alpha set, so this separates published from painted.
