@@ -129,6 +129,7 @@ void ImageLayer::loadModel(const char* mdl_rel_path, EngineContext& ctx) {
     if (is_fullscreen || is_compose_region) {
         copy_background = true;
     }
+    const bool empty_solid = size[0] <= 0.0f || size[1] <= 0.0f;
     if (is_fullscreen) {
         if (size[0] <= 0.0f || size[1] <= 0.0f) {
             size[0] = ctx.scene.scene_w > 0.0f ? ctx.scene.scene_w : 3840.0f;
@@ -137,11 +138,9 @@ void ImageLayer::loadModel(const char* mdl_rel_path, EngineContext& ctx) {
     }
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(mdl_json, "solidlayer"))) {
         solid_layer = true;
-        const int width = std::max(
-            1, (int)std::lround(size[0] > 0.0f ? size[0] : (ctx.scene.scene_w > 0.0f ? ctx.scene.scene_w : 3840.0f)));
-        const int height = std::max(
-            1, (int)std::lround(size[1] > 0.0f ? size[1] : (ctx.scene.scene_h > 0.0f ? ctx.scene.scene_h : 2160.0f)));
-        std::vector<uint32_t> pixels((size_t)width * (size_t)height, 0xFFFFFFFFu);
+        const int width = empty_solid ? 1 : std::max(1, (int)std::lround(size[0]));
+        const int height = empty_solid ? 1 : std::max(1, (int)std::lround(size[1]));
+        std::vector<uint32_t> pixels((size_t)width * (size_t)height, empty_solid ? 0u : 0xFFFFFFFFu);
         sg_image_desc image_desc = {};
         image_desc.width = width;
         image_desc.height = height;
