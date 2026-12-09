@@ -6,7 +6,7 @@ Command-line flags override `config.json`. The wallpaper path can come first or 
 
 ## Config file
 
-The engine reads `config.json` from the working directory or one of its parents. `--config` names a file to read instead. `config.example.json` is a template. Every key is optional.
+The engine reads `config.json` from the working directory or one of its parents. `--config` names a file to read instead. `config.example.json` is a template. Every key is optional. At startup, each resolved option is logged as `OPTIONS <key>=<value> (<source>)`, where the source is `cli`, `config` or `default` (for example `OPTIONS backend=gnome (cli)`).
 
 | Key | Value | Default | What it does |
 | --- | --- | --- | --- |
@@ -22,9 +22,13 @@ The engine reads `config.json` from the working directory or one of its parents.
 | `web_devtools_port` | `<port>` | 9222 | DevTools port |
 | `web_devtools_browser` | `<cmd>` | xdg-open | Browser for DevTools |
 | `audio_device` | `<name>` | system output | Same as `--audio-device` |
+| `volume` | `<n>` | 100 | Same as `--volume` (0-100) |
 | `log_level` | `debug\|info\|warn\|error` | debug in debug builds, else info | Same as `--log-level` |
 | `pointer` | `auto\|x11\|hyprland\|surface\|evdev` | auto | Same as `--pointer` |
 | `backend` | `auto\|layer-shell\|gnome\|window` | auto | Same as `--backend` |
+| `screen_root` | `<output>` | — | Same as `-r` / `--screen-root` |
+| `layer` | `background\|bottom\|top\|overlay` | background | Same as `--layer` |
+| `fps_limit` | `<n>` | 0 | Same as `-f` / `--fps`; `0` follows the display |
 | `resolution` | `auto\|native\|WxH` | auto | Same as `--resolution` |
 | `downscale` | `off\|auto\|mipmap\|aniso\|box\|lanczos` | auto | Same as `--downscale` |
 | `antialias` | `off\|fxaa\|smaa\|msaa2\|msaa4\|msaa8` | off | Same as `--antialias` |
@@ -92,7 +96,7 @@ The engine reads `config.json` from the working directory or one of its parents.
 | --- | --- | --- | --- |
 | `-r`, `--screen-root` | `<output>` | — | Draw on this output (for example `DP-4`) |
 | `--window` | `<XxYxWxH>` | 1280x720 | Windowed mode at this size. The X,Y position is not applied. Ignored with `-r` or `--layer` |
-| `--layer` | `background\|bottom\|top\|overlay` | background | Which layer to draw on |
+| `--layer` | `background\|bottom\|top\|overlay` | background | Which layer to draw on. An invalid value warns and uses `background` |
 | `--backend` | `auto\|layer-shell\|gnome\|window` | auto | Pick the desktop backend. `gnome` opens a fullscreen window for the GNOME Shell extension (needs `../gnome-shell-extension`, see [GNOME](gnome.md)) |
 | `--list-outputs` | | off | Print the output names that `-r` accepts, then exit |
 
@@ -112,7 +116,7 @@ On Wayland, `-r` uses the layer-shell feature. On X11, it uses the X11 desktop f
 - `surface`: the real position while the mouse is over the wallpaper.
 - `evdev`: mouse movement from `/dev/input`. An estimate, and it can drift.
 
-If the source you pick does not work, the program moves down the same list and logs a warning.
+If the source you pick does not work, the program moves down the same list and logs a warning. An invalid `--pointer` value warns and uses `auto`.
 
 ### Transition
 
