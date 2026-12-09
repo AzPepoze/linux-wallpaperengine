@@ -123,7 +123,7 @@ local function generate_wayland_protocols(target)
 end
 
 -- Sources that build into plugins instead of the main binary (see the mpris target below).
-local plugin_exclude = "|app/platform/wayland_layer/**.cpp|app/platform/layer_options.cpp" ..
+local plugin_exclude = "|app/platform/wayland_layer/**.cpp" ..
                        "|shared/media/mpris_source.cpp|shared/media/mpris_stb_image.cpp|app/platform/x11_desktop/x11_desktop.cpp"
 
 -- Version reported by --whoareyou, taken from the git tag and falling back to
@@ -380,8 +380,8 @@ add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_confi
 add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live_fields.cpp"}, {"cjson"})
 
 add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp",
-                               "src/app/flag_config.cpp", "src/capture/capture_options.cpp",
-                               "src/shared/core/logger.cpp"}, {"sokol", "cjson"})
+                               "src/app/flag_config.cpp", "src/app/platform/layer_options.cpp",
+                               "src/capture/capture_options.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
 
 add_test("layer_tests", {"tests/layer_options_test.cpp", "src/app/platform/layer_options.cpp"})
 

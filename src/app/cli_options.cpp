@@ -6,79 +6,45 @@
 
 #include <climits>
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
 #include "app/cli_args.h"
 #include "app/flag_config.h"
+#include "app/platform/layer_options.h"
 #include "shared/core/build_config.h"
 #include "shared/core/config_candidates.h"
 #include "shared/core/logger.h"
-#include "sokol_args.h"
 
 namespace {
-// sokol_args keeps "--" in its keys, so boolean flags accept both spellings.
-bool hasFlag(const char* name) {
-    return sargs_exists(name);
+
+// ============================
+// Helpers
+// ============================
+
+bool parseStrictInt(const std::string& text, long& out) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    const long value = strtol(text.c_str(), &end, 10);
+    if (end == text.c_str() || *end != '\0') return false;
+    out = value;
+    return true;
 }
 
-bool hasDashedFlag(const char* name) {
-    return sargs_exists(name) || sargs_exists((std::string("--") + name).c_str());
+bool parseStrictReal(const std::string& text, float& out) {
+    if (text.empty()) return false;
+    char* end = nullptr;
+    const float value = strtof(text.c_str(), &end);
+    if (end == text.c_str() || *end != '\0' || !std::isfinite(value)) return false;
+    out = value;
+    return true;
 }
 
-std::string audioState(const CliOptions& opts) {
-    if (opts.no_audio) return "disabled";
-    if (opts.silent) return "muted";
-    return "enabled";
-}
-
-const char* audioSource(const CliOptions& opts) {
-    if (opts.silent) return "CLI";
-    if (opts.no_audio) return "no-ui";
-    return "default";
-}
-
-std::string gpuArg(int argc, char* argv[]) {
-    std::string gpu;
-    for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "--gpu") == 0 || strcmp(argv[i], "-gpu") == 0) {
-            if (i + 1 < argc) gpu = argv[i + 1];
-        } else if (strncmp(argv[i], "--gpu=", 6) == 0) {
-            gpu = argv[i] + 6;
-        }
-    }
-    if (hasFlag("gpu") && sargs_value("gpu")) gpu = sargs_value("gpu");
-    return gpu;
-}
-
-std::string flagValue(const char* name) {
-    const char* value = sargs_value(name);
-    return value ? value : "";
-}
-
-std::string optionText(const std::vector<std::string>& args, const std::vector<std::string>& names) {
-    std::string value;
-    cli_args::optionValue(args, names, value);
-    return value;
-}
-
-// Raw capture values; capture::parseCaptureOptions validates them.
-capture::CaptureFlags captureFlags(const std::vector<std::string>& args) {
-    capture::CaptureFlags flags;
-    flags.capture = optionText(args, {"--capture"});
-    flags.every = optionText(args, {"--capture-every"});
-    flags.from = optionText(args, {"--capture-from"});
-    flags.until = optionText(args, {"--capture-until"});
-    flags.limit = optionText(args, {"--capture-limit"});
-    flags.dir = optionText(args, {"--capture-dir"});
-    flags.size = optionText(args, {"--capture-size"});
-    flags.fps = optionText(args, {"--capture-fps"});
-    flags.screenshot = optionText(args, {"--screenshot"});
-    flags.screenshot_delay = optionText(args, {"--screenshot-delay"});
-#if DEBUG_BUILD
-    flags.dump = hasDashedFlag("capture-dump");
-#endif
-    return flags;
+std::string formatReal(float value) {
+    char buffer[64];
+    snprintf(buffer, sizeof(buffer), "%.6g", static_cast<double>(value));
+    return buffer;
 }
 
 // A capture run renders with no audio, UI, control socket or pointer input.
@@ -89,28 +55,17 @@ void forceCaptureHeadless(CliOptions& opts) {
     opts.disable_mouse = true;
 }
 
-#if DEBUG_BUILD
-// This sokol_args version keeps leading dashes in keys and prefixes values with '=', so probe every spelling.
-bool hasAnySpelling(const char* name) {
-    const std::string dashed = std::string("--") + name;
-    std::string underscored = name;
-    for (char& c : underscored)
-        if (c == '-') c = '_';
-    return sargs_exists(name) || sargs_exists(dashed.c_str()) || sargs_exists(underscored.c_str()) ||
-           sargs_exists(("--" + underscored).c_str());
-}
-
-std::string valueAnySpelling(const char* name) {
-    const std::string dashed = std::string("--") + name;
-    for (const char* key : {name, dashed.c_str()}) {
-        if (!sargs_exists(key)) continue;
-        std::string value = sargs_value_def(key, "");
-        if (!value.empty() && value.front() == '=') value.erase(value.begin());
-        return value;
+const char* sourceName(OptionSource source) {
+    switch (source) {
+        case OptionSource::Cli:
+            return "cli";
+        case OptionSource::Config:
+            return "config";
+        case OptionSource::Default:
+            break;
     }
-    return "";
+    return "default";
 }
-#endif
 
 }  // namespace
 
@@ -131,242 +86,383 @@ bool parseWindowGeometry(const std::string& text, WindowGeometry& out) {
     return true;
 }
 
-CliOptions CliOptions::parse(int argc, char* argv[]) {
-    sargs_desc a_desc = {};
-    a_desc.argc = argc;
-    a_desc.argv = argv;
-    a_desc.max_args = 64;
-    sargs_setup(&a_desc);
+const ResolvedOption* CliOptions::findResolved(const char* key) const {
+    for (const ResolvedOption& option : resolved)
+        if (option.key == key) return &option;
+    return nullptr;
+}
 
+// ============================
+// Parse
+// ============================
+
+CliOptions CliOptions::parse(int argc, char* argv[]) {
     CliOptions opts;
     const std::vector<std::string> args(argv, argv + argc);
-    cli_args::optionValue(args, {"--config"}, opts.config_path);
+    const cli_args::ScanResult scanned = cli_args::scan(args);
+
+    // The config path is read before the rest of the parse runs, because
+    // flag_config and the engine path lookup depend on the override.
+    scanned.value("config", opts.config_path);
     if (!opts.config_path.empty()) {
         if (access(opts.config_path.c_str(), R_OK) != 0) {
             fprintf(stderr, "Cannot read config '%s'\n", opts.config_path.c_str());
             exit(EXIT_FAILURE);
         }
-        // flag_config and the engine path lookup read this before the rest of the parse runs.
         configPathOverride() = opts.config_path;
     }
-    opts.gpu = gpuArg(argc, argv);
-    opts.list_gpus = hasDashedFlag("list-gpus");
-#if DEBUG_BUILD
-    opts.sandbox = hasDashedFlag("sandbox");
-    opts.no_ui = hasDashedFlag("no-ui");
-    opts.diagnostics.disable_effects = valueAnySpelling("disable-effects");
-    opts.diagnostics.disable_particles = hasDashedFlag("disable-particles");
-    opts.diagnostics.disable_bloom = hasAnySpelling("disable-bloom");
-#endif
-    auto record = [&](const std::string& key, const std::string& value, const char* source) {
-        opts.startup_options.push_back(key + "=" + (value.empty() ? "<unset>" : value) + " (source: " + source + ")");
-    };
+
+    // Single resolve pass over the table: CLI > config > default, by key.
     // CLI flags override config.json, which overrides the defaults.
-    auto resolve = [&](const std::vector<std::string>& names, const char* key, const std::string& fallback) {
-        std::string value;
-        if (cli_args::optionValue(args, names, value)) {
-            record(key, value, "CLI");
-            return value;
-        }
-        const std::string configured = flag_config::string(key);
-        record(key, configured.empty() ? fallback : configured, configured.empty() ? "default" : "config");
-        return configured.empty() ? fallback : configured;
-    };
-    auto resolveInt = [&](const std::vector<std::string>& names, const char* key, int fallback) {
-        std::string value;
-        if (cli_args::optionValue(args, names, value)) {
-            record(key, std::to_string(atoi(value.c_str())), "CLI");
-            return atoi(value.c_str());
-        }
-        const int configured = flag_config::integer(key);
-        record(key, std::to_string(configured != 0 ? configured : fallback), configured != 0 ? "config" : "default");
-        return configured != 0 ? configured : fallback;
-    };
-    auto resolveReal = [&](const char* key, float fallback) {
-        const float configured = flag_config::real(key);
-        record(key, std::to_string(configured != 0.0f ? configured : fallback),
-               configured != 0.0f ? "config" : "default");
-        return configured != 0.0f ? configured : fallback;
-    };
-
-    auto introValue = [&](const char* option, const char* key, const char* fallback) {
-        const std::string text = resolve({option}, key, fallback);
-        char* end = nullptr;
-        const float value = strtof(text.c_str(), &end);
-        if (end == text.c_str() || *end || !std::isfinite(value) || value <= 0.0f) {
-            fprintf(stderr, "Invalid %s '%s'; using %s\n", option, text.c_str(), fallback);
-            return strtof(fallback, nullptr);
-        }
-        return value;
-    };
-    opts.intro_zoom = introValue("--intro-zoom", "intro_zoom", "1.0");
-    opts.intro_duration = introValue("--intro-duration", "intro_duration", "4");
-
-    // --effect-resolution and the effect_resolution key are older names for the same setting.
-    const std::string legacy_resolution = flag_config::string("effect_resolution");
-    const std::string resolution_fallback = legacy_resolution.empty() ? "auto" : legacy_resolution;
-    const std::string resolution_text = resolve({"--resolution", "--effect-resolution"}, "resolution", resolution_fallback);
-    if (!resolution::parse(resolution_text, opts.resolution)) {
-        fprintf(stderr, "Unknown resolution '%s'; using auto\n", resolution_text.c_str());
-        opts.resolution = resolution::Setting{};
-    }
-
-    const std::string antialias_text = resolve({"--antialias"}, "antialias", "off");
-    if (!antialias::parse(antialias_text, opts.antialias)) {
-        fprintf(stderr, "Unknown antialias '%s'; using off\n", antialias_text.c_str());
-        opts.antialias = antialias::Mode::Off;
-    }
-
-    const std::string downscale_text = resolve({"--downscale"}, "downscale", "auto");
-    if (!downscale::parse(downscale_text, opts.downscale)) {
-        fprintf(stderr, "Unknown downscale '%s'; using auto\n", downscale_text.c_str());
-        opts.downscale = downscale::Method::Auto;
-    }
-
-    opts.help = cli_args::hasFlag(args, {"-h", "--help"});
-    opts.whoareyou = cli_args::hasFlag(args, {"--whoareyou"});
-    opts.version = cli_args::hasFlag(args, {"-V", "--version"});
-    opts.list_outputs = cli_args::hasFlag(args, {"--list-outputs"});
-    opts.list_transitions = cli_args::hasFlag(args, {"--list-transitions"});
-    opts.list_properties = cli_args::hasFlag(args, {"-l", "--list-properties"});
-    opts.disable_parallax = cli_args::hasFlag(args, {"--disable-parallax"});
-    opts.disable_mouse = cli_args::hasFlag(args, {"--disable-mouse"});
-
-    // --quiet wins over --log-level and config.json.
-    const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;
-    std::string log_level_text = resolve({"--log-level"}, "log_level", DEBUG_BUILD ? "debug" : "info");
-    if (cli_args::hasFlag(args, {"--quiet", "-q"})) log_level_text = "error";
-    if (!parseLogLevel(log_level_text, opts.log_level)) {
-        fprintf(stderr, "Unknown log level '%s'; using default\n", log_level_text.c_str());
-        opts.log_level = fallback_level;
-    }
-    opts.silent = hasDashedFlag("no-audio") || cli_args::hasFlag(args, {"-s", "--silent", "--mute"});
-    opts.no_audio = opts.no_ui;
-    opts.no_audio_processing = hasDashedFlag("no-audio-processing");
-    opts.list_audio_devices = hasDashedFlag("list-audio-devices");
-    opts.audio_device = resolve({"--audio-device"}, "audio_device", "");
-    std::string volume_arg;
-    if (cli_args::optionValue(args, {"--volume"}, volume_arg)) {
-        char* end = nullptr;
-        const float value = strtof(volume_arg.c_str(), &end);
-        if (end == volume_arg.c_str() || *end || !std::isfinite(value) || value < 0.0f || value > 100.0f) {
-            fprintf(stderr, "Invalid --volume '%s'; ignoring\n", volume_arg.c_str());
-        } else {
-            opts.volume = value;
-            opts.has_volume = true;
-        }
-    }
-    std::string window_arg;
-    if (cli_args::optionValue(args, {"--window"}, window_arg) && !parseWindowGeometry(window_arg, opts.window))
-        fprintf(stderr, "Invalid --window '%s'; ignoring\n", window_arg.c_str());
-    opts.performance_profile = cli_args::hasFlag(args, {"--performance-profile"});
-    opts.video_ram = cli_args::hasFlag(args, {"--video-ram"});
-    opts.script_profile = cli_args::hasFlag(args, {"--script-profile"});
-    cli_args::optionValue(args, {"--assets-dir"}, opts.assets_dir);
-    opts.scaling = resolve({"--scaling"}, "scaling_mode", "");
-    opts.pointer = resolve({"--pointer"}, "pointer", "auto");
-    opts.parallax.smoothing = resolveReal("parallax_smoothing", 0.0f);
-    opts.parallax.scale = resolveReal("parallax_scale", 0.0f);
-    cli_args::optionValue(args, {"--clamp"}, opts.clamp);
-    cli_args::optionValue(args, {"-r", "--screen-root"}, opts.screen_root);
-    cli_args::optionValue(args, {"--layer"}, opts.layer);
-    opts.backend = resolve({"--backend"}, "backend", "auto");
-    {
-        std::string supplied;
-        const bool backend_supplied = cli_args::optionValue(args, {"--backend"}, supplied);
-        if (cli_args::hasFlag(args, {"--gnome"})) {
-            if (backend_supplied)
-                fprintf(stderr, "warning: --gnome is ignored because --backend takes precedence\n");
-            else {
-                opts.backend = "gnome";
-                for (std::string& entry : opts.startup_options) {
-                    if (entry.rfind("backend=", 0) == 0) entry = "backend=gnome (source: CLI)";
+    const cli_args::CliGroupDef* groups = cli_args::cliGroups();
+    for (size_t g = 0; g < static_cast<size_t>(cli_args::CliGroup::Count); ++g) {
+        const cli_args::CliGroupDef& group = groups[g];
+        for (const cli_args::CliOption* option = group.options; option->names[0]; ++option) {
+            if (!option->key || !option->def) continue;
+            ResolvedOption resolved;
+            resolved.key = option->key;
+            std::string cli_value;
+            if (option->kind == cli_args::OptionKind::Flag) {
+                if (scanned.has(option->key)) {
+                    resolved.value = "true";
+                    resolved.source = OptionSource::Cli;
+                } else {
+                    resolved.value = "false";
+                    resolved.source = OptionSource::Default;
+                }
+            } else if (scanned.value(option->key, cli_value)) {
+                resolved.value = cli_value;
+                resolved.source = OptionSource::Cli;
+            } else if (option->kind == cli_args::OptionKind::Int) {
+                const std::string configured = flag_config::string(option->key);
+                const int configured_int = flag_config::integer(option->key);
+                if (!configured.empty()) {
+                    resolved.value = configured;
+                    resolved.source = OptionSource::Config;
+                } else if (configured_int != 0) {
+                    resolved.value = std::to_string(configured_int);
+                    resolved.source = OptionSource::Config;
+                } else {
+                    resolved.value = option->def;
+                }
+            } else if (option->kind == cli_args::OptionKind::Real) {
+                const std::string configured = flag_config::string(option->key);
+                const float configured_real = flag_config::real(option->key);
+                if (!configured.empty()) {
+                    resolved.value = configured;
+                    resolved.source = OptionSource::Config;
+                } else if (configured_real != 0.0f) {
+                    resolved.value = formatReal(configured_real);
+                    resolved.source = OptionSource::Config;
+                } else {
+                    resolved.value = option->def;
+                }
+            } else {
+                const std::string configured = flag_config::string(option->key);
+                if (!configured.empty()) {
+                    resolved.value = configured;
+                    resolved.source = OptionSource::Config;
+                } else if (std::string(option->key) == "resolution") {
+                    // --effect-resolution and the effect_resolution key are older names for --resolution.
+                    const std::string legacy = flag_config::string("effect_resolution");
+                    if (!legacy.empty()) {
+                        resolved.value = legacy;
+                        resolved.source = OptionSource::Config;
+                    } else {
+                        resolved.value = option->def;
+                    }
+                } else if (std::string(option->key) == "log_level") {
+                    resolved.value = DEBUG_BUILD ? "debug" : "info";
+                } else {
+                    resolved.value = option->def;
                 }
             }
+            opts.resolved.push_back(resolved);
         }
     }
+
+    // Aliases are applied to the resolved records before binding, so there is
+    // exactly one backend/log_level record, already holding the winning value.
+    ResolvedOption* backend_record = nullptr;
+    ResolvedOption* log_level_record = nullptr;
+    for (ResolvedOption& option : opts.resolved) {
+        if (option.key == "backend") backend_record = &option;
+        if (option.key == "log_level") log_level_record = &option;
+    }
+    if (scanned.has("gnome")) {
+        if (backend_record && backend_record->source == OptionSource::Cli) {
+            fprintf(stderr, "warning: --gnome is ignored because --backend takes precedence\n");
+        } else if (backend_record) {
+            backend_record->value = "gnome";
+            backend_record->source = OptionSource::Cli;
+        }
+    }
+    // --quiet wins over --log-level and config.json.
+    if (scanned.has("quiet") && log_level_record) {
+        log_level_record->value = "error";
+        log_level_record->source = OptionSource::Cli;
+    }
+
+    auto record = [&](const char* key) -> const ResolvedOption& {
+        const ResolvedOption* found = opts.findResolved(key);
+        static const ResolvedOption kMissing{"", "", OptionSource::Default};
+        return found ? *found : kMissing;
+    };
+    auto text = [&](const char* key) { return record(key).value; };
+    auto flag = [&](const char* key) { return scanned.has(key); };
+
+    // ============================
+    // Bind: diagnostics flags
+    // ============================
+#if DEBUG_BUILD
+    opts.sandbox = flag("sandbox");
+    opts.no_ui = flag("no_ui");
+    {
+        std::string value;
+        if (scanned.value("disable_effects", value)) opts.diagnostics.disable_effects = value;
+    }
+    opts.diagnostics.disable_particles = flag("disable_particles");
+    opts.diagnostics.disable_bloom = flag("disable_bloom");
+#endif
+
+    // ============================
+    // Bind: wallpaper
+    // ============================
+    if (!opts.sandbox && scanned.has("pkg")) {
+        std::string value;
+        scanned.value("pkg", value);
+        opts.wallpaper_arg = value;
+        opts.pkg_flag = true;
+    } else if (!opts.sandbox) {
+        opts.wallpaper_arg = scanned.positional;
+    }
+    opts.extract_only = flag("extract_only");
+    opts.has_extract_dir = scanned.value("extract_dir", opts.extract_dir);
+    opts.assets_dir = text("assets_dir");
+    opts.list_properties = flag("list_properties");
+    for (const std::string& entry : scanned.valuesFor("set_property")) {
+        const size_t equals = entry.find('=');
+        if (equals == std::string::npos) continue;
+        opts.set_properties.emplace_back(entry.substr(0, equals), entry.substr(equals + 1));
+    }
+
+    // ============================
+    // Bind: graphics
+    // ============================
+    opts.gpu = text("gpu");
+    opts.list_gpus = flag("list_gpus");
+    if (!resolution::parse(text("resolution"), opts.resolution)) {
+        fprintf(stderr, "Unknown resolution '%s'; using auto\n", text("resolution").c_str());
+        opts.resolution = resolution::Setting{};
+    }
+    if (!antialias::parse(text("antialias"), opts.antialias)) {
+        fprintf(stderr, "Unknown antialias '%s'; using off\n", text("antialias").c_str());
+        opts.antialias = antialias::Mode::Off;
+    }
+    if (!downscale::parse(text("downscale"), opts.downscale)) {
+        fprintf(stderr, "Unknown downscale '%s'; using auto\n", text("downscale").c_str());
+        opts.downscale = downscale::Method::Auto;
+    }
+    {
+        long value = 0;
+        if (parseStrictInt(text("fps_limit"), value)) {
+            opts.fps_limit = static_cast<int>(value);
+        } else {
+            fprintf(stderr, "Invalid fps_limit '%s'; ignoring\n", text("fps_limit").c_str());
+            opts.fps_limit = 0;
+        }
+    }
+    opts.scaling = text("scaling_mode");
+    opts.pointer = text("pointer");
+    opts.cover = flag("cover");
+    opts.video_ram = flag("video_ram");
+    opts.performance_profile = flag("performance_profile");
+    opts.script_profile = flag("script_profile");
+    opts.disable_mouse = flag("disable_mouse");
+    opts.disable_parallax = flag("disable_parallax");
+    opts.clamp = text("clamp");
+    {
+        float zoom = 0.0f;
+        if (parseStrictReal(text("intro_zoom"), zoom) && zoom > 0.0f) {
+            opts.intro_zoom = zoom;
+        } else {
+            fprintf(stderr, "Invalid --intro-zoom '%s'; using 1.0\n", text("intro_zoom").c_str());
+            opts.intro_zoom = 1.0f;
+        }
+        float duration = 0.0f;
+        if (parseStrictReal(text("intro_duration"), duration) && duration > 0.0f) {
+            opts.intro_duration = duration;
+        } else {
+            fprintf(stderr, "Invalid --intro-duration '%s'; using 4\n", text("intro_duration").c_str());
+            opts.intro_duration = 4.0f;
+        }
+    }
+    opts.parallax.smoothing = flag_config::real("parallax_smoothing");
+    opts.parallax.scale = flag_config::real("parallax_scale");
+
+    // ============================
+    // Bind: display
+    // ============================
+    opts.screen_root = text("screen_root");
+    {
+        const std::string layer_text = text("layer");
+        layer_options::Layer layer = layer_options::Layer::Background;
+        if (layer_options::parseLayer(layer_text, layer)) {
+            opts.layer = layer_text;
+        } else {
+            fprintf(stderr, "Unknown layer '%s'; using background\n", layer_text.c_str());
+            opts.layer = "";
+        }
+    }
+    opts.backend = text("backend");
     if (opts.backend != "auto" && opts.backend != "layer-shell" && opts.backend != "gnome" &&
         opts.backend != "window") {
         fprintf(stderr, "Invalid backend '%s' (expected: auto, layer-shell, gnome, window)\n",
                 opts.backend.c_str());
         exit(EXIT_FAILURE);
     }
-    opts.no_control = hasDashedFlag("no-control");
-    opts.toggle_debug_ui = hasDashedFlag("toggle-debug-ui");
-    opts.capture = capture::parseCaptureOptions(captureFlags(args));
+    if (scanned.has("window")) {
+        const std::string window_text = text("window");
+        if (!parseWindowGeometry(window_text, opts.window))
+            fprintf(stderr, "Invalid --window '%s'; ignoring\n", window_text.c_str());
+    }
+    opts.list_outputs = flag("list_outputs");
+#if DEBUG_BUILD
+    opts.layer_size = text("layer_size");
+    opts.layer_anchor = text("layer_anchor");
+#endif
+
+    // ============================
+    // Bind: transition
+    // ============================
+    opts.transition.effect = text("transition");
+    opts.transition.mode = text("transition_mode");
+    {
+        long value = 0;
+        if (parseStrictInt(text("transition_duration_ms"), value)) {
+            opts.transition.duration_ms = static_cast<int>(value);
+        } else {
+            fprintf(stderr, "Invalid --transition-duration '%s'; using 0\n", text("transition_duration_ms").c_str());
+            opts.transition.duration_ms = 0;
+        }
+    }
+    opts.list_transitions = flag("list_transitions");
+
+    // ============================
+    // Bind: control
+    // ============================
+    opts.no_control = flag("no_control");
+    opts.toggle_debug_ui = flag("toggle_debug_ui");
+
+    // ============================
+    // Bind: audio
+    // ============================
+    opts.silent = flag("no_audio") || flag("silent");
+    opts.no_audio = opts.no_ui;
+    opts.no_audio_processing = flag("no_audio_processing");
+    opts.list_audio_devices = flag("list_audio_devices");
+    opts.audio_device = text("audio_device");
+    {
+        float value = 0.0f;
+        if (parseStrictReal(text("volume"), value) && value >= 0.0f && value <= 100.0f) {
+            opts.volume = value;
+            opts.has_volume = record("volume").source != OptionSource::Default;
+        } else {
+            fprintf(stderr, "Invalid --volume '%s'; ignoring\n", text("volume").c_str());
+            opts.volume = 100.0f;
+            opts.has_volume = false;
+        }
+    }
+
+    // ============================
+    // Bind: web
+    // ============================
+    // On by default (localhost only); --no-web-devtools opts out.
+    opts.web.devtools = !flag("no_web_devtools");
+    {
+        long value = 0;
+        if (parseStrictInt(text("web_devtools_port"), value) && value >= 1 && value <= 65535) {
+            opts.web.devtools_port = static_cast<int>(value);
+        } else {
+            if (!parseStrictInt(text("web_devtools_port"), value))
+                fprintf(stderr, "Invalid --web-devtools-port '%s'; using 9222\n", text("web_devtools_port").c_str());
+            opts.web.devtools_port = 9222;
+        }
+    }
+    opts.web.devtools_browser = text("web_devtools_browser");
+    if (!parseWebTransport(text("web_transport"), opts.web.transport)) {
+        LOG_E("Invalid web_transport '%s' (expected: auto, dma-buf, off-screen, snapshot)",
+              text("web_transport").c_str());
+        exit(EXIT_FAILURE);
+    }
+
+    // ============================
+    // Bind: capture
+    // ============================
+    {
+        capture::CaptureFlags flags;
+        scanned.value("capture", flags.capture);
+        scanned.value("capture_every", flags.every);
+        scanned.value("capture_from", flags.from);
+        scanned.value("capture_until", flags.until);
+        scanned.value("capture_limit", flags.limit);
+        scanned.value("capture_dir", flags.dir);
+        scanned.value("capture_size", flags.size);
+        scanned.value("capture_fps", flags.fps);
+        scanned.value("screenshot", flags.screenshot);
+        scanned.value("screenshot_delay", flags.screenshot_delay);
+#if DEBUG_BUILD
+        flags.dump = flag("capture_dump");
+#endif
+        opts.capture = capture::parseCaptureOptions(flags);
+    }
     if (opts.capture.enabled) forceCaptureHeadless(opts);
 #if DEBUG_BUILD
     opts.diagnostics.enabled = opts.capture.dump;
 #endif
-    for (const std::string& entry : cli_args::optionValues(args, {"--set-property"})) {
-        const size_t equals = entry.find('=');
-        if (equals == std::string::npos) continue;
-        opts.set_properties.emplace_back(entry.substr(0, equals), entry.substr(equals + 1));
-    }
-#if DEBUG_BUILD
-    cli_args::optionValue(args, {"--layer-size"}, opts.layer_size);
-    cli_args::optionValue(args, {"--layer-anchor"}, opts.layer_anchor);
-#endif
-    std::string fps;
-    if (cli_args::optionValue(args, {"-f", "--fps"}, fps)) opts.fps_limit = atoi(fps.c_str());
-    // On by default (localhost only); --no-web-devtools opts out.
-    opts.web.devtools = !hasDashedFlag("no-web-devtools");
-    opts.cover = hasFlag("cover");
-    opts.particle_debug_bounds = hasFlag("particle-debug-bounds") || hasFlag("particle-debug");
-    opts.particle_debug_velocity = hasFlag("particle-debug-velocity") || hasFlag("particle-debug");
-    if (hasFlag("particle-debug-velocity-scale"))
-        opts.particle_debug_velocity_scale = static_cast<float>(atof(sargs_value("particle-debug-velocity-scale")));
-    if (hasFlag("particle-debug-max-particles"))
-        opts.particle_debug_max_particles = atoi(sargs_value("particle-debug-max-particles"));
 
-    opts.extract_only = hasDashedFlag("extract-only");
-    opts.has_extract_dir = hasFlag("extract-dir");
-    if (opts.has_extract_dir) opts.extract_dir = flagValue("extract-dir");
-
-    if (!opts.sandbox && hasFlag("pkg")) {
-        opts.wallpaper_arg = flagValue("pkg");
-        opts.pkg_flag = true;
-    } else if (!opts.sandbox) {
-        opts.wallpaper_arg = cli_args::positional(args);
+    // ============================
+    // Bind: particles
+    // ============================
+    opts.particle_debug_bounds = scanned.hasSpelling("particle_debug", "--particle-debug-bounds") ||
+                                 scanned.hasSpelling("particle_debug", "--particle-debug");
+    opts.particle_debug_velocity = flag("particle_debug_velocity") ||
+                                   scanned.hasSpelling("particle_debug", "--particle-debug");
+    if (scanned.has("particle_debug_velocity_scale")) {
+        float value = 0.0f;
+        if (parseStrictReal(text("particle_debug_velocity_scale"), value)) {
+            opts.particle_debug_velocity_scale = value;
+        } else {
+            fprintf(stderr, "Invalid --particle-debug-velocity-scale '%s'; using 0\n",
+                    text("particle_debug_velocity_scale").c_str());
+            opts.particle_debug_velocity_scale = 0.0f;
+        }
     }
-    opts.transition.effect = resolve({"--transition"}, "transition", "");
-    opts.transition.duration_ms = resolveInt({"--transition-duration"}, "transition_duration_ms", 0);
-    opts.transition.mode = resolve({"--transition-mode"}, "transition_mode", "");
-
-    opts.web.devtools_port = resolveInt({"--web-devtools-port"}, "web_devtools_port", 9222);
-    if (opts.web.devtools_port < 1 || opts.web.devtools_port > 65535) {
-        opts.web.devtools_port = 9222;
-        record("web_devtools_port_effective", "9222", "invalid port fallback");
+    if (scanned.has("particle_debug_max_particles")) {
+        long value = 0;
+        if (parseStrictInt(text("particle_debug_max_particles"), value)) {
+            opts.particle_debug_max_particles = static_cast<int>(value);
+        } else {
+            fprintf(stderr, "Invalid --particle-debug-max-particles '%s'; using 0\n",
+                    text("particle_debug_max_particles").c_str());
+            opts.particle_debug_max_particles = 0;
+        }
     }
-    opts.web.devtools_browser = resolve({"--web-devtools-browser"}, "web_devtools_browser", "");
 
-    const std::string transport = resolve({"--web-transport"}, "web_transport", "auto");
-    if (!parseWebTransport(transport, opts.web.transport)) {
-        LOG_E("Invalid web_transport '%s' (expected: auto, dma-buf, off-screen, snapshot)", transport.c_str());
-        exit(EXIT_FAILURE);
+    // ============================
+    // Bind: info
+    // ============================
+    opts.help = cli_args::hasFlag(args, {"-h", "--help"});
+    opts.whoareyou = flag("whoareyou");
+    opts.version = flag("version");
+    {
+        const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;
+        if (!parseLogLevel(text("log_level"), opts.log_level)) {
+            fprintf(stderr, "Unknown log level '%s'; using default\n", text("log_level").c_str());
+            opts.log_level = fallback_level;
+        }
     }
-    auto cliValue = [&](const char* key, const std::string& value, const std::vector<std::string>& names) {
-        std::string supplied;
-        record(key, value, cli_args::optionValue(args, names, supplied) ? "CLI" : "default");
-    };
-    cliValue("assets_dir", opts.assets_dir, {"--assets-dir"});
-    cliValue("screen_root", opts.screen_root, {"-r", "--screen-root"});
-    cliValue("layer", opts.layer.empty() ? "background" : opts.layer, {"--layer"});
-    cliValue("clamp", opts.clamp, {"--clamp"});
-    cliValue("fps_limit", std::to_string(opts.fps_limit), {"-f", "--fps"});
-    record("volume", opts.has_volume ? std::to_string((int)opts.volume) : "100", opts.has_volume ? "CLI" : "default");
-    record("gpu", opts.gpu.empty() ? "auto" : opts.gpu, opts.gpu.empty() ? "default" : "CLI");
-    record("audio", audioState(opts), audioSource(opts));
-    record("audio_processing", opts.no_audio_processing ? "disabled" : "enabled",
-           opts.no_audio_processing ? "CLI" : "default");
-    record("cover", opts.cover ? "true" : "false", opts.cover ? "CLI" : "default");
-    record("control", opts.no_control ? "disabled" : "enabled", opts.no_control ? "CLI" : "default");
-    record("video_ram", opts.video_ram ? "true" : "false", opts.video_ram ? "CLI" : "default");
-    record("script_profile", opts.script_profile ? "true" : "false", opts.script_profile ? "CLI" : "default");
-    record("web_devtools", opts.web.devtools ? "enabled" : "disabled", opts.web.devtools ? "default" : "CLI");
-    record("diagnostics", opts.diagnostics.enabled ? "enabled" : "disabled",
-           opts.diagnostics.enabled ? "CLI" : "default");
-    sargs_shutdown();
+
     return opts;
 }
 
@@ -374,7 +470,9 @@ void CliOptions::logResolvedOptions() const {
     const std::string config_path = flag_config::loadedPath();
     LOG_TAG_I("OPTIONS", "Config: %s; precedence: CLI > config > default",
               config_path.empty() ? "<none>" : config_path.c_str());
-    for (const std::string& option : startup_options) LOG_TAG_I("OPTIONS", "%s", option.c_str());
+    for (const ResolvedOption& option : resolved)
+        LOG_TAG_I("OPTIONS", "%s=%s (%s)", option.key.c_str(),
+                  option.value.empty() ? "<unset>" : option.value.c_str(), sourceName(option.source));
     const char* effective_scaling =
         cover || scaling == "default" || scaling == "fill" ? "cover" : (scaling == "stretch" ? "stretch" : "fit");
     LOG_TAG_I("OPTIONS", "Effective scaling: %s%s", effective_scaling, cover ? " (--cover override)" : "");
