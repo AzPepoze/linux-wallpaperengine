@@ -3,10 +3,19 @@
 
 #include <string>
 
+// Requested desktop backend (--backend), before environment fallbacks apply.
+enum class Backend { Auto, LayerShell, Gnome, Window };
+
+// Accepts "auto", "layer-shell", "gnome" or "window"; false for anything else.
+bool parseBackend(const std::string& text, Backend& out);
+
+// Canonical spelling, used on the command line and in logs.
+const char* backendName(Backend backend);
+
 enum class DesktopBackend { LayerShell, Gnome, X11Desktop, Window };
 
 struct BackendSelectionInput {
-    std::string requested;         // resolved --backend value
+    Backend requested = Backend::Auto;
     bool wants_screen = false;     // -r given
     bool wants_layer_flag = false; // --layer given
     bool sandbox = false;

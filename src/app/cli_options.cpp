@@ -49,10 +49,10 @@ std::string formatReal(float value) {
 
 // A capture run renders with no audio, UI, control socket or pointer input.
 void forceCaptureHeadless(CliOptions& opts) {
-    opts.no_audio = true;
+    opts.audio.no_audio = true;
     opts.no_ui = true;
-    opts.no_control = true;
-    opts.disable_mouse = true;
+    opts.control.no_control = true;
+    opts.graphics.disable_mouse = true;
 }
 
 const char* sourceName(OptionSource source) {
@@ -86,6 +86,35 @@ bool parseWindowGeometry(const std::string& text, WindowGeometry& out) {
     return true;
 }
 
+bool parseScaling(const std::string& text, Scaling& out) {
+    if (text.empty() || text == "fit") {
+        out = Scaling::Fit;
+    } else if (text == "default") {
+        out = Scaling::Default;
+    } else if (text == "fill") {
+        out = Scaling::Fill;
+    } else if (text == "stretch") {
+        out = Scaling::Stretch;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+const char* scalingName(Scaling scaling) {
+    switch (scaling) {
+        case Scaling::Fit:
+            return "fit";
+        case Scaling::Fill:
+            return "fill";
+        case Scaling::Stretch:
+            return "stretch";
+        case Scaling::Default:
+            break;
+    }
+    return "default";
+}
+
 const ResolvedOption* CliOptions::findResolved(const char* key) const {
     for (const ResolvedOption& option : resolved)
         if (option.key == key) return &option;
@@ -103,13 +132,13 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
 
     // The config path is read before the rest of the parse runs, because
     // flag_config and the engine path lookup depend on the override.
-    scanned.value("config", opts.config_path);
-    if (!opts.config_path.empty()) {
-        if (access(opts.config_path.c_str(), R_OK) != 0) {
-            fprintf(stderr, "Cannot read config '%s'\n", opts.config_path.c_str());
+    scanned.value("config", opts.info.config_path);
+    if (!opts.info.config_path.empty()) {
+        if (access(opts.info.config_path.c_str(), R_OK) != 0) {
+            fprintf(stderr, "Cannot read config '%s'\n", opts.info.config_path.c_str());
             exit(EXIT_FAILURE);
         }
-        configPathOverride() = opts.config_path;
+        configPathOverride() = opts.info.config_path;
     }
 
     // Single resolve pass over the table: CLI > config > default, by key.
@@ -231,70 +260,73 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     if (!opts.sandbox && scanned.has("pkg")) {
         std::string value;
         scanned.value("pkg", value);
-        opts.wallpaper_arg = value;
-        opts.pkg_flag = true;
+        opts.wallpaper.path = value;
+        opts.wallpaper.pkg_flag = true;
     } else if (!opts.sandbox) {
-        opts.wallpaper_arg = scanned.positional;
+        opts.wallpaper.path = scanned.positional;
     }
-    opts.extract_only = flag("extract_only");
-    opts.has_extract_dir = scanned.value("extract_dir", opts.extract_dir);
-    opts.assets_dir = text("assets_dir");
-    opts.list_properties = flag("list_properties");
+    opts.wallpaper.extract_only = flag("extract_only");
+    opts.wallpaper.has_extract_dir = scanned.value("extract_dir", opts.wallpaper.extract_dir);
+    opts.wallpaper.assets_dir = text("assets_dir");
+    opts.wallpaper.list_properties = flag("list_properties");
     for (const std::string& entry : scanned.valuesFor("set_property")) {
         const size_t equals = entry.find('=');
         if (equals == std::string::npos) continue;
-        opts.set_properties.emplace_back(entry.substr(0, equals), entry.substr(equals + 1));
+        opts.wallpaper.set_properties.emplace_back(entry.substr(0, equals), entry.substr(equals + 1));
     }
 
     // ============================
     // Bind: graphics
     // ============================
-    opts.gpu = text("gpu");
-    opts.list_gpus = flag("list_gpus");
-    if (!resolution::parse(text("resolution"), opts.resolution)) {
+    opts.graphics.gpu = text("gpu");
+    opts.graphics.list_gpus = flag("list_gpus");
+    if (!resolution::parse(text("resolution"), opts.graphics.resolution)) {
         fprintf(stderr, "Unknown resolution '%s'; using auto\n", text("resolution").c_str());
-        opts.resolution = resolution::Setting{};
+        opts.graphics.resolution = resolution::Setting{};
     }
-    if (!antialias::parse(text("antialias"), opts.antialias)) {
+    if (!antialias::parse(text("antialias"), opts.graphics.antialias)) {
         fprintf(stderr, "Unknown antialias '%s'; using off\n", text("antialias").c_str());
-        opts.antialias = antialias::Mode::Off;
+        opts.graphics.antialias = antialias::Mode::Off;
     }
-    if (!downscale::parse(text("downscale"), opts.downscale)) {
+    if (!downscale::parse(text("downscale"), opts.graphics.downscale)) {
         fprintf(stderr, "Unknown downscale '%s'; using auto\n", text("downscale").c_str());
-        opts.downscale = downscale::Method::Auto;
+        opts.graphics.downscale = downscale::Method::Auto;
     }
     {
         long value = 0;
         if (parseStrictInt(text("fps_limit"), value)) {
-            opts.fps_limit = static_cast<int>(value);
+            opts.graphics.fps_limit = static_cast<int>(value);
         } else {
             fprintf(stderr, "Invalid fps_limit '%s'; ignoring\n", text("fps_limit").c_str());
-            opts.fps_limit = 0;
+            opts.graphics.fps_limit = 0;
         }
     }
-    opts.scaling = text("scaling_mode");
-    opts.pointer = text("pointer");
-    opts.cover = flag("cover");
-    opts.video_ram = flag("video_ram");
-    opts.performance_profile = flag("performance_profile");
-    opts.script_profile = flag("script_profile");
-    opts.disable_mouse = flag("disable_mouse");
-    opts.disable_parallax = flag("disable_parallax");
-    opts.clamp = text("clamp");
+    parseScaling(text("scaling_mode"), opts.graphics.scaling);
+    if (!parsePointerSource(text("pointer"), opts.graphics.pointer)) {
+        fprintf(stderr, "unknown --pointer '%s'; using auto\n", text("pointer").c_str());
+        opts.graphics.pointer = PointerSource::Auto;
+    }
+    opts.graphics.cover = flag("cover");
+    opts.graphics.video_ram = flag("video_ram");
+    opts.graphics.performance_profile = flag("performance_profile");
+    opts.graphics.script_profile = flag("script_profile");
+    opts.graphics.disable_mouse = flag("disable_mouse");
+    opts.graphics.disable_parallax = flag("disable_parallax");
+    opts.graphics.clamp = text("clamp");
     {
         float zoom = 0.0f;
         if (parseStrictReal(text("intro_zoom"), zoom) && zoom > 0.0f) {
-            opts.intro_zoom = zoom;
+            opts.graphics.intro_zoom = zoom;
         } else {
             fprintf(stderr, "Invalid --intro-zoom '%s'; using 1.0\n", text("intro_zoom").c_str());
-            opts.intro_zoom = 1.0f;
+            opts.graphics.intro_zoom = 1.0f;
         }
         float duration = 0.0f;
         if (parseStrictReal(text("intro_duration"), duration) && duration > 0.0f) {
-            opts.intro_duration = duration;
+            opts.graphics.intro_duration = duration;
         } else {
             fprintf(stderr, "Invalid --intro-duration '%s'; using 4\n", text("intro_duration").c_str());
-            opts.intro_duration = 4.0f;
+            opts.graphics.intro_duration = 4.0f;
         }
     }
     opts.parallax.smoothing = flag_config::real("parallax_smoothing");
@@ -303,33 +335,33 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     // Bind: display
     // ============================
-    opts.screen_root = text("screen_root");
+    opts.display.screen_root = text("screen_root");
     {
         const std::string layer_text = text("layer");
         layer_options::Layer layer = layer_options::Layer::Background;
         if (layer_options::parseLayer(layer_text, layer)) {
-            opts.layer = layer_text;
+            opts.display.layer = layer;
+            opts.display.layer_set = record("layer").source != OptionSource::Default;
         } else {
             fprintf(stderr, "Unknown layer '%s'; using background\n", layer_text.c_str());
-            opts.layer = "";
+            opts.display.layer = layer_options::Layer::Background;
+            opts.display.layer_set = false;
         }
     }
-    opts.backend = text("backend");
-    if (opts.backend != "auto" && opts.backend != "layer-shell" && opts.backend != "gnome" &&
-        opts.backend != "window") {
+    if (!parseBackend(text("backend"), opts.display.backend)) {
         fprintf(stderr, "Invalid backend '%s' (expected: auto, layer-shell, gnome, window)\n",
-                opts.backend.c_str());
+                text("backend").c_str());
         exit(EXIT_FAILURE);
     }
     if (scanned.has("window")) {
         const std::string window_text = text("window");
-        if (!parseWindowGeometry(window_text, opts.window))
+        if (!parseWindowGeometry(window_text, opts.display.window))
             fprintf(stderr, "Invalid --window '%s'; ignoring\n", window_text.c_str());
     }
-    opts.list_outputs = flag("list_outputs");
+    opts.display.list_outputs = flag("list_outputs");
 #if DEBUG_BUILD
-    opts.layer_size = text("layer_size");
-    opts.layer_anchor = text("layer_anchor");
+    opts.display.layer_size = text("layer_size");
+    opts.display.layer_anchor = text("layer_anchor");
 #endif
 
     // ============================
@@ -346,31 +378,31 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
             opts.transition.duration_ms = 0;
         }
     }
-    opts.list_transitions = flag("list_transitions");
+    opts.transition.list_transitions = flag("list_transitions");
 
     // ============================
     // Bind: control
     // ============================
-    opts.no_control = flag("no_control");
-    opts.toggle_debug_ui = flag("toggle_debug_ui");
+    opts.control.no_control = flag("no_control");
+    opts.control.toggle_debug_ui = flag("toggle_debug_ui");
 
     // ============================
     // Bind: audio
     // ============================
-    opts.silent = flag("no_audio") || flag("silent");
-    opts.no_audio = opts.no_ui;
-    opts.no_audio_processing = flag("no_audio_processing");
-    opts.list_audio_devices = flag("list_audio_devices");
-    opts.audio_device = text("audio_device");
+    opts.audio.silent = flag("no_audio") || flag("silent");
+    opts.audio.no_audio = opts.no_ui;
+    opts.audio.no_audio_processing = flag("no_audio_processing");
+    opts.audio.list_audio_devices = flag("list_audio_devices");
+    opts.audio.audio_device = text("audio_device");
     {
         float value = 0.0f;
         if (parseStrictReal(text("volume"), value) && value >= 0.0f && value <= 100.0f) {
-            opts.volume = value;
-            opts.has_volume = record("volume").source != OptionSource::Default;
+            opts.audio.volume = value;
+            opts.audio.has_volume = record("volume").source != OptionSource::Default;
         } else {
             fprintf(stderr, "Invalid --volume '%s'; ignoring\n", text("volume").c_str());
-            opts.volume = 100.0f;
-            opts.has_volume = false;
+            opts.audio.volume = 100.0f;
+            opts.audio.has_volume = false;
         }
     }
 
@@ -424,42 +456,42 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     // Bind: particles
     // ============================
-    opts.particle_debug_bounds = scanned.hasSpelling("particle_debug", "--particle-debug-bounds") ||
-                                 scanned.hasSpelling("particle_debug", "--particle-debug");
-    opts.particle_debug_velocity = flag("particle_debug_velocity") ||
-                                   scanned.hasSpelling("particle_debug", "--particle-debug");
+    opts.particles.debug_bounds = scanned.hasSpelling("particle_debug", "--particle-debug-bounds") ||
+                                  scanned.hasSpelling("particle_debug", "--particle-debug");
+    opts.particles.debug_velocity = flag("particle_debug_velocity") ||
+                                    scanned.hasSpelling("particle_debug", "--particle-debug");
     if (scanned.has("particle_debug_velocity_scale")) {
         float value = 0.0f;
         if (parseStrictReal(text("particle_debug_velocity_scale"), value)) {
-            opts.particle_debug_velocity_scale = value;
+            opts.particles.debug_velocity_scale = value;
         } else {
             fprintf(stderr, "Invalid --particle-debug-velocity-scale '%s'; using 0\n",
                     text("particle_debug_velocity_scale").c_str());
-            opts.particle_debug_velocity_scale = 0.0f;
+            opts.particles.debug_velocity_scale = 0.0f;
         }
     }
     if (scanned.has("particle_debug_max_particles")) {
         long value = 0;
         if (parseStrictInt(text("particle_debug_max_particles"), value)) {
-            opts.particle_debug_max_particles = static_cast<int>(value);
+            opts.particles.max_particles = static_cast<int>(value);
         } else {
             fprintf(stderr, "Invalid --particle-debug-max-particles '%s'; using 0\n",
                     text("particle_debug_max_particles").c_str());
-            opts.particle_debug_max_particles = 0;
+            opts.particles.max_particles = 0;
         }
     }
 
     // ============================
     // Bind: info
     // ============================
-    opts.help = cli_args::hasFlag(args, {"-h", "--help"});
-    opts.whoareyou = flag("whoareyou");
-    opts.version = flag("version");
+    opts.info.help = cli_args::hasFlag(args, {"-h", "--help"});
+    opts.info.whoareyou = flag("whoareyou");
+    opts.info.version = flag("version");
     {
         const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;
-        if (!parseLogLevel(text("log_level"), opts.log_level)) {
+        if (!parseLogLevel(text("log_level"), opts.info.log_level)) {
             fprintf(stderr, "Unknown log level '%s'; using default\n", text("log_level").c_str());
-            opts.log_level = fallback_level;
+            opts.info.log_level = fallback_level;
         }
     }
 
@@ -473,7 +505,10 @@ void CliOptions::logResolvedOptions() const {
     for (const ResolvedOption& option : resolved)
         LOG_TAG_I("OPTIONS", "%s=%s (%s)", option.key.c_str(),
                   option.value.empty() ? "<unset>" : option.value.c_str(), sourceName(option.source));
-    const char* effective_scaling =
-        cover || scaling == "default" || scaling == "fill" ? "cover" : (scaling == "stretch" ? "stretch" : "fit");
-    LOG_TAG_I("OPTIONS", "Effective scaling: %s%s", effective_scaling, cover ? " (--cover override)" : "");
+    const char* effective_scaling = graphics.cover || graphics.scaling == Scaling::Default ||
+                                            graphics.scaling == Scaling::Fill
+                                        ? "cover"
+                                        : (graphics.scaling == Scaling::Stretch ? "stretch" : "fit");
+    LOG_TAG_I("OPTIONS", "Effective scaling: %s%s", effective_scaling,
+              graphics.cover ? " (--cover override)" : "");
 }

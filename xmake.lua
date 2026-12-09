@@ -381,6 +381,7 @@ add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live
 
 add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp",
                                "src/app/flag_config.cpp", "src/app/platform/layer_options.cpp",
+                               "src/app/platform/backend_select.cpp", "src/app/platform/pointer/pointer_source.cpp",
                                "src/capture/capture_options.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
 
 add_test("layer_tests", {"tests/layer_options_test.cpp", "src/app/platform/layer_options.cpp"})
