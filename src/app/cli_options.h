@@ -35,6 +35,15 @@ struct ParallaxOptions {
     float scale = 0.0f;      // parallax_scale: particle parallax multiplier
 };
 
+// Where a resolved option value came from: CLI flag, config.json, or the table default.
+enum class OptionSource { Cli, Config, Default };
+
+struct ResolvedOption {
+    std::string key;
+    std::string value;
+    OptionSource source = OptionSource::Default;
+};
+
 struct CliOptions {
     std::string wallpaper_arg;
     bool pkg_flag = false;
@@ -95,7 +104,8 @@ struct CliOptions {
     int particle_debug_max_particles = 0;
     std::vector<std::pair<std::string, std::string>> set_properties;
 
-    std::vector<std::string> startup_options;
+    std::vector<ResolvedOption> resolved;
+    const ResolvedOption* findResolved(const char* key) const;
     void logResolvedOptions() const;
 
     static CliOptions parse(int argc, char* argv[]);

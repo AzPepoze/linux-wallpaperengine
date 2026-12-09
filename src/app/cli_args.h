@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -28,12 +29,19 @@ enum class CliGroup {
 // Options in a Debug group row are only listed by debug builds.
 enum class CliBuild { All, Debug };
 
+// How an option's value is read by the single resolve pass in cli_options.
+enum class OptionKind { Flag, String, Int, Real, Enum, Repeat };
+
 struct CliOption {
     const char* names[4];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
     bool ignored = false;  // recognized for compatibility but reported as unsupported
+    const char* key = nullptr;     // config/record key; nullptr when never bound or recorded
+    OptionKind kind = OptionKind::Flag;
+    const char* def = nullptr;     // default text; nullptr => not part of the resolve/record pass
+    const char* choices = nullptr; // pipe-separated Enum choices; nullptr otherwise
 };
 
 // A help section and the options it owns; options are sentinel-terminated.
@@ -51,6 +59,25 @@ void printHelp(FILE* out);
 
 // Options that consume the following argument unless written as --name=value.
 bool takesValue(const std::string& arg);
+
+// Result of one pass over argv against the option table.
+struct ScanResult {
+    std::map<std::string, std::string> values;                        // key -> last value (flags excluded)
+    std::map<std::string, std::vector<std::string>> repeats;          // key -> every value, in order
+    std::map<std::string, std::vector<std::string>> spellings;        // key -> spellings seen, in order
+    std::string positional;
+    std::vector<std::string> unknown;
+
+    bool has(const char* key) const;
+    bool value(const char* key, std::string& out) const;
+    std::vector<std::string> valuesFor(const char* key) const;
+    bool hasSpelling(const char* key, const char* spelling) const;
+};
+
+// Scans argv once: known options bind by table key, values are consumed like
+// optionValue/positional have always done, and compatibility options are
+// consumed but reported in unknown.
+ScanResult scan(const std::vector<std::string>& args);
 
 bool optionValue(const std::vector<std::string>& args, const std::vector<std::string>& names, std::string& out);
 
