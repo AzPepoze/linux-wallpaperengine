@@ -270,6 +270,23 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     cli_args::optionValue(args, {"--clamp"}, opts.clamp);
     cli_args::optionValue(args, {"-r", "--screen-root"}, opts.screen_root);
     cli_args::optionValue(args, {"--layer"}, opts.layer);
+    opts.backend = resolve({"--backend"}, "backend", "auto");
+    {
+        std::string supplied;
+        const bool backend_supplied = cli_args::optionValue(args, {"--backend"}, supplied);
+        if (cli_args::hasFlag(args, {"--gnome"})) {
+            if (backend_supplied)
+                fprintf(stderr, "warning: --gnome is ignored because --backend takes precedence\n");
+            else
+                opts.backend = "gnome";
+        }
+    }
+    if (opts.backend != "auto" && opts.backend != "layer-shell" && opts.backend != "gnome" &&
+        opts.backend != "window") {
+        fprintf(stderr, "Invalid backend '%s' (expected: auto, layer-shell, gnome, window)\n",
+                opts.backend.c_str());
+        exit(EXIT_FAILURE);
+    }
     opts.no_control = hasDashedFlag("no-control");
     opts.toggle_debug_ui = hasDashedFlag("toggle-debug-ui");
     opts.capture = capture::parseCaptureOptions(captureFlags(args));
@@ -331,6 +348,7 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     cliValue("assets_dir", opts.assets_dir, {"--assets-dir"});
     cliValue("screen_root", opts.screen_root, {"-r", "--screen-root"});
     cliValue("layer", opts.layer.empty() ? "background" : opts.layer, {"--layer"});
+    cliValue("backend", opts.backend, {"--backend", "--gnome"});
     cliValue("clamp", opts.clamp, {"--clamp"});
     cliValue("fps_limit", std::to_string(opts.fps_limit), {"-f", "--fps"});
     record("volume", opts.has_volume ? std::to_string((int)opts.volume) : "100", opts.has_volume ? "CLI" : "default");

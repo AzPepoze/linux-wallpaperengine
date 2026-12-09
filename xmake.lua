@@ -293,6 +293,7 @@ add_test("alpha_tests", {"tests/alpha_curve_test.cpp", "src/wallpaper/2d/alpha_c
                          "src/wallpaper/2d/animation_curve.cpp"})
 
 add_test("cli_tests", {"tests/cli_args_test.cpp", "src/app/cli_args.cpp"})
+add_test("backend_select_tests", {"tests/backend_select_test.cpp", "src/app/platform/backend_select.cpp"})
 add_test("capture_options_tests", {"tests/capture_options_test.cpp", "src/capture/capture_options.cpp"})
 add_test("capture_schedule_tests", {"tests/capture_schedule_test.cpp", "src/capture/capture_schedule.cpp", "src/capture/capture_options.cpp"})
 add_test("capture_output_tests", {"tests/capture_output_test.cpp", "src/capture/capture_output.cpp"}, {"cjson"})
