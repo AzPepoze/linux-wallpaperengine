@@ -1,0 +1,8 @@
+{
+  "name": "Linux Wallpaper Engine (GNOME)",
+  "description": "Shows linux-wallpaperengine GNOME-mode windows as the desktop background.",
+  "uuid": "lwe-gnome@azpepoze",
+  "shell-version": ["48", "49", "50", "51"],
+  "version": 1,
+  "url": "https://github.com/AzPepoze/linux-wallpaperengine"
+}
