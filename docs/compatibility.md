@@ -28,3 +28,5 @@ Upstream: [Almamu/linux-wallpaperengine](https://github.com/Almamu/linux-wallpap
 | `--fullscreen-pause-ignore-appid <id>` | No |
 
 "No" options are accepted and logged as `ignoring unsupported option`. They do nothing and never become the wallpaper path.
+
+Single-dash long spellings (`-gpu`, `-pkg`, `-extract-only`, `-extract-dir`, `-list-gpus`) are no longer accepted. Use the double-dash forms (`--gpu`, `--pkg`, `--extract-only`, `--extract-dir`, `--list-gpus`). Accepted-and-ignored options such as `--bg <id/path>` stay accepted.

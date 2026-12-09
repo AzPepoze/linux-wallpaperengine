@@ -13,5 +13,9 @@
     "web_transport": "auto",
     "web_devtools_port": 9222,
     "web_devtools_browser": "",
-    "audio_device": ""
+    "audio_device": "",
+    "screen_root": "",
+    "layer": "background",
+    "fps_limit": 0,
+    "volume": 100
 }
