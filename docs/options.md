@@ -97,7 +97,7 @@ The engine reads `config.json` from the working directory or one of its parents.
 | `-r`, `--screen-root` | `<output>` | — | Draw on this output (for example `DP-4`) |
 | `--window` | `<XxYxWxH>` | 1280x720 | Windowed mode at this size. The X,Y position is not applied. Ignored with `-r` or `--layer` |
 | `--layer` | `background\|bottom\|top\|overlay` | background | Which layer to draw on. An invalid value warns and uses `background` |
-| `--backend` | `auto\|layer-shell\|gnome\|window` | auto | Pick the desktop backend. `gnome` opens a fullscreen window for the GNOME Shell extension (needs `../gnome-shell-extension`, see [GNOME](gnome.md)) |
+| `--backend` | `auto\|layer-shell\|gnome\|window` | auto | Pick the desktop backend. `gnome` opens a fullscreen window for the GNOME Shell extension (needs `../gnome-shell-extension`, see [GNOME](gnome.md)). `--gnome` is the same as `--backend gnome` |
 | `--list-outputs` | | off | Print the output names that `-r` accepts, then exit |
 
 On Wayland, `-r` uses the layer-shell feature. On X11, it uses the X11 desktop feature. On GNOME, `-r` falls back to the GNOME extension window. If none of these works, the wallpaper runs in a normal window. See [Platforms](platforms.md) for which desktop uses which backend.
