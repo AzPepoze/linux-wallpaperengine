@@ -506,6 +506,9 @@ Reference: [SceneScript documentation](https://docs.wallpaperengine.io/en/scene/
 - [-] Wayland wlr-layer-shell backend (`-r`/`--screen-root`, `--layer`; debug builds also `--layer-size`, `--layer-anchor`)
   - Works: background, bottom, top and overlay layers, anchoring, output selection, pointer motion and buttons, parallax
   - Missing: `--scaling stretch` and `--clamp` are accepted but ignored
+- [-] GNOME extension backend (`--backend gnome`, GNOME 48-51)
+  - Works: a fullscreen window that the GNOME Shell extension clones into the background (see [GNOME](gnome.md) and [Platforms](platforms.md))
+  - Missing: multi-monitor in one process; a real GNOME session is unverified in CI
 - [x] Headless capture ([Capture](capture.md)): `--capture`, `--capture-every`, `--capture-dir` and the other `--capture-*` flags, and `--screenshot` for one file
   - Works: PNG shots at scene times, repeats by interval or every frame, `manifest.json` with the times of each shot, and a fixed step so the same wallpaper gives the same picture
   - Missing: video and web wallpapers may not move exactly with scene time

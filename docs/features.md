@@ -105,11 +105,15 @@ This page lists the features of Wallpaper Engine, and which ones this project su
 
 - [x] Desktop background on Wayland (Partial)
   - [x] Tested on Hyprland only
+- [x] Desktop background on GNOME (Partial)
+  - [x] Via the GNOME Shell extension (see [GNOME](gnome.md))
 - [x] Desktop window on X11 (Partial)
   - [x] Tested on a test display only
 - [x] Normal window on any desktop
 - [x] Arch Linux (tested)
 - [ ] Other distros (not tested)
+
+See [Platforms](platforms.md) for all compositors and window managers, and [GNOME](gnome.md) for the GNOME Shell extension.
 
 Note: a checked box means the feature runs and is used. It does not mean the output matches Wallpaper Engine pixel for pixel.
 
