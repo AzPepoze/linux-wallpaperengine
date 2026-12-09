@@ -277,8 +277,12 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         if (cli_args::hasFlag(args, {"--gnome"})) {
             if (backend_supplied)
                 fprintf(stderr, "warning: --gnome is ignored because --backend takes precedence\n");
-            else
+            else {
                 opts.backend = "gnome";
+                for (std::string& entry : opts.startup_options) {
+                    if (entry.rfind("backend=", 0) == 0) entry = "backend=gnome (source: CLI)";
+                }
+            }
         }
     }
     if (opts.backend != "auto" && opts.backend != "layer-shell" && opts.backend != "gnome" &&
@@ -348,7 +352,6 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     cliValue("assets_dir", opts.assets_dir, {"--assets-dir"});
     cliValue("screen_root", opts.screen_root, {"-r", "--screen-root"});
     cliValue("layer", opts.layer.empty() ? "background" : opts.layer, {"--layer"});
-    cliValue("backend", opts.backend, {"--backend", "--gnome"});
     cliValue("clamp", opts.clamp, {"--clamp"});
     cliValue("fps_limit", std::to_string(opts.fps_limit), {"-f", "--fps"});
     record("volume", opts.has_volume ? std::to_string((int)opts.volume) : "100", opts.has_volume ? "CLI" : "default");
