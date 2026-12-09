@@ -18,6 +18,7 @@ export default class LweGnomeExtension extends Extension {
     enable() {
         this._adopted = new Map();
         this._enableIds = [];
+        this._reattaching = false;
 
         try {
             const displayId = global.display.connect(
@@ -53,6 +54,27 @@ export default class LweGnomeExtension extends Extension {
                 }
             );
             this._enableIds.push({obj: Main.layoutManager, id: monitorsId});
+        } catch (e) {
+            console.error(LOG, e);
+        }
+
+        // Backgrounds are recreated on lock-screen unlock without
+        // monitors-changed; a new group child means new BackgroundActors.
+        try {
+            const bgGroup = Main?.layoutManager?._backgroundGroup;
+            if (bgGroup) {
+                const childAddedId = bgGroup.connect(
+                    'child-added',
+                    () => {
+                        try {
+                            this._reattachAll();
+                        } catch (e) {
+                            console.error(LOG, e);
+                        }
+                    }
+                );
+                this._enableIds.push({obj: bgGroup, id: childAddedId});
+            }
         } catch (e) {
             console.error(LOG, e);
         }
@@ -226,19 +248,14 @@ export default class LweGnomeExtension extends Extension {
     }
 
     _reattachAll() {
+        if (this._reattaching)
+            return;
+        this._reattaching = true;
         try {
             if (!this._adopted)
                 return;
             for (const [actor, entry] of [...this._adopted]) {
                 try {
-                    try {
-                        const parent = entry.clone.get_parent();
-                        if (parent)
-                            parent.remove_child(entry.clone);
-                    } catch (e) {
-                        console.error(LOG, e);
-                    }
-
                     try {
                         entry.monitor = entry.win.get_monitor();
                     } catch (e) {
@@ -246,9 +263,31 @@ export default class LweGnomeExtension extends Extension {
                     }
 
                     const bg = this._backgroundActorFor(entry.monitor);
+
+                    // The old clone may already be destroyed with its
+                    // parent background; always start from a fresh one.
+                    if (entry.clone) {
+                        try {
+                            const parent = entry.clone.get_parent();
+                            if (parent)
+                                parent.remove_child(entry.clone);
+                        } catch (e) {
+                            console.error(LOG, e);
+                        }
+                        try {
+                            entry.clone.destroy();
+                        } catch (e) {
+                            console.error(LOG, e);
+                        }
+                        entry.clone = null;
+                    }
+
                     if (bg) {
-                        bg.add_child(entry.clone);
-                        entry.clone.show();
+                        const clone = new Clutter.Clone({source: actor});
+                        clone.x = 0;
+                        clone.y = 0;
+                        bg.add_child(clone);
+                        entry.clone = clone;
                     }
                 } catch (e) {
                     console.error(LOG, e);
@@ -256,6 +295,8 @@ export default class LweGnomeExtension extends Extension {
             }
         } catch (e) {
             console.error(LOG, e);
+        } finally {
+            this._reattaching = false;
         }
     }
 }
