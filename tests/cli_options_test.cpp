@@ -48,16 +48,16 @@ int main() {
     // config.json fills in when the CLI flag is absent.
     {
         const CliOptions opts = parse({"app", "/wp"});
-        CHECK(opts.scaling == "fill");
-        CHECK(opts.resolution.mode == resolution::Setting::Mode::Native);
+        CHECK(opts.graphics.scaling == Scaling::Fill);
+        CHECK(opts.graphics.resolution.mode == resolution::Setting::Mode::Native);
         const ResolvedOption* scaling = findResolved(opts, "scaling_mode");
         CHECK(scaling && scaling->value == "fill" && scaling->source == OptionSource::Config);
         const ResolvedOption* fps = findResolved(opts, "fps_limit");
         CHECK(fps && fps->value == "60" && fps->source == OptionSource::Config);
-        CHECK(opts.screen_root == "DP-9");
-        CHECK(opts.layer == "bottom");
-        CHECK(opts.fps_limit == 60);
-        CHECK(opts.has_volume && opts.volume == 40.0f);
+        CHECK(opts.display.screen_root == "DP-9");
+        CHECK(opts.display.layer == layer_options::Layer::Bottom && opts.display.layer_set);
+        CHECK(opts.graphics.fps_limit == 60);
+        CHECK(opts.audio.has_volume && opts.audio.volume == 40.0f);
         const ResolvedOption* volume = findResolved(opts, "volume");
         CHECK(volume && volume->value == "40" && volume->source == OptionSource::Config);
         CHECK(opts.parallax.smoothing == 0.25f);
@@ -69,7 +69,7 @@ int main() {
     // A CLI flag overrides the config.
     {
         const CliOptions opts = parse({"app", "--scaling", "fit", "--web-transport", "dma-buf", "/wp"});
-        CHECK(opts.scaling == "fit");
+        CHECK(opts.graphics.scaling == Scaling::Fit);
         const ResolvedOption* scaling = findResolved(opts, "scaling_mode");
         CHECK(scaling && scaling->value == "fit" && scaling->source == OptionSource::Cli);
         CHECK(opts.web.transport == WebTransport::DmaBuf);
@@ -78,11 +78,11 @@ int main() {
     // CLI values in --name=value form override the config, including the new config keys.
     {
         const CliOptions opts = parse({"app", "--scaling=stretch", "--fps=30", "--volume", "55.5", "-r", "DP-2", "--layer", "top", "/wp"});
-        CHECK(opts.scaling == "stretch");
-        CHECK(opts.fps_limit == 30);
-        CHECK(opts.has_volume && opts.volume == 55.5f);
-        CHECK(opts.screen_root == "DP-2");
-        CHECK(opts.layer == "top");
+        CHECK(opts.graphics.scaling == Scaling::Stretch);
+        CHECK(opts.graphics.fps_limit == 30);
+        CHECK(opts.audio.has_volume && opts.audio.volume == 55.5f);
+        CHECK(opts.display.screen_root == "DP-2");
+        CHECK(opts.display.layer == layer_options::Layer::Top && opts.display.layer_set);
         const ResolvedOption* fps = findResolved(opts, "fps_limit");
         CHECK(fps && fps->value == "30" && fps->source == OptionSource::Cli);
     }
@@ -90,8 +90,8 @@ int main() {
     // An out-of-range volume and a non-numeric fps are ignored, not applied.
     {
         const CliOptions opts = parse({"app", "--volume", "101", "--fps", "fast", "/wp"});
-        CHECK(!opts.has_volume);
-        CHECK(opts.fps_limit == 0);
+        CHECK(!opts.audio.has_volume);
+        CHECK(opts.graphics.fps_limit == 0);
     }
 
     // --gnome loses to an explicit --backend, and there is still one backend record.
@@ -100,7 +100,7 @@ int main() {
         CHECK(countResolved(opts, "backend") == 1);
         const ResolvedOption* backend = findResolved(opts, "backend");
         CHECK(backend && backend->value == "window" && backend->source == OptionSource::Cli);
-        CHECK(opts.backend == "window");
+        CHECK(opts.display.backend == Backend::Window);
     }
     {
         const CliOptions opts = parse({"app", "--gnome", "/wp"});
@@ -108,69 +108,82 @@ int main() {
         CHECK(backend && backend->value == "gnome" && backend->source == OptionSource::Cli);
     }
 
+    // Typed pointer and layer fields; invalid values fall back at parse time.
+    {
+        const CliOptions opts = parse({"app", "--pointer", "hyprland", "/wp"});
+        CHECK(opts.graphics.pointer == PointerSource::Hyprland);
+        const CliOptions bad_pointer = parse({"app", "--pointer", "bogus", "/wp"});
+        CHECK(bad_pointer.graphics.pointer == PointerSource::Auto);
+        const CliOptions bad_layer = parse({"app", "--layer", "middle", "/wp"});
+        CHECK(bad_layer.display.layer == layer_options::Layer::Background);
+        CHECK(!bad_layer.display.layer_set);
+        const CliOptions gnome = parse({"app", "--gnome", "/wp"});
+        CHECK(gnome.display.backend == Backend::Gnome);
+    }
+
     {
         const CliOptions opts = parse({"app", "--resolution", "native", "/wp"});
-        CHECK(opts.resolution.mode == resolution::Setting::Mode::Native);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.graphics.resolution.mode == resolution::Setting::Mode::Native);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     {
         const CliOptions opts = parse({"app", "--resolution", "auto", "--performance-profile", "/wp"});
-        CHECK(opts.resolution.mode == resolution::Setting::Mode::Auto);
-        CHECK(opts.performance_profile);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.graphics.resolution.mode == resolution::Setting::Mode::Auto);
+        CHECK(opts.graphics.performance_profile);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     // The older --effect-resolution spelling still works.
     {
         const CliOptions opts = parse({"app", "--effect-resolution", "native", "/wp"});
-        CHECK(opts.resolution.mode == resolution::Setting::Mode::Native);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.graphics.resolution.mode == resolution::Setting::Mode::Native);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     {
         const CliOptions opts = parse({"app", "--resolution", "3840x2160", "/wp"});
-        CHECK(opts.resolution.mode == resolution::Setting::Mode::Fixed);
-        CHECK(opts.resolution.width == 3840);
-        CHECK(opts.resolution.height == 2160);
+        CHECK(opts.graphics.resolution.mode == resolution::Setting::Mode::Fixed);
+        CHECK(opts.graphics.resolution.width == 3840);
+        CHECK(opts.graphics.resolution.height == 2160);
     }
 
     // An unknown value falls back to auto.
     {
         const CliOptions opts = parse({"app", "--resolution", "bogus", "/wp"});
-        CHECK(opts.resolution.mode == resolution::Setting::Mode::Auto);
+        CHECK(opts.graphics.resolution.mode == resolution::Setting::Mode::Auto);
     }
 
     {
         const CliOptions opts = parse({"app", "--window", "-100x20x1280x720", "/wp"});
-        CHECK(opts.window.set);
-        CHECK(opts.window.x == -100);
-        CHECK(opts.window.y == 20);
-        CHECK(opts.window.width == 1280);
-        CHECK(opts.window.height == 720);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.display.window.set);
+        CHECK(opts.display.window.x == -100);
+        CHECK(opts.display.window.y == 20);
+        CHECK(opts.display.window.width == 1280);
+        CHECK(opts.display.window.height == 720);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     // Upstream names that are accepted but do nothing; their values never become the wallpaper path.
     {
         const CliOptions opts = parse({"app", "--bg", "123", "/wp"});
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.wallpaper.path == "/wp");
     }
     {
         const CliOptions opts = parse({"app", "--clamping", "border", "/wp"});
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.wallpaper.path == "/wp");
     }
     {
         const CliOptions opts = parse({"app", "--list-properties", "/wp"});
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     // --quiet beats --log-level; an unknown level keeps the build default.
     {
-        CHECK(parse({"app", "--log-level", "warn", "/wp"}).log_level == LOG_LEVEL_WARN);
-        CHECK(parse({"app", "--quiet", "--log-level", "debug", "/wp"}).log_level == LOG_LEVEL_ERROR);
-        CHECK(parse({"app", "-q", "/wp"}).log_level == LOG_LEVEL_ERROR);
-        CHECK(parse({"app", "--log-level", "loud", "/wp"}).log_level ==
+        CHECK(parse({"app", "--log-level", "warn", "/wp"}).info.log_level == LOG_LEVEL_WARN);
+        CHECK(parse({"app", "--quiet", "--log-level", "debug", "/wp"}).info.log_level == LOG_LEVEL_ERROR);
+        CHECK(parse({"app", "-q", "/wp"}).info.log_level == LOG_LEVEL_ERROR);
+        CHECK(parse({"app", "--log-level", "loud", "/wp"}).info.log_level ==
               (DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO));
     }
 
@@ -179,7 +192,7 @@ int main() {
     {
         const CliOptions opts = parse({"app", "--capture", "0.5", "--capture-dump", "/wp"});
         CHECK(opts.diagnostics.enabled);
-        CHECK(opts.no_audio);
+        CHECK(opts.audio.no_audio);
     }
     {
         const CliOptions opts = parse({"app", "--capture", "0.5", "--diagnose", "/wp"});
@@ -189,14 +202,14 @@ int main() {
 
     {
         const CliOptions opts = parse({"app", "--version", "--list-outputs", "--list-transitions", "/wp"});
-        CHECK(opts.version && opts.list_outputs && opts.list_transitions);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.info.version && opts.display.list_outputs && opts.transition.list_transitions);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     {
         const CliOptions opts = parse({"app", "-l", "--disable-parallax", "--disable-mouse", "/wp"});
-        CHECK(opts.list_properties && opts.disable_parallax && opts.disable_mouse);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.wallpaper.list_properties && opts.graphics.disable_parallax && opts.graphics.disable_mouse);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     // --config replaces the search and is also read for log_level.
@@ -206,9 +219,9 @@ int main() {
         fputs("{\"scaling_mode\":\"stretch\",\"log_level\":\"warn\"}", other);
         fclose(other);
         const CliOptions opts = parse({"app", "--config", "other.json", "/wp"});
-        CHECK(opts.config_path == "other.json");
-        CHECK(opts.scaling == "stretch");
-        CHECK(opts.log_level == LOG_LEVEL_WARN);
+        CHECK(opts.info.config_path == "other.json");
+        CHECK(opts.graphics.scaling == Scaling::Stretch);
+        CHECK(opts.info.log_level == LOG_LEVEL_WARN);
         CHECK(configPathOverride() == "other.json");
         configPathOverride().clear();
     }
@@ -225,10 +238,10 @@ int main() {
     chdir("/");
     {
         const auto opts = parse({"test", "--intro-zoom", "1.08", "--intro-duration", "4", "/wp"});
-        CHECK(opts.intro_zoom == 1.08f && opts.intro_duration == 4.0f);
-        CHECK(opts.wallpaper_arg == "/wp");
+        CHECK(opts.graphics.intro_zoom == 1.08f && opts.graphics.intro_duration == 4.0f);
+        CHECK(opts.wallpaper.path == "/wp");
         const auto invalid = parse({"test", "--intro-zoom", "nan", "--intro-duration", "-1", "/wp"});
-        CHECK(invalid.intro_zoom == 1.0f && invalid.intro_duration == 4.0f);
+        CHECK(invalid.graphics.intro_zoom == 1.0f && invalid.graphics.intro_duration == 4.0f);
     }
     return test::finish("cli options checks");
 }

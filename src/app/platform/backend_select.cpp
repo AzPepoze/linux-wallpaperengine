@@ -1,11 +1,40 @@
 #include "app/platform/backend_select.h"
 
+bool parseBackend(const std::string& text, Backend& out) {
+    if (text == "auto") {
+        out = Backend::Auto;
+    } else if (text == "layer-shell") {
+        out = Backend::LayerShell;
+    } else if (text == "gnome") {
+        out = Backend::Gnome;
+    } else if (text == "window") {
+        out = Backend::Window;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+const char* backendName(Backend backend) {
+    switch (backend) {
+        case Backend::LayerShell:
+            return "layer-shell";
+        case Backend::Gnome:
+            return "gnome";
+        case Backend::Window:
+            return "window";
+        case Backend::Auto:
+            break;
+    }
+    return "auto";
+}
+
 DesktopBackend selectDesktopBackend(const BackendSelectionInput& in) {
     if (in.sandbox) return DesktopBackend::Window;
-    if (in.requested == "window") return DesktopBackend::Window;
-    if (in.requested == "gnome") return DesktopBackend::Gnome;
+    if (in.requested == Backend::Window) return DesktopBackend::Window;
+    if (in.requested == Backend::Gnome) return DesktopBackend::Gnome;
     if (in.layer_shell_ran) return DesktopBackend::LayerShell;
-    if (in.requested == "layer-shell") return DesktopBackend::Window;
+    if (in.requested == Backend::LayerShell) return DesktopBackend::Window;
     if (in.wants_screen && in.has_display && !in.has_wayland_display) return DesktopBackend::X11Desktop;
     if ((in.wants_screen || in.wants_layer_flag) && in.has_wayland_display && in.is_gnome_session)
         return DesktopBackend::Gnome;

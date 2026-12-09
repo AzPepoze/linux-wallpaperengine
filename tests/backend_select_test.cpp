@@ -6,7 +6,7 @@
 
 static BackendSelectionInput base() {
     BackendSelectionInput in;
-    in.requested = "auto";
+    in.requested = Backend::Auto;
     return in;
 }
 
@@ -14,7 +14,7 @@ static void checkSelection() {
     // 1. Sandbox always wins, even over an explicit gnome request.
     {
         BackendSelectionInput in = base();
-        in.requested = "gnome";
+        in.requested = Backend::Gnome;
         in.sandbox = true;
         in.has_wayland_display = true;
         in.is_gnome_session = true;
@@ -30,19 +30,19 @@ static void checkSelection() {
     // 2. Explicit window wins over a layer shell that ran.
     {
         BackendSelectionInput in = base();
-        in.requested = "window";
+        in.requested = Backend::Window;
         in.layer_shell_ran = true;
         CHECK(selectDesktopBackend(in) == DesktopBackend::Window);
     }
     // 3. Explicit gnome needs no GNOME session, and beats a ran layer shell.
     {
         BackendSelectionInput in = base();
-        in.requested = "gnome";
+        in.requested = Backend::Gnome;
         CHECK(selectDesktopBackend(in) == DesktopBackend::Gnome);
     }
     {
         BackendSelectionInput in = base();
-        in.requested = "gnome";
+        in.requested = Backend::Gnome;
         in.layer_shell_ran = true;
         CHECK(selectDesktopBackend(in) == DesktopBackend::Gnome);
     }
@@ -54,14 +54,14 @@ static void checkSelection() {
     }
     {
         BackendSelectionInput in = base();
-        in.requested = "layer-shell";
+        in.requested = Backend::LayerShell;
         in.layer_shell_ran = true;
         CHECK(selectDesktopBackend(in) == DesktopBackend::LayerShell);
     }
     // 5. Explicit layer-shell with a failed probe does not fall back to gnome.
     {
         BackendSelectionInput in = base();
-        in.requested = "layer-shell";
+        in.requested = Backend::LayerShell;
         in.wants_screen = true;
         in.has_wayland_display = true;
         in.is_gnome_session = true;
