@@ -27,6 +27,7 @@ struct MeshPipelineState {
     bool cull_back_faces = true;
     bool depth_test = true;
     bool depth_write = true;
+    bool texcoord4 = false;  // vertex shader reads a_TexCoordVec4 (lightmap coords in zw)
 };
 
 struct CompiledUniformBlock {
@@ -50,6 +51,7 @@ struct CompiledShader {
     GfxShader shader;
     GfxPipeline pipeline;
     ShaderVertexLayout vertex_layout = ShaderVertexLayout::Sprite2D;
+    bool mesh_texcoord4 = false;
     std::vector<CompiledUniformBlock> custom_uniform_blocks;
     std::vector<CompiledAudioSpectrumBlock> audio_spectrum_blocks;
 };

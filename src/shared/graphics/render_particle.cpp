@@ -68,15 +68,13 @@ void renderer_draw_particle_batch(EngineContext& ctx, renderer_t* r, sg_buffer v
     sg_range mvp_range = SG_RANGE(builtins.mvp);
     sg_apply_uniforms(0, &mvp_range);
 
-    constexpr size_t kBuiltinRestSize = sizeof(builtin_uniforms_t) - sizeof(mat4x4);
     const uint8_t* builtin_rest = reinterpret_cast<const uint8_t*>(&builtins) + sizeof(mat4x4);
-    sg_range vertex_builtin_range = {.ptr = builtin_rest, .size = kBuiltinRestSize};
+    sg_range vertex_builtin_range = {.ptr = builtin_rest, .size = kBuiltinVertexBlockSize};
     sg_apply_uniforms(1, &vertex_builtin_range);
 
-    alignas(16) uint8_t fragment_uniforms[kBuiltinRestSize + sizeof(float) * 4] = {};
-    memcpy(fragment_uniforms, builtin_rest, kBuiltinRestSize);
+    alignas(16) uint8_t fragment_uniforms[kBuiltinFragmentBlockSize] = {};
     const float white_tint[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    memcpy(fragment_uniforms + kBuiltinRestSize, white_tint, sizeof(white_tint));
+    assemble_fragment_builtins(builtins, white_tint, fragment_uniforms);
     sg_range fragment_range = {.ptr = fragment_uniforms, .size = sizeof(fragment_uniforms)};
     sg_apply_uniforms(2, &fragment_range);
 

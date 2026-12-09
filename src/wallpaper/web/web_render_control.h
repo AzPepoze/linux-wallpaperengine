@@ -17,7 +17,7 @@ class RenderControlBackend : public FrameRenderer {
     RenderControlBackend(WebFrameBuffer* frame, uint32_t width, uint32_t height, uint32_t fps);
     ~RenderControlBackend() override;
 
-    bool start(const std::string& html_path, const std::string& user_properties_json, int ctrl_fd) override;
+    bool start(const std::string& entry_url, const std::string& user_properties_json, int ctrl_fd) override;
 
    private:
     struct Impl;

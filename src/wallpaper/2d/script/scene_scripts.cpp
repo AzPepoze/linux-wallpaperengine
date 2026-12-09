@@ -58,9 +58,26 @@ bool hasParticlePrefix(const std::string& property) {
 
 Layer* SceneScriptBackend::layerById(uint32_t id) const {
     if (id == 0) return nullptr;
+    if (!layer_by_id_valid_ || layer_by_id_size_ != ctx_.scene.layers.size() ||
+        layer_by_id_data_ != ctx_.scene.layers.data())
+        rebuildLayerIndex();
+    const auto it = layer_by_id_.find(id);
+    return it == layer_by_id_.end() ? nullptr : it->second;
+}
+
+void SceneScriptBackend::rebuildLayerIndex() const {
+    layer_by_id_.clear();
+    layer_by_id_.reserve(ctx_.scene.layers.size());
     for (Layer* layer : ctx_.scene.layers)
-        if (layer->scene_object_id == id) return layer;
-    return nullptr;
+        if (layer->scene_object_id != 0) layer_by_id_.emplace(layer->scene_object_id, layer);
+    layer_by_id_size_ = ctx_.scene.layers.size();
+    layer_by_id_data_ = ctx_.scene.layers.data();
+    layer_by_id_valid_ = true;
+}
+
+void SceneScriptBackend::invalidateLayerIndexes() {
+    name_index_valid_ = false;
+    layer_by_id_valid_ = false;
 }
 
 bool SceneScriptBackend::layerExists(uint32_t id) {
@@ -70,7 +87,11 @@ bool SceneScriptBackend::layerExists(uint32_t id) {
 std::string SceneScriptBackend::layerName(uint32_t id) {
     if (Layer* layer = layerById(id)) return layer->name;
     if (ctx_.scene.scene_tree)
-        if (const SceneTreeNode* node = ctx_.scene.scene_tree->find(id)) return node->name;
+        if (const SceneTreeNode* node = ctx_.scene.scene_tree->find(id)) {
+            // Tree nodes carry a "[Class] " display prefix (see scene_builder); scripts see the plain name.
+            const size_t bracket = node->name.rfind("] ");
+            return bracket == std::string::npos ? node->name : node->name.substr(bracket + 2);
+        }
     return "";
 }
 
@@ -450,6 +471,7 @@ bool SceneScriptBackend::setParent(uint32_t id, uint32_t parent, const std::stri
     node->parent_id = parent;
     node->attachment = attachment_name;
     tree->rebuildHierarchy();
+    invalidateLayerIndexes();  // the new hierarchy changes the name scan order for duplicate names
     if (!keep_world) return true;
 
     // New local transform = inverse(parent * attachment) * world.
@@ -571,6 +593,69 @@ std::vector<uint32_t> SceneScriptBackend::childrenOf(uint32_t id) {
 }
 
 uint32_t SceneScriptBackend::findLayerByName(const std::string& name) {
+    // A query containing "] " can match mid-name in the legacy scan below; keep that path exact.
+    if (name.find("] ") != std::string::npos) return findLayerByNameSlow(name);
+    const SceneTree* tree = ctx_.scene.scene_tree;
+    if (!name_index_valid_ || name_index_tree_ != tree || name_index_tree_size_ != (tree ? tree->size() : 0) ||
+        name_index_layers_size_ != ctx_.scene.layers.size())
+        rebuildNameIndex();
+    const auto it = name_index_.find(name);
+    return it == name_index_.end() ? 0 : it->second;
+}
+
+void SceneScriptBackend::rebuildNameIndex() const {
+    name_index_.clear();
+    const SceneTree* tree = ctx_.scene.scene_tree;
+    name_index_.reserve((tree ? tree->size() : 0) * 2 + ctx_.scene.layers.size());
+    if (tree) {
+        // Same preorder as the legacy scan, so the first name inserted wins exactly as the scan matched.
+        const std::vector<uint32_t> roots = tree->rootIds();
+        std::vector<uint32_t> stack(roots.rbegin(), roots.rend());
+        stack.reserve(tree->size());
+        while (!stack.empty()) {
+            const uint32_t id = stack.back();
+            stack.pop_back();
+            const SceneTreeNode* node = tree->find(id);
+            if (!node) continue;
+            name_index_.emplace(node->name, id);
+            const size_t bracket = node->name.rfind("] ");
+            if (bracket != std::string::npos && bracket > 0) name_index_.emplace(node->name.substr(bracket + 2), id);
+            for (auto child = node->children.rbegin(); child != node->children.rend(); ++child)
+                stack.push_back(*child);
+        }
+    }
+    for (const Layer* layer : ctx_.scene.layers)
+        if (layer->scene_object_id != 0) name_index_.emplace(layer->name, layer->scene_object_id);
+    name_index_tree_ = tree;
+    name_index_tree_size_ = tree ? tree->size() : 0;
+    name_index_layers_size_ = ctx_.scene.layers.size();
+    name_index_valid_ = true;
+}
+
+uint32_t SceneScriptBackend::findLayerByNameSlow(const std::string& name) const {
+    // Wallpaper Engine's getLayer also finds group/container objects, which have no drawable layer;
+    // scripts position such containers (their children follow). Tree node names carry a "[Class] "
+    // display prefix (see scene_builder), so match the plain name after it.
+    if (const SceneTree* tree = ctx_.scene.scene_tree) {
+        const std::vector<uint32_t> roots = tree->rootIds();
+        std::vector<uint32_t> stack(roots.rbegin(), roots.rend());
+        stack.reserve(tree->size());
+        while (!stack.empty()) {
+            const uint32_t id = stack.back();
+            stack.pop_back();
+            const SceneTreeNode* node = tree->find(id);
+            if (!node) continue;
+            const std::string& display = node->name;
+            const bool plain_match = display == name ||
+                                     (display.size() > name.size() + 2 &&
+                                      display[display.size() - name.size() - 2] == ']' &&
+                                      display[display.size() - name.size() - 1] == ' ' &&
+                                      display.compare(display.size() - name.size(), name.size(), name) == 0);
+            if (plain_match) return id;
+            for (auto child = node->children.rbegin(); child != node->children.rend(); ++child)
+                stack.push_back(*child);
+        }
+    }
     for (const Layer* layer : ctx_.scene.layers)
         if (layer->scene_object_id != 0 && layer->name == name) return layer->scene_object_id;
     return 0;

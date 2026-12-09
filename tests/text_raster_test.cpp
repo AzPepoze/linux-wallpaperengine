@@ -109,6 +109,85 @@ void checkConcurrentRaster(const TextRasterRequest& request) {
     }
 }
 
+// Unlimited width and no authored size, so the raster width is the measured text width.
+TextRasterResult rasterUnlimited(const std::string& font_path, const std::string& text) {
+    TextRasterRequest request = makeRequest(font_path, text);
+    request.config.size = {0.0f, 0.0f};
+    TextRasterResult result;
+    CHECK(rasterizeText(request, result));
+    return result;
+}
+
+// First row holding visible ink, or -1.
+int inkTopY(const TextRasterResult& result) {
+    for (int y = 0; y < result.height; ++y) {
+        const float* row = &result.pixels[(size_t)y * result.width * 4];
+        for (int x = 0; x < result.width; ++x)
+            if (row[(size_t)x * 4 + 3] > 0.0f) return y;
+    }
+    return -1;
+}
+
+// Centre alignment puts the middle between the first ascender and the last baseline on the
+// origin, so one centred line sits (line height - ascent) / 2 below the same line top-aligned
+// in a texture that is exactly one line tall. Centring the full line block would put them level.
+void checkVerticalCenter(const std::string& font_path) {
+    TextRasterRequest top = makeRequest(font_path, "A");
+    top.config.size = {0.0f, 0.0f};
+    top.config.vertical_align = "top";
+    TextRasterRequest center = top;
+    center.config.vertical_align = "center";
+
+    TextRasterResult top_result;
+    TextRasterResult center_result;
+    CHECK(rasterizeText(top, top_result));
+    CHECK(rasterizeText(center, center_result));
+    CHECK(center_result.height == top_result.height);
+
+    const int top_ink = inkTopY(top_result);
+    const int center_ink = inkTopY(center_result);
+    std::printf("vertical centre: top ink y=%d, centre ink y=%d\n", top_ink, center_ink);
+    CHECK(top_ink >= 0);
+    CHECK(center_ink > top_ink + 2);
+}
+
+// Runs of spaces are spacing, so wider runs must measure wider on a single line.
+void checkSpaceRuns(const std::string& font_path) {
+    const TextRasterResult one_space = rasterUnlimited(font_path, "( )");
+    const TextRasterResult two_spaces = rasterUnlimited(font_path, "(  )");
+    const TextRasterResult four_spaces = rasterUnlimited(font_path, "(    )");
+    CHECK(one_space.height == four_spaces.height);
+    CHECK(two_spaces.width > one_space.width);
+    CHECK(four_spaces.width > two_spaces.width);
+
+    const TextRasterResult no_space = rasterUnlimited(font_path, "ab");
+    const TextRasterResult single = rasterUnlimited(font_path, "a b");
+    const TextRasterResult double_space = rasterUnlimited(font_path, "a  b");
+    CHECK(single.width > no_space.width);
+    CHECK(double_space.width > single.width);
+
+    const TextRasterResult indented = rasterUnlimited(font_path, "  a");
+    const TextRasterResult plain_a = rasterUnlimited(font_path, "a");
+    CHECK(indented.width > plain_a.width);
+}
+
+// At a wrap point the space run is dropped: no trailing space on line one, none leading line two.
+void checkWrappedSpaces(const std::string& font_path) {
+    const TextRasterResult first_line = rasterUnlimited(font_path, "aa  bb");
+    TextRasterRequest wrapped = makeRequest(font_path, "aa  bb cc");
+    wrapped.config.size = {0.0f, 0.0f};
+    wrapped.config.limit_width = true;
+    wrapped.config.maxwidth = (float)first_line.width / first_line.pixel_scale;
+    TextRasterResult result;
+    CHECK(rasterizeText(wrapped, result));
+
+    const TextRasterResult two_lines = rasterUnlimited(font_path, "aa  bb\ncc");
+    CHECK(result.width == two_lines.width);
+    CHECK(result.height == two_lines.height);
+    CHECK(result.height > first_line.height);
+    CHECK(result.pixels == two_lines.pixels);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -142,6 +221,10 @@ int main(int argc, char** argv) {
     checkRaster("opaque", opaque);
     checkCrop("opaque", opaque);
     checkConcurrentRaster(opaque);
+
+    checkVerticalCenter(font_path);
+    checkSpaceRuns(font_path);
+    checkWrappedSpaces(font_path);
 
     return test::finish("text raster tests");
 }

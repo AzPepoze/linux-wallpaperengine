@@ -290,6 +290,8 @@ class ImageLayer : public Layer {
     const wallpaper_engine::TextureAnimationFrame* current_texture_frame = nullptr;
     int effect_target_width = 0;
     int effect_target_height = 0;
+    // A base-material effect renders at the authored quad size, not textures[0]'s size (often a mask).
+    bool base_effect_uses_authored_size = false;
     sg_image effect_output_image = {SG_INVALID_ID};
     sg_view effect_output_view = {SG_INVALID_ID};
     std::map<std::string, NamedRenderTarget> named_effect_targets;

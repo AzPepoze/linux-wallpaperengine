@@ -125,7 +125,7 @@ void testPackFullLayout() {
     addElement(mesh, MdlVertexAttribute::Position, 3);
     addElement(mesh, MdlVertexAttribute::Normal, 3);
     addElement(mesh, MdlVertexAttribute::Tangent, 4);
-    addElement(mesh, MdlVertexAttribute::TexCoord, 4);  // four-float texcoords keep their first two
+    addElement(mesh, MdlVertexAttribute::TexCoord, 4);  // zw carries the lightmap coords
     mesh.vertices = {1, 2, 3, 0, 1, 0, 1, 0, 0, -1, 0.1f, 0.2f, 0.3f, 0.4f};
 
     const std::vector<mesh_vertex_t> packed = packMeshVertices(mesh);
@@ -133,6 +133,7 @@ void testPackFullLayout() {
     CHECK(packed[0].normal[1] == 1);
     CHECK(packed[0].tangent[0] == 1 && packed[0].tangent[3] == -1);
     CHECK(packed[0].uv[0] == 0.1f && packed[0].uv[1] == 0.2f);
+    CHECK(packed[0].uv[2] == 0.3f && packed[0].uv[3] == 0.4f);
     CHECK(packMeshVertices(MdlMesh{}).empty());
 }
 
@@ -171,6 +172,10 @@ void testPipelineState() {
         stateOf(R"({"blending":"translucent","cullmode":"nocull","depthwrite":"disabled","depthtest":"disabled"})");
     CHECK(glass.blend == ShaderBlendMode::Alpha);
     CHECK(!glass.cull_back_faces && !glass.depth_test && !glass.depth_write);
+
+    // The long key spellings mean the same as the short ones.
+    const MeshPipelineState longKeys = stateOf(R"({"depthwriting":"disabled","depthtesting":"disabled"})");
+    CHECK(!longKeys.depth_test && !longKeys.depth_write);
     CHECK(stateOf(R"({"blending":"additive"})").blend == ShaderBlendMode::Additive);
     CHECK(stateOf(R"({"blending":"normal"})").blend == ShaderBlendMode::Disabled);
 }

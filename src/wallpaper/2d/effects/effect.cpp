@@ -12,6 +12,7 @@
 #include "shared/core/logger.h"
 #include "shared/core/utils.h"
 #include "shared/graphics/passes/shader_pass.h"
+#include "wallpaper/2d/layers/model/model_material.h"
 #include "wallpaper/2d/parser/scene_document.h"
 
 Effect::Effect(cJSON* config, EngineContext& ctx) : Effect(config, ctx, false) {}
@@ -77,6 +78,14 @@ void Effect::addPassFromConfig(cJSON* pass_config, cJSON* instance_config, Engin
         delete pass;
         pass = instance_pass;
     }
+    // Material passes name user properties in `usershadervalues`; resolve them before the pass init
+    // resolves uniform names, like model and particle materials do. A base material run as an effect
+    // carries its user colors there, and only `constantshadervalues` would leave shader defaults.
+    for (auto& [name, values] : resolveUserShaderValues(pass_config, ctx.user_properties)) pass->uniforms[name] = values;
+    if (instance_config) {
+        for (auto& [name, values] : resolveUserShaderValues(instance_config, ctx.user_properties))
+            pass->uniforms[name] = values;
+    }
     passes.push_back(pass);
 }
 
@@ -122,6 +131,10 @@ Effect* Effect::load(const char* rel_path, cJSON* instance_config, EngineContext
             new_pass->render_target = old_pass->render_target;
             new_pass->render_scale = old_pass->render_scale;
             new_pass->render_texture_bindings = old_pass->render_texture_bindings;
+            for (auto& [name, values] : resolveUserShaderValues(pass_config, ctx.user_properties))
+                new_pass->uniforms[name] = values;
+            for (auto& [name, values] : resolveUserShaderValues(inst_pass_config, ctx.user_properties))
+                new_pass->uniforms[name] = values;
             delete old_pass;
             effect->passes[i] = new_pass;
         }

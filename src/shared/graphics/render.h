@@ -17,6 +17,10 @@
 #ifdef __cplusplus
 struct EngineContext;
 class AssetManager;
+class SceneTree;
+namespace wallpaper_engine {
+struct SceneGeneralDocument;
+}
 extern "C" {
 #else
 typedef struct EngineContext EngineContext;
@@ -50,7 +54,7 @@ typedef struct {
     float position[3];
     float normal[3];
     float tangent[4];  // xyz plus handedness in w
-    float uv[2];
+    float uv[4];  // xy plus lightmap coords zw (four-float texcoords); absent coords stay zero
 } mesh_vertex_t;
 
 struct renderer_t {
@@ -101,6 +105,8 @@ typedef struct {
     vec4 pointer_state;
     vec4 light_ambient_color;
     vec4 light_skylight_color;
+    vec4 lights_position[4];       // g_LightsPosition; authored vec3, w is unused std140 padding
+    vec4 lights_color_radius[4];  // g_LightsColorRadius: rgb is color x intensity, w is radius
 } builtin_uniforms_t;
 
 // Object-space built-ins of particle and 3D model shaders (uniform block 3).
@@ -121,10 +127,14 @@ typedef struct {
 #ifdef __cplusplus
 static_assert(offsetof(builtin_uniforms_t, pointer_position) % 16 == 0,
               "g_PointerPosition must start at a std140 16-byte slot");
+static_assert(offsetof(builtin_uniforms_t, lights_position) % 16 == 0,
+              "g_LightsPosition must start at a std140 16-byte slot");
+static_assert(offsetof(builtin_uniforms_t, lights_color_radius) % 16 == 0,
+              "g_LightsColorRadius must start at a std140 16-byte slot");
 static_assert(sizeof(builtin_uniforms_t) % 16 == 0, "built-in uniform block must preserve std140 tail alignment");
 static_assert(sizeof(particle_builtin_uniforms_t) % 16 == 0,
               "particle built-in uniform block must preserve std140 alignment");
-static_assert(sizeof(mesh_vertex_t) == sizeof(float) * 12, "mesh vertices must be tightly packed");
+static_assert(sizeof(mesh_vertex_t) == sizeof(float) * 14, "mesh vertices must be tightly packed");
 #endif
 
 #ifdef __cplusplus
@@ -169,6 +179,18 @@ void renderer_cleanup(renderer_t* r);
 
 #ifdef __cplusplus
 }
+
+// The vertex block (1) ends after g_LightsPosition and the fragment block (2) after
+// g_LightsColorRadius plus tint; both arrays therefore share the block prefix bytes.
+constexpr size_t kBuiltinVertexBlockSize = sizeof(builtin_uniforms_t) - sizeof(mat4x4) - sizeof(vec4) * 4;
+constexpr size_t kBuiltinFragmentBlockSize = kBuiltinVertexBlockSize + sizeof(vec4);
+
+// Writes the scene's point lights into the builtin arrays; unused slots stay zero.
+// When a scene tree is given, each light's position is its live world origin from the tree.
+void fill_builtin_lights(builtin_uniforms_t& out, const wallpaper_engine::SceneGeneralDocument& general,
+                         const SceneTree* scene_tree = nullptr);
+// Assembles fragment block 2 (kBuiltinFragmentBlockSize bytes) from the CPU builtins plus tint.
+void assemble_fragment_builtins(const builtin_uniforms_t& builtins, const float tint[4], uint8_t* out);
 #endif
 
 #endif  // RENDER_H

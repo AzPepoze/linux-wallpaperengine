@@ -9,10 +9,14 @@
 #include <sys/prctl.h>
 
 #include <QApplication>
+#include <QUrl>
 #include <memory>
+#include <string>
 
 #include "wallpaper/web/web_ipc.h"
+#include "wallpaper/web/web_local_server.h"
 #include "wallpaper/web/web_render_control.h"
+#include "wallpaper/web/web_renderer_shared.h"
 #include "wallpaper/web/web_transport.h"
 #include "wallpaper/web/web_vulkan_backend.h"
 #include "wallpaper/web/web_widget_backend.h"
@@ -77,6 +81,21 @@ int main(int argc, char** argv) {
     QtWebEngineQuick::initialize();
     QApplication app(argc, argv);
 
+    // Serve the wallpaper directory over loopback http so History.replaceState works on one http
+    // origin (it is denied on a file origin); fall back to the file URL when listening fails.
+    web_renderer::LocalFileServer local_server(web_renderer::wallpaperRootPath(html));
+    std::string entry_url;
+    if (local_server.start()) {
+        entry_url = web_renderer::entryHttpUrl(html, local_server.port());
+        fprintf(stderr, "web renderer: serving wallpaper at %s\n", entry_url.c_str());
+    } else {
+        entry_url = QUrl::fromLocalFile(QString::fromStdString(web_renderer::entryDirectoryPath(html)))
+                        .toString()
+                        .toStdString();
+        fprintf(stderr, "web renderer: WARN loopback server unavailable (%s), falling back to file URL\n",
+                local_server.errorString().toUtf8().constData());
+    }
+
     const char* transport_arg = argValue(argc, argv, "--transport", "auto");
     WebTransport transport;
     if (!parseWebTransport(transport_arg, transport)) {
@@ -88,7 +107,7 @@ int main(int argc, char** argv) {
     auto try_dmabuf = [&]() {
         if (!has_display) return;
         auto candidate = std::make_unique<web_renderer::VulkanBackend>(frame, width, height, fps);
-        if (candidate->start(html, properties, ctrl_fd)) {
+        if (candidate->start(entry_url, properties, ctrl_fd)) {
             fprintf(stderr, "web renderer: using DMA-BUF backend\n");
             renderer = std::move(candidate);
         } else if (transport == WebTransport::Auto) {
@@ -98,7 +117,7 @@ int main(int argc, char** argv) {
     auto try_offscreen = [&]() {
         if (!has_display) return;
         auto candidate = std::make_unique<web_renderer::RenderControlBackend>(frame, width, height, fps);
-        if (candidate->start(html, properties, ctrl_fd)) {
+        if (candidate->start(entry_url, properties, ctrl_fd)) {
             fprintf(stderr, "web renderer: using offscreen render-control backend\n");
             renderer = std::move(candidate);
         } else if (transport == WebTransport::Auto) {
@@ -107,7 +126,7 @@ int main(int argc, char** argv) {
     };
     auto try_snapshot = [&]() {
         auto candidate = std::make_unique<web_renderer::WidgetBackend>(frame, width, height, fps);
-        if (candidate->start(html, properties, ctrl_fd)) {
+        if (candidate->start(entry_url, properties, ctrl_fd)) {
             fprintf(stderr, "web renderer: using widget backend\n");
             renderer = std::move(candidate);
         }

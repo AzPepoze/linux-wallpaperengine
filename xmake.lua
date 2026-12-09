@@ -205,7 +205,7 @@ target("linux-wallpaperengine")
     add_ldflags("-rdynamic", {force = true})
 
     local web_helper_sources =
-        "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp"
+        "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp|wallpaper/web/web_local_server.cpp"
     if is_mode("debug", "asan", "ubsan") then
         add_files("src/**.cpp" .. web_helper_sources .. "|shared/graphics/diagnostics/**.cpp" ..
                       "|wallpaper/2d/layers/text/text_raster.cpp" .. plugin_exclude)
@@ -240,7 +240,7 @@ if has_config("web") then
         add_files("src/wallpaper/web/web_renderer_main.cpp", "src/wallpaper/web/web_widget_backend.cpp",
                   "src/wallpaper/web/web_render_control.cpp", "src/wallpaper/web/web_vulkan_backend.cpp",
                   "src/wallpaper/web/web_quick_view.cpp", "src/wallpaper/web/web_dmabuf_ipc.cpp",
-                  "src/wallpaper/web/web_renderer_shared.cpp")
+                  "src/wallpaper/web/web_renderer_shared.cpp", "src/wallpaper/web/web_local_server.cpp")
         add_includedirs("src")
         add_packages("pkgconfig::Qt6WebEngineWidgets", "pkgconfig::Qt6WebEngineQuick", "vulkan-headers")
         add_syslinks("pthread", "dl", "vulkan")
@@ -293,6 +293,9 @@ add_test("alpha_tests", {"tests/alpha_curve_test.cpp", "src/wallpaper/2d/alpha_c
                          "src/wallpaper/2d/animation_curve.cpp"})
 
 add_test("cli_tests", {"tests/cli_args_test.cpp", "src/app/cli_args.cpp"})
+add_test("capture_options_tests", {"tests/capture_options_test.cpp", "src/capture/capture_options.cpp"})
+add_test("capture_schedule_tests", {"tests/capture_schedule_test.cpp", "src/capture/capture_schedule.cpp", "src/capture/capture_options.cpp"})
+add_test("capture_output_tests", {"tests/capture_output_test.cpp", "src/capture/capture_output.cpp"}, {"cjson"})
 
 add_test("identity_tests", {"tests/identity_test.cpp", "src/app/identity.cpp"})
 -- Wayland layer-shell wallpaper (-r on Wayland): a plugin, so the main binary does not link libwayland or xkbcommon.
@@ -376,7 +379,8 @@ add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_confi
 add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live_fields.cpp"}, {"cjson"})
 
 add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp",
-                               "src/app/flag_config.cpp", "src/shared/core/logger.cpp"}, {"sokol", "cjson"})
+                               "src/app/flag_config.cpp", "src/capture/capture_options.cpp",
+                               "src/shared/core/logger.cpp"}, {"sokol", "cjson"})
 
 add_test("layer_tests", {"tests/layer_options_test.cpp", "src/app/platform/layer_options.cpp"})
 
@@ -449,6 +453,9 @@ add_test("project_tests", {"tests/project_info_test.cpp", "src/wallpaper/project
 
 add_test("vfs_package_tests", {"tests/vfs_package_test.cpp", "src/shared/core/vfs.cpp",
                                 "src/shared/core/logger.cpp"})
+
+add_test("asset_provider_tests", {"tests/asset_provider_test.cpp", "src/shared/assets/providers/asset_provider.cpp",
+                                  "src/shared/core/vfs.cpp", "src/shared/core/logger.cpp"})
 
 add_test("user_properties_tests", {"tests/user_properties_test.cpp", "src/wallpaper/user_properties.cpp",
                                    "src/wallpaper/project_info.cpp", "src/wallpaper/video/video_properties.cpp",

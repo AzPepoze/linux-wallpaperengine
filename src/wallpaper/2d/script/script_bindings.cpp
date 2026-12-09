@@ -269,6 +269,7 @@ uint32_t SceneScriptBackend::createLayer(const std::string& config_json) {
     ctx_.scene.scene_tree->addNode(SceneBuilder::treeNode(object));
     ctx_.scene.scene_tree->rebuildHierarchy();
     ctx_.scene.layers.push_back(layer);
+    invalidateLayerIndexes();  // the new object must be findable before its own scripts load below
     if (created_handler_) created_handler_(object);
     return id;
 }
@@ -336,6 +337,7 @@ bool SceneScriptBackend::sortLayer(uint32_t id, int index) {
     layers.erase(it);
     const size_t position = (size_t)std::clamp(index, 0, (int)layers.size());
     layers.insert(layers.begin() + (std::ptrdiff_t)position, layer);
+    invalidateLayerIndexes();  // layer order is the name fallback order
     return true;
 }
 
@@ -704,9 +706,11 @@ void ScriptBindings::removeDestroyed() {
         }
         if (ctx_.scene.scene_tree) ctx_.scene.scene_tree->removeNode(id);
     }
+    backend_.invalidateLayerIndexes();
 }
 
 void ScriptBindings::update(float dt) {
+    if (user_properties_pending_) ScriptEngine::instance().setUserProperties(user_properties_);
     animations_.update(dt);
     const float width = ctx_.renderer.view_width, height = ctx_.renderer.view_height;
     if (width > 0.0f && height > 0.0f && (width != view_width_ || height != view_height_)) {

@@ -78,24 +78,31 @@ struct GfxView {
 
 struct GfxPipeline {
     uint32_t id = SG_INVALID_ID;
+    bool owned = true;  // borrowed handles belong to the shader cache and are never destroyed here
     GfxPipeline() = default;
     GfxPipeline(sg_pipeline h) : id(h.id) {}
     ~GfxPipeline() {
         release();
     }
-    GfxPipeline(GfxPipeline&& o) noexcept : id(o.id) {
+    static GfxPipeline borrowed(sg_pipeline h) {
+        GfxPipeline pipeline(h);
+        pipeline.owned = false;
+        return pipeline;
+    }
+    GfxPipeline(GfxPipeline&& o) noexcept : id(o.id), owned(o.owned) {
         o.id = SG_INVALID_ID;
     }
     GfxPipeline& operator=(GfxPipeline&& o) noexcept {
         if (this != &o) {
             release();
             id = o.id;
+            owned = o.owned;
             o.id = SG_INVALID_ID;
         }
         return *this;
     }
     void release() {
-        if (id == SG_INVALID_ID) return;
+        if (!owned || id == SG_INVALID_ID) return;
         pipeline_variants::forget(id);
         sg_destroy_pipeline({id});
     }
@@ -108,18 +115,25 @@ struct GfxPipeline {
 
 struct GfxShader {
     uint32_t id = SG_INVALID_ID;
+    bool owned = true;  // borrowed handles belong to the shader cache and are never destroyed here
     GfxShader() = default;
     GfxShader(sg_shader h) : id(h.id) {}
     ~GfxShader() {
-        if (id != SG_INVALID_ID) sg_destroy_shader({id});
+        if (owned && id != SG_INVALID_ID) sg_destroy_shader({id});
     }
-    GfxShader(GfxShader&& o) noexcept : id(o.id) {
+    static GfxShader borrowed(sg_shader h) {
+        GfxShader shader(h);
+        shader.owned = false;
+        return shader;
+    }
+    GfxShader(GfxShader&& o) noexcept : id(o.id), owned(o.owned) {
         o.id = SG_INVALID_ID;
     }
     GfxShader& operator=(GfxShader&& o) noexcept {
         if (this != &o) {
-            if (id != SG_INVALID_ID) sg_destroy_shader({id});
+            if (owned && id != SG_INVALID_ID) sg_destroy_shader({id});
             id = o.id;
+            owned = o.owned;
             o.id = SG_INVALID_ID;
         }
         return *this;

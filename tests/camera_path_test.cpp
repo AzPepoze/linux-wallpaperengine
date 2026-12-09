@@ -56,6 +56,30 @@ void testMidpointIsLinear() {
     CHECK(near(pose.up, {0.5f, 1.0f, 0.0f}));
 }
 
+void testQuarterUsesHermiteBlend() {
+    // WE blends with half the endpoint difference as both tangents: at t=0.25 the blend is
+    // 0.203125, not the linear 0.25, so eye.x is 2.03125 on a 0 -> 10 segment.
+    CameraPose pose;
+    CHECK(sampleCameraPaths({path(10.0f, 0.0f, 10.0f)}, 2.5f, pose));
+    CHECK(std::fabs(pose.eye[0] - 2.03125f) < 1e-3f);
+}
+
+void testEarlyLastKeyCutsToNextPath() {
+    // Duration 300 with the last keyframe at 40 s: WE moves on at 300 - 40 = 260 s.
+    CameraPathDocument early;
+    early.duration = 300.0f;
+    early.transforms = {key(0.0f, 0.0f, 0.0f, 0.0f), key(40.0f, 40.0f, 40.0f, 0.0f)};
+    const std::vector<CameraPathDocument> paths = {early, path(10.0f, 100.0f, 120.0f)};
+
+    CameraPose pose;
+    CHECK(sampleCameraPaths(paths, 259.9f, pose));
+    CHECK(near(pose.eye, {40.0f, 1.0f, 2.0f}));
+    CHECK(sampleCameraPaths(paths, 260.0f, pose));
+    CHECK(near(pose.eye, {100.0f, 1.0f, 2.0f}));
+    CHECK(sampleCameraPaths(paths, 265.0f, pose));
+    CHECK(near(pose.eye, {110.0f, 1.0f, 2.0f}));
+}
+
 void testNextPathStartsAtTheDuration() {
     CameraPose pose;
     CHECK(sampleCameraPaths(twoPaths(), 10.0f, pose));
@@ -81,9 +105,9 @@ void testEmptyAndUnplayablePaths() {
     CameraPathDocument no_duration = path(0.0f, 7.0f, 7.0f);
     CHECK(!sampleCameraPaths({no_keys, no_duration}, 3.0f, pose));
 
-    // Unplayable paths are skipped, not given time.
+    // Unplayable paths are skipped, not given time. Hermite blend at t=0.2 is 0.152.
     CHECK(sampleCameraPaths({no_keys, path(10.0f, 0.0f, 10.0f)}, 2.0f, pose));
-    CHECK(near(pose.eye, {2.0f, 1.0f, 2.0f}));
+    CHECK(near(pose.eye, {1.52f, 1.0f, 2.0f}));
 }
 
 void testFollowLeavesCameraWithoutPaths() {
@@ -94,8 +118,9 @@ void testFollowLeavesCameraWithoutPaths() {
 
     camera.paths = twoPaths();
     followCameraPaths(camera, 15.0f);
-    CHECK(near(camera.eye, {105.0f, 1.0f, 2.0f}));
-    CHECK(near(camera.center, {105.0f, 0.0f, 0.0f}));
+    // 5 s into path 1 (t=0.25 of its segment): Hermite blend 0.203125 gives 104.0625.
+    CHECK(near(camera.eye, {104.0625f, 1.0f, 2.0f}));
+    CHECK(near(camera.center, {104.0625f, 0.0f, 0.0f}));
 }
 
 }  // namespace
@@ -103,6 +128,8 @@ void testFollowLeavesCameraWithoutPaths() {
 int main() {
     testKeyframesAreExact();
     testMidpointIsLinear();
+    testQuarterUsesHermiteBlend();
+    testEarlyLastKeyCutsToNextPath();
     testNextPathStartsAtTheDuration();
     testLoopsAfterTheLastPath();
     testEmptyAndUnplayablePaths();

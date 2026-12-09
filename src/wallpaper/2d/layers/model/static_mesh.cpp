@@ -21,7 +21,7 @@ Destination destinationFor(MdlVertexAttribute attribute, mesh_vertex_t& vertex) 
         case MdlVertexAttribute::Tangent:
             return {vertex.tangent, 4};
         case MdlVertexAttribute::TexCoord:
-            return {vertex.uv, 2};
+            return {vertex.uv, 4};
     }
     return {nullptr, 0};
 }
