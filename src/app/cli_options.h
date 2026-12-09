@@ -70,6 +70,7 @@ struct CliOptions {
     std::string clamp;
     std::string screen_root;
     std::string layer;
+    std::string backend = "auto";  // --backend: auto|layer-shell|gnome|window
     std::string layer_size;
     std::string layer_anchor;
     TransitionOptions transition;

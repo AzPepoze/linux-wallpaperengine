@@ -57,6 +57,8 @@ constexpr CliOption kGraphics[] = {
 constexpr CliOption kDisplay[] = {
     {{"-r", "--screen-root", nullptr}, "<output>", CliBuild::All, "Draw as a layer-shell surface on the named output"},
     {{"--layer", nullptr}, "<background|bottom|top|overlay>", CliBuild::All, "Layer-shell layer (default background)"},
+    {{"--backend", nullptr}, "<auto|layer-shell|gnome|window>", CliBuild::All, "Desktop backend (default auto)"},
+    {{"--gnome", nullptr}, nullptr, CliBuild::All, "Use the GNOME extension window backend (same as --backend gnome)"},
     {{"--layer-size", nullptr}, "<WxH>", CliBuild::Debug, "Use a small anchored rectangle (for example 320x180)"},
     {{"--layer-anchor", nullptr}, "<edges>", CliBuild::Debug, "Anchor edges for --layer-size (for example top-left)"},
     {{"--window", nullptr}, "<XxYxWxH>", CliBuild::All, "Windowed mode at this size; the X,Y position is not applied"},

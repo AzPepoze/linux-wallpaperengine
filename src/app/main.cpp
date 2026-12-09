@@ -18,6 +18,7 @@
 #include "app/frame_rate.h"
 #include "app/identity.h"
 #include "app/package_extractor.h"
+#include "app/platform/backend_select.h"
 #include "app/platform/headless/headless_runner.h"
 #include "app/platform/headless/headless_surface.h"
 #include "app/platform/layer_backend.h"
@@ -70,6 +71,9 @@ static bool layer_active = false;
 // Set when an X11 desktop window stands in for the layer surface; init() places that window.
 static std::string x11_desktop_output;
 static std::string x11_desktop_title;
+// Set when the fullscreen window stands in for the desktop background on GNOME; the shell extension clones it.
+static bool gnome_window_mode = false;
+static std::string gnome_desktop_title;
 
 static AssetManager asset_manager;
 static SharedAssets shared_assets;
@@ -136,7 +140,7 @@ static void applyCliToContext() {
     ctx.scene.scaling_mode =
         (cli.cover || cli.scaling == "default" || cli.scaling == "fill") ? SCALING_COVER : SCALING_FIT;
     if (!cli.cover && cli.scaling == "stretch") ctx.scene.scaling_mode = SCALING_STRETCH;
-    if (layer_active) ctx.debug.show_ui = false;
+    if (layer_active || gnome_window_mode) ctx.debug.show_ui = false;
     ctx.debug.particle_debug_bounds = cli.particle_debug_bounds;
     ctx.debug.particle_debug_velocity = cli.particle_debug_velocity;
     if (cli.particle_debug_velocity_scale > 0.0f)
@@ -329,15 +333,15 @@ static bool wantsX11Desktop() {
 }
 
 // The Wayland layer backend is a plugin; without it (or outside Wayland) the wallpaper runs in a window.
-static void runDesktopLayerIfPossible() {
-    if (!wantsDesktopLayer() || cli.sandbox) return;
+static bool runDesktopLayerIfPossible() {
+    if (!wantsDesktopLayer() || cli.sandbox) return false;
     const auto create =
         reinterpret_cast<CreateLayerBackendFunction>(pluginSymbol("wayland", "lwe_create_layer_backend"));
     LOG_D("[LAYER] plugin entry point %s", create ? "found" : "missing");
     std::unique_ptr<LayerBackend> backend = create ? std::unique_ptr<LayerBackend>(create(cli)) : nullptr;
     if (!backend) {
         LOG_W("[LAYER] desktop layer unavailable; running in a window");
-        return;
+        return false;
     }
     layer_active = true;
     LOG_D("[LAYER] starting the layer backend");
@@ -345,13 +349,14 @@ static void runDesktopLayerIfPossible() {
     backend.reset();
     LOG_I("[APP] layer backend returned %d; exiting", code);
     exit(code);
+    return true;
 }
 
 // --window sets the windowed size; an output (-r or --layer) always covers its full area.
 static void applyWindowGeometry(sapp_desc& desc) {
     if (!cli.window.set) return;
-    if (wantsDesktopLayer()) {
-        LOG_TAG_W("OPTIONS", "--window is ignored when drawing on an output (-r or --layer)");
+    if (wantsDesktopLayer() || gnome_window_mode) {
+        LOG_TAG_W("OPTIONS", "--window is ignored when drawing on an output (-r or --layer) or in GNOME window mode");
         return;
     }
     desc.width = cli.window.width;
@@ -516,7 +521,28 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         x11_desktop_title = x11DesktopTitle(x11_desktop_output);
     } else {
         LOG_D("[APP] trying the desktop layer");
-        runDesktopLayerIfPossible();
+        const bool layer_shell_ran = runDesktopLayerIfPossible();
+        const auto envText = [](const char* name) {
+            const char* value = std::getenv(name);
+            return value ? std::string(value) : std::string();
+        };
+        BackendSelectionInput selection;
+        selection.requested = cli.backend;
+        selection.wants_screen = !cli.screen_root.empty();
+        selection.wants_layer_flag = !cli.layer.empty();
+        selection.sandbox = cli.sandbox;
+        selection.has_wayland_display = std::getenv("WAYLAND_DISPLAY") != nullptr;
+        selection.has_display = std::getenv("DISPLAY") != nullptr;
+        selection.layer_shell_ran = layer_shell_ran;
+        selection.is_gnome_session =
+            isGnomeSessionDesktop(envText("XDG_CURRENT_DESKTOP"), envText("GNOME_DESKTOP_SESSION_ID"));
+        if (selectDesktopBackend(selection) == DesktopBackend::Gnome) {
+            gnome_window_mode = true;
+            gnome_desktop_title = gnomeWindowTitle(cli.screen_root, (int)getpid());
+            LOG_I("[GNOME] using GNOME extension window '%s'; the lwe-gnome GNOME Shell extension is required "
+                  "to show it on the desktop background",
+                  gnome_desktop_title.c_str());
+        }
     }
     LOG_D("[APP] opening the application window");
 
@@ -528,7 +554,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     desc.width = 1280;
     desc.height = 720;
     applyWindowGeometry(desc);
-    if (!x11_desktop_title.empty()) {
+    if (gnome_window_mode) {
+        desc.window_title = gnome_desktop_title.c_str();
+        desc.fullscreen = true;
+    } else if (!x11_desktop_title.empty()) {
         desc.window_title = x11_desktop_title.c_str();
     } else {
         desc.window_title =
