@@ -40,14 +40,39 @@ void buildPerspectiveCamera(const wallpaper_engine::SceneCameraDocument& camera,
                             const wallpaper_engine::SceneGeneralDocument& general, float aspect,
                             PerspectiveCamera& out) {
     vec3 center, up;
-    toVec3(out.eye, camera.eye);
-    toVec3(center, camera.center);
-    toVec3(up, camera.up);
+    float fov = general.fov;
+    if (camera.has_object_pose && !camera.path_driven) {
+        // The visible camera object is the runtime camera: its origin is the eye and it looks along
+        // -Z rotated by its authored angles (radians, Rz * Ry * Rx like every other object).
+        toVec3(out.eye, camera.object_origin);
+        mat4x4 rotation;
+        mat4x4_identity(rotation);
+        mat4x4_rotate_Z(rotation, rotation, camera.object_angles[2]);
+        mat4x4_rotate_Y(rotation, rotation, camera.object_angles[1]);
+        mat4x4_rotate_X(rotation, rotation, camera.object_angles[0]);
+        vec4 forward = {0.0f, 0.0f, -1.0f, 0.0f};
+        vec4 rotated;
+        mat4x4_mul_vec4(rotated, rotation, forward);
+        center[0] = out.eye[0] + rotated[0];
+        center[1] = out.eye[1] + rotated[1];
+        center[2] = out.eye[2] + rotated[2];
+        vec4 up_in = {0.0f, 1.0f, 0.0f, 0.0f};
+        vec4 up_rotated;
+        mat4x4_mul_vec4(up_rotated, rotation, up_in);
+        up[0] = up_rotated[0];
+        up[1] = up_rotated[1];
+        up[2] = up_rotated[2];
+        if (camera.object_fov > 0.0f) fov = camera.object_fov;
+    } else {
+        toVec3(out.eye, camera.eye);
+        toVec3(center, camera.center);
+        toVec3(up, camera.up);
+    }
     mat4x4_look_at(out.view, out.eye, center, up);
 
     const float near_z = lensNear(general.near_z);
     const float safe_aspect = aspect > 0.0f ? aspect : 1.0f;
-    perspectiveZeroToOne(out.projection, lensFov(general.fov), safe_aspect, near_z, lensFar(general.far_z, near_z));
+    perspectiveZeroToOne(out.projection, lensFov(fov), safe_aspect, near_z, lensFar(general.far_z, near_z));
     mat4x4_mul(out.view_projection, out.projection, out.view);
 }
 

@@ -19,7 +19,7 @@
 
 namespace web_renderer {
 
-QuickWebView createQuickWebView(QQuickWindow& window, const std::string& html_path,
+QuickWebView createQuickWebView(QQuickWindow& window, const std::string& entry_url,
                                 const std::string& user_properties_json, int fps) {
     QWebEngineScript shim;
     shim.setName(QStringLiteral("lwe-shim"));
@@ -35,7 +35,7 @@ QuickWebView createQuickWebView(QQuickWindow& window, const std::string& html_pa
     view.engine = std::make_unique<QQmlEngine>();
     view.component = std::make_unique<QQmlComponent>(view.engine.get());
 
-    const QString url = QUrl::fromLocalFile(QString::fromStdString(html_path)).toString();
+    const QString url = QString::fromStdString(entry_url);
     view.component->setData(QStringLiteral("import QtQuick\nimport QtWebEngine\n"
                                            "WebEngineView { width: %1; height: %2; url: \"%3\"\n"
                                            "  backgroundColor: \"#000000\"\n"

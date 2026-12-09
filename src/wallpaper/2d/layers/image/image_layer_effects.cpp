@@ -59,6 +59,10 @@ bool ImageLayer::ensureEffectTargets(EngineContext& ctx, sg_image source_image) 
     if (source_size.width <= 0 || source_size.height <= 0) return false;
     int width = source_size.width;
     int height = source_size.height;
+    if (base_effect_uses_authored_size && size[0] > 0.0f && size[1] > 0.0f) {
+        width = std::max(1, (int)std::lround(size[0]));
+        height = std::max(1, (int)std::lround(size[1]));
+    }
     // Layers larger than the screen run effects at on-screen size; resolution uniforms keep the authored size.
     bool eligible = !is_fullscreen && !copy_background && !is_compose_region && !effects.empty();
     for (const Effect* effect : effects) {

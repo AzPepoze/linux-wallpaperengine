@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <mutex>
 #include <regex>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "shader_backend.h"
+#include "shader_backend_internal.h"
 #include "shader_processor.h"
 #include "shader_uniform_layout.h"
 #include "shared/core/config.h"
@@ -71,12 +74,12 @@ void setVertexAttribute(sg_pipeline_desc& desc, int slot, size_t offset, sg_vert
     desc.layout.attrs[slot].format = format;
 }
 
-void setMeshVertexLayout(sg_pipeline_desc& desc) {
+void setMeshVertexLayout(sg_pipeline_desc& desc, bool texcoord4) {
     desc.layout.buffers[0].stride = sizeof(mesh_vertex_t);
     setVertexAttribute(desc, 0, offsetof(mesh_vertex_t, position), SG_VERTEXFORMAT_FLOAT3);
     setVertexAttribute(desc, 1, offsetof(mesh_vertex_t, normal), SG_VERTEXFORMAT_FLOAT3);
     setVertexAttribute(desc, 2, offsetof(mesh_vertex_t, tangent), SG_VERTEXFORMAT_FLOAT4);
-    setVertexAttribute(desc, 3, offsetof(mesh_vertex_t, uv), SG_VERTEXFORMAT_FLOAT2);
+    setVertexAttribute(desc, 3, offsetof(mesh_vertex_t, uv), texcoord4 ? SG_VERTEXFORMAT_FLOAT4 : SG_VERTEXFORMAT_FLOAT2);
     desc.index_type = SG_INDEXTYPE_UINT32;
 }
 
@@ -92,12 +95,74 @@ void applyBlendMode(sg_pipeline_desc& desc, ShaderBlendMode blend_mode) {
 
 }  // namespace
 
+namespace {
+
+// Identical shaders are compiled once per scene, not once per layer instance: scenes with hundreds of
+// layers exhaust the fixed shader/pipeline pools long before the distinct-shader count comes close.
+// Cached GPU objects are intentionally leaked for the process lifetime (destroying them at exit would
+// race sg_shutdown); callers receive borrowed handles that never destroy the cached objects.
+std::mutex& shaderCacheMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::unordered_map<std::string, CompiledShader*>& compiledShaderCache() {
+    static std::unordered_map<std::string, CompiledShader*> cache;
+    return cache;
+}
+
+std::unordered_map<std::string, GfxPipeline*>& pipelineCache() {
+    static std::unordered_map<std::string, GfxPipeline*> cache;
+    return cache;
+}
+
+CompiledShader borrowedView(const CompiledShader& owned) {
+    CompiledShader view;
+    view.shader = GfxShader::borrowed({owned.shader.id});
+    view.pipeline = GfxPipeline::borrowed({owned.pipeline.id});
+    view.vertex_layout = owned.vertex_layout;
+    view.mesh_texcoord4 = owned.mesh_texcoord4;
+    view.custom_uniform_blocks = owned.custom_uniform_blocks;
+    view.audio_spectrum_blocks = owned.audio_spectrum_blocks;
+    return view;
+}
+
+GfxPipeline cachePipeline(const std::string& key, GfxPipeline&& created) {
+    if (created.id == SG_INVALID_ID) return std::move(created);
+    auto* owned = new GfxPipeline(std::move(created));
+    {
+        const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+        pipelineCache()[key] = owned;
+    }
+    return GfxPipeline::borrowed({owned->id});
+}
+
+GfxPipeline* findPipeline(const std::string& key) {
+    const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+    const auto found = pipelineCache().find(key);
+    return found == pipelineCache().end() ? nullptr : found->second;
+}
+
+std::string meshPipelineCacheKey(sg_shader shader, const MeshPipelineState& state) {
+    std::string key = "M" + std::to_string(shader.id);
+    key += state.cull_back_faces ? ":c" : ":n";
+    key += state.depth_test ? ":t" : ":a";
+    key += state.depth_write ? ":w" : ":u";
+    key += state.texcoord4 ? ":4" : ":2";
+    key += ":" + std::to_string((int)state.blend);
+    return key;
+}
+
+}  // namespace
+
 GfxPipeline ShaderCompiler::makeMeshPipeline(sg_shader shader, const MeshPipelineState& state) {
     if (shader.id == SG_INVALID_ID) return {};
+    const std::string key = meshPipelineCacheKey(shader, state);
+    if (GfxPipeline* hit = findPipeline(key)) return GfxPipeline::borrowed({hit->id});
 
     sg_pipeline_desc pip_desc = {};
     pip_desc.shader = shader;
-    setMeshVertexLayout(pip_desc);
+    setMeshVertexLayout(pip_desc, state.texcoord4);
     pip_desc.cull_mode = state.cull_back_faces ? SG_CULLMODE_BACK : SG_CULLMODE_NONE;
     // With the right-handed camera, .mdl front faces arrive counter-clockwise on screen.
     pip_desc.face_winding = SG_FACEWINDING_CCW;
@@ -107,12 +172,16 @@ GfxPipeline ShaderCompiler::makeMeshPipeline(sg_shader shader, const MeshPipelin
     applyBlendMode(pip_desc, state.blend);
     // Opaque materials still write an alpha value; keep the scene's own alpha instead.
     if (state.blend == ShaderBlendMode::Disabled) pip_desc.colors[0].write_mask = SG_COLORMASK_RGB;
-    return pipeline_variants::make(pip_desc);
+    GfxPipeline created = pipeline_variants::make(pip_desc);
+    return cachePipeline(key, std::move(created));
 }
 
 GfxPipeline ShaderCompiler::makePipeline(sg_shader shader, ShaderVertexLayout layout, ShaderBlendMode blend_mode) {
     if (shader.id == SG_INVALID_ID) return {};
     if (layout == ShaderVertexLayout::Mesh3D) return makeMeshPipeline(shader, {.blend = blend_mode});
+    const std::string key = "P" + std::to_string(shader.id) + ":" + std::to_string((int)layout) + ":" +
+                            std::to_string((int)blend_mode);
+    if (GfxPipeline* hit = findPipeline(key)) return GfxPipeline::borrowed({hit->id});
 
     sg_pipeline_desc pip_desc = {};
     pip_desc.shader = shader;
@@ -153,7 +222,8 @@ GfxPipeline ShaderCompiler::makePipeline(sg_shader shader, ShaderVertexLayout la
     }
 
     applyBlendMode(pip_desc, blend_mode);
-    return pipeline_variants::make(pip_desc);
+    GfxPipeline created = pipeline_variants::make(pip_desc);
+    return cachePipeline(key, std::move(created));
 }
 
 CompiledShader ShaderCompiler::compile(const std::string& shader_name, const std::string& vertSource,
@@ -173,13 +243,38 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
                                      const std::string& fragSource,
                                      const std::map<std::string, std::vector<float>>& uniforms, int textureCount,
                                      bool mesh_geometry, bool create_gpu_objects) {
+    std::string cache_key;
+    if (create_gpu_objects) {
+        // The descriptor layout depends on the sources, the texture count and which uniform names are
+        // bound (values never affect it), so those inputs alone identify the compiled shader.
+        cache_key = shader_name;
+        cache_key += '\0';
+        cache_key += vertSource;
+        cache_key += '\0';
+        cache_key += fragSource;
+        cache_key += '\0';
+        cache_key += std::to_string(textureCount);
+        cache_key += mesh_geometry ? ":mesh" : ":sprite";
+        for (const auto& [name, values] : uniforms) {
+            (void)values;
+            cache_key += '\0';
+            cache_key += name;
+        }
+        const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+        const auto found = compiledShaderCache().find(cache_key);
+        if (found != compiledShaderCache().end()) return borrowedView(*found->second);
+    }
     const auto trace_start = std::chrono::steady_clock::now();
     CompiledShader result;
     std::string compiled_vert_source = vertSource;
     std::string compiled_frag_source = fragSource;
     ShaderSourceProcessor::normalizePreprocessor(compiled_vert_source);
     ShaderSourceProcessor::normalizePreprocessor(compiled_frag_source);
+    shader_backend_internal::apply_lighting_v1(compiled_vert_source, compiled_frag_source);
+    shader_backend_internal::apply_view_projection_varying(compiled_vert_source, compiled_frag_source);
     result.vertex_layout = detectVertexLayout(compiled_vert_source, mesh_geometry);
+    result.mesh_texcoord4 = result.vertex_layout == ShaderVertexLayout::Mesh3D &&
+                            compiled_vert_source.find("a_TexCoordVec4") != std::string::npos;
 
     for (std::string* source : {&compiled_vert_source, &compiled_frag_source}) {
         if (source->find("Resolution") != std::string::npos) rewriteTextureResolutions(*source);
@@ -209,7 +304,7 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
     shd_desc.uniform_blocks[0].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
 
     shd_desc.uniform_blocks[1].stage = SG_SHADERSTAGE_VERTEX;
-    shd_desc.uniform_blocks[1].size = sizeof(builtin_uniforms_t) - sizeof(mat4x4);
+    shd_desc.uniform_blocks[1].size = kBuiltinVertexBlockSize;
     shd_desc.uniform_blocks[1].glsl_uniforms[0].glsl_name = "g_ModelViewProjectionMatrixInverse";
     shd_desc.uniform_blocks[1].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
     const char* builtin_names[] = {"g_TextureResolution",
@@ -225,22 +320,28 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
                                    "g_PointerState",
                                    "g_LightAmbientColor",
                                    "g_LightSkylightColor"};
+    // Light colors are authored vec3; std140 vec3 still occupies a 16-byte slot, matching the vec4 CPU storage.
     const sg_uniform_type builtin_types[] = {SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT,
                                              SG_UNIFORMTYPE_FLOAT,  SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT2,
                                              SG_UNIFORMTYPE_MAT4,   SG_UNIFORMTYPE_MAT4,   SG_UNIFORMTYPE_FLOAT2,
-                                             SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT4,
-                                             SG_UNIFORMTYPE_FLOAT4};
+                                             SG_UNIFORMTYPE_FLOAT2, SG_UNIFORMTYPE_FLOAT4, SG_UNIFORMTYPE_FLOAT3,
+                                             SG_UNIFORMTYPE_FLOAT3};
     constexpr int kBuiltinMemberCount = sizeof(builtin_names) / sizeof(builtin_names[0]);
-    static_assert(kBuiltinMemberCount + 2 <= SG_MAX_UNIFORMBLOCK_MEMBERS);
+    // Fragment block adds one light array and tint on top of the shared prefix.
+    static_assert(kBuiltinMemberCount + 3 <= SG_MAX_UNIFORMBLOCK_MEMBERS);
     for (int i = 0; i < kBuiltinMemberCount; ++i) {
         shd_desc.uniform_blocks[1].glsl_uniforms[i + 1].glsl_name = builtin_names[i];
         shd_desc.uniform_blocks[1].glsl_uniforms[i + 1].type = builtin_types[i];
     }
 
     shd_desc.uniform_blocks[1].glsl_uniforms[1].array_count = 5;
+    // Authored as vec3[4]; std140 vec3 elements stride 16 bytes, matching the vec4 CPU storage.
+    shd_desc.uniform_blocks[1].glsl_uniforms[kBuiltinMemberCount + 1].glsl_name = "g_LightsPosition";
+    shd_desc.uniform_blocks[1].glsl_uniforms[kBuiltinMemberCount + 1].type = SG_UNIFORMTYPE_FLOAT3;
+    shd_desc.uniform_blocks[1].glsl_uniforms[kBuiltinMemberCount + 1].array_count = 4;
 
     shd_desc.uniform_blocks[2].stage = SG_SHADERSTAGE_FRAGMENT;
-    shd_desc.uniform_blocks[2].size = sizeof(builtin_uniforms_t) - sizeof(mat4x4) + sizeof(float) * 4;
+    shd_desc.uniform_blocks[2].size = kBuiltinFragmentBlockSize;
     shd_desc.uniform_blocks[2].glsl_uniforms[0].glsl_name = "g_ModelViewProjectionMatrixInverse";
     shd_desc.uniform_blocks[2].glsl_uniforms[0].type = SG_UNIFORMTYPE_MAT4;
     for (int i = 0; i < kBuiltinMemberCount; ++i) {
@@ -248,8 +349,11 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
         shd_desc.uniform_blocks[2].glsl_uniforms[i + 1].type = builtin_types[i];
     }
     shd_desc.uniform_blocks[2].glsl_uniforms[1].array_count = 5;
-    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].glsl_name = "tint";
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].glsl_name = "g_LightsColorRadius";
     shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].type = SG_UNIFORMTYPE_FLOAT4;
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 1].array_count = 4;
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 2].glsl_name = "tint";
+    shd_desc.uniform_blocks[2].glsl_uniforms[kBuiltinMemberCount + 2].type = SG_UNIFORMTYPE_FLOAT4;
 
     int next_uniform_slot = 3;
     if (result.vertex_layout != ShaderVertexLayout::Sprite2D) {
@@ -291,7 +395,9 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
         return result;
     }
 
-    result.pipeline = makePipeline(result.shader, result.vertex_layout, ShaderBlendMode::Disabled);
+    result.pipeline = result.vertex_layout == ShaderVertexLayout::Mesh3D
+                          ? makeMeshPipeline(result.shader, {.texcoord4 = result.mesh_texcoord4})
+                          : makePipeline(result.shader, result.vertex_layout, ShaderBlendMode::Disabled);
 
     const auto trace_pipeline = std::chrono::steady_clock::now();
     if (load_trace::enabled())
@@ -305,6 +411,14 @@ CompiledShader ShaderCompiler::build(const std::string& shader_name, const std::
         effect_log.info("Created pipeline for %s", shader_name.c_str());
     }
 
+    if (result.pipeline.id != SG_INVALID_ID) {
+        auto* owned = new CompiledShader(std::move(result));
+        {
+            const std::lock_guard<std::mutex> lock(shaderCacheMutex());
+            compiledShaderCache()[cache_key] = owned;
+        }
+        return borrowedView(*owned);
+    }
     return result;
 }
 

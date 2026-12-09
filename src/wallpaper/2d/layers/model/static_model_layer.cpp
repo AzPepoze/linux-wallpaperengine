@@ -11,6 +11,7 @@
 #include "shared/core/vfs.h"
 #include "shared/graphics/render.h"
 #include "wallpaper/2d/camera/perspective_camera.h"
+#include "wallpaper/2d/tree/scene_tree.h"
 
 namespace {
 
@@ -21,7 +22,7 @@ constexpr const char* kReflectionTarget = "_rt_Reflection";
 struct MeshUniforms {
     builtin_uniforms_t builtins;
     struct {
-        uint8_t builtins[sizeof(builtin_uniforms_t) - sizeof(mat4x4)];
+        uint8_t builtins[kBuiltinFragmentBlockSize - sizeof(float) * 4];
         float tint[4];
     } fragment;
     particle_builtin_uniforms_t object;
@@ -75,6 +76,7 @@ void fillFrameBuiltins(const EngineContext& ctx, builtin_uniforms_t& out) {
     }
     out.light_ambient_color[3] = 1.0f;
     out.light_skylight_color[3] = 1.0f;
+    fill_builtin_lights(out, ctx.scene.general, ctx.scene.scene_tree);
 }
 
 void sceneCamera(const EngineContext& ctx, PerspectiveCamera& out) {
@@ -87,8 +89,8 @@ void fillMeshUniforms(const EngineContext& ctx, const PerspectiveCamera& camera,
     mat4x4_mul(out.builtins.mvp, camera.view_projection, model);
     mat4x4_invert(out.builtins.mvp_inverse, out.builtins.mvp);
 
-    memcpy(out.fragment.builtins, reinterpret_cast<const uint8_t*>(&out.builtins) + sizeof(mat4x4),
-           sizeof(out.fragment.builtins));
+    const float white_tint[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    assemble_fragment_builtins(out.builtins, white_tint, out.fragment.builtins);
     out.fragment.tint[0] = out.fragment.tint[1] = out.fragment.tint[2] = out.fragment.tint[3] = 1.0f;
 
     out.object = {};
@@ -104,7 +106,7 @@ void applyMeshUniforms(const MeshUniforms& uniforms) {
     const sg_range mvp = SG_RANGE(uniforms.builtins.mvp);
     sg_apply_uniforms(0, &mvp);
     const sg_range vertex_builtins = {reinterpret_cast<const uint8_t*>(&uniforms.builtins) + sizeof(mat4x4),
-                                      sizeof(builtin_uniforms_t) - sizeof(mat4x4)};
+                                      kBuiltinVertexBlockSize};
     sg_apply_uniforms(1, &vertex_builtins);
     const sg_range fragment_builtins = SG_RANGE(uniforms.fragment);
     sg_apply_uniforms(2, &fragment_builtins);
@@ -187,7 +189,7 @@ bool StaticModelLayer::loadMaterial(const std::string& path, EngineContext& ctx,
     if (!document) return false;
 
     cJSON* pass = firstPass(document);
-    const MeshPipelineState state = parseMeshPipelineState(pass);
+    MeshPipelineState state = parseMeshPipelineState(pass);
     out.reflection_slots = textureSlotsNamed(pass, kReflectionTarget);
     out.pass = std::make_unique<ShaderPass>(pass, nullptr, ctx);
     out.pass->mesh_geometry = true;
@@ -196,6 +198,7 @@ bool StaticModelLayer::loadMaterial(const std::string& path, EngineContext& ctx,
     cJSON_Delete(document);
 
     out.pass->init(ctx);
+    state.texcoord4 = out.pass->compiled.mesh_texcoord4;
     out.pipeline = ShaderCompiler::makeMeshPipeline(out.pass->compiled.shader, state);
     out.translucent = state.blend != ShaderBlendMode::Disabled;
     return out.pipeline.id != SG_INVALID_ID;
@@ -245,8 +248,16 @@ void StaticModelLayer::drawReflection(EngineContext& ctx, float plane_y) {
 }
 
 void StaticModelLayer::drawWithCamera(EngineContext& ctx, const PerspectiveCamera& camera) {
+    // The scene-tree world transform (parents and script-set transforms included) replaces the
+    // authored local matrix, like image and particle layers; the local matrix is the fallback.
+    mat4x4 model;
+    memcpy(model, model_matrix_, sizeof(model));
+    if (scene_object_id != 0 && ctx.scene.scene_tree) {
+        mat4x4 world;
+        if (ctx.scene.scene_tree->worldTransform(scene_object_id, world)) memcpy(model, world, sizeof(model));
+    }
     MeshUniforms uniforms;
-    fillMeshUniforms(ctx, camera, model_matrix_, uniforms);
+    fillMeshUniforms(ctx, camera, model, uniforms);
     for (const MeshDraw& draw : draws_) {
         Material& material = materials_[draw.material];
         pipeline_variants::apply(material.pipeline);

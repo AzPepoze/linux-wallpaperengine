@@ -92,6 +92,36 @@ void ImageLayer::addEffectFromDocument(const wallpaper_engine::EffectInstanceDoc
     if (Effect* effect = Effect::loadFromDocument(doc, ctx)) effects.push_back(effect);
 }
 
+namespace {
+
+// The generic* shaders are the ones the plain sprite draw approximates (albedo in slot 0); any other
+// shader as a model material must run its pass, or slot 0 (often a mask) is drawn as the image.
+bool isPlainSpriteShader(const std::string& shader) {
+    const size_t slash = shader.rfind('/');
+    const std::string name = slash == std::string::npos ? shader : shader.substr(slash + 1);
+    return name == "genericimage" || name == "genericimage2" || name == "genericimage3" ||
+           name == "genericimage4";
+}
+
+std::string materialShaderName(const char* mat_rel_path, EngineContext& ctx) {
+    char abs_path[1024];
+    if (!ctx.asset_mgr->resolvePath(mat_rel_path, abs_path, sizeof(abs_path))) return "";
+    char* text = read_file_to_string(abs_path);
+    if (!text) return "";
+    cJSON_Minify(text);
+    cJSON* document = cJSON_Parse(text);
+    free(text);
+    if (!document) return "";
+    cJSON* passes = cJSON_GetObjectItemCaseSensitive(document, "passes");
+    cJSON* pass = cJSON_IsArray(passes) && cJSON_GetArraySize(passes) > 0 ? cJSON_GetArrayItem(passes, 0) : document;
+    const cJSON* shader = cJSON_GetObjectItemCaseSensitive(pass, "shader");
+    std::string name = cJSON_IsString(shader) && shader->valuestring ? shader->valuestring : "";
+    cJSON_Delete(document);
+    return name;
+}
+
+}  // namespace
+
 void ImageLayer::loadMaterial(const char* mat_rel_path, EngineContext& ctx) {
     const auto trace_start = std::chrono::steady_clock::now();
     img = ctx.asset_mgr->resolveMaterialTexture(mat_rel_path, &path, &ctx.user_properties);
@@ -109,6 +139,21 @@ void ImageLayer::loadMaterial(const char* mat_rel_path, EngineContext& ctx) {
                       load_trace::milliseconds(trace_texture - trace_start),
                       load_trace::milliseconds(trace_bounds - trace_texture),
                       load_trace::milliseconds(std::chrono::steady_clock::now() - trace_bounds));
+    }
+    // A non-generic base material is the layer's shading, not a plain image: run it as the first effect
+    // so its own texture slots bind as authored instead of drawing textures[0] as a sprite.
+    if (img.id != SG_INVALID_ID && !bound_video_decoder && !is_fullscreen && !is_compose_region && !solid_layer) {
+        const std::string shader = materialShaderName(mat_rel_path, ctx);
+        if (!shader.empty() && !isPlainSpriteShader(shader)) {
+            if (Effect* base = Effect::load(mat_rel_path, nullptr, ctx)) {
+                if (!base->passes.empty()) {
+                    effects.push_back(base);
+                    base_effect_uses_authored_size = true;
+                } else {
+                    delete base;
+                }
+            }
+        }
     }
 }
 
@@ -129,19 +174,26 @@ void ImageLayer::loadModel(const char* mdl_rel_path, EngineContext& ctx) {
     if (is_fullscreen || is_compose_region) {
         copy_background = true;
     }
+    const bool empty_solid = size[0] <= 0.0f || size[1] <= 0.0f;
     if (is_fullscreen) {
         if (size[0] <= 0.0f || size[1] <= 0.0f) {
             size[0] = ctx.scene.scene_w > 0.0f ? ctx.scene.scene_w : 3840.0f;
             size[1] = ctx.scene.scene_h > 0.0f ? ctx.scene.scene_h : 2160.0f;
         }
     }
+    // The model quad's authored size wins over the material's first texture (which may be a small mask).
+    const cJSON* model_width = cJSON_GetObjectItemCaseSensitive(mdl_json, "width");
+    const cJSON* model_height = cJSON_GetObjectItemCaseSensitive(mdl_json, "height");
+    if (size[0] <= 0.0f && size[1] <= 0.0f && cJSON_IsNumber(model_width) && cJSON_IsNumber(model_height) &&
+        model_width->valuedouble > 0.0 && model_height->valuedouble > 0.0) {
+        size[0] = (float)model_width->valuedouble;
+        size[1] = (float)model_height->valuedouble;
+    }
     if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(mdl_json, "solidlayer"))) {
         solid_layer = true;
-        const int width = std::max(
-            1, (int)std::lround(size[0] > 0.0f ? size[0] : (ctx.scene.scene_w > 0.0f ? ctx.scene.scene_w : 3840.0f)));
-        const int height = std::max(
-            1, (int)std::lround(size[1] > 0.0f ? size[1] : (ctx.scene.scene_h > 0.0f ? ctx.scene.scene_h : 2160.0f)));
-        std::vector<uint32_t> pixels((size_t)width * (size_t)height, 0xFFFFFFFFu);
+        const int width = empty_solid ? 1 : std::max(1, (int)std::lround(size[0]));
+        const int height = empty_solid ? 1 : std::max(1, (int)std::lround(size[1]));
+        std::vector<uint32_t> pixels((size_t)width * (size_t)height, empty_solid ? 0u : 0xFFFFFFFFu);
         sg_image_desc image_desc = {};
         image_desc.width = width;
         image_desc.height = height;

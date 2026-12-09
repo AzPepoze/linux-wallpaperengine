@@ -13,7 +13,7 @@
 namespace {
 
 // Wallpaper Engine point sizes are authored in design units at a fixed ratio.
-constexpr float kDesignUnitsPerPoint = 4.0f;
+constexpr float kDesignUnitsPerPoint = 300.0f / 72.0f;
 // Supersampling factor of the generated glyph texture for crisp text.
 constexpr float kMaxTexturePixelScale = 2.0f;
 constexpr int kMaxTextureSize = 4096;
@@ -89,26 +89,39 @@ float measureText(const TextFont& font, const std::string& text) {
     return width;
 }
 
+// Space runs are authored spacing, not word separators, so they stay on the line except at a wrap point.
 std::vector<std::string> wrapWords(const TextFont& font, const std::string& paragraph, float max_width) {
     std::vector<std::string> lines;
     std::string line;
+    std::string pending_spaces;
+    bool has_word = false;
     size_t index = 0;
-    while (index <= paragraph.size()) {
-        const size_t space = paragraph.find(' ', index);
-        const std::string word =
-            paragraph.substr(index, space == std::string::npos ? std::string::npos : space - index);
-        if (!word.empty()) {
-            const std::string candidate = line.empty() ? word : line + " " + word;
-            if (line.empty() || measureText(font, candidate) <= max_width + 0.5f) {
-                line = candidate;
-            } else {
-                lines.push_back(line);
-                line = word;
-            }
+    while (index < paragraph.size()) {
+        const bool space_run = paragraph[index] == ' ';
+        size_t end = index + 1;
+        while (end < paragraph.size() && (paragraph[end] == ' ') == space_run) ++end;
+        const std::string token = paragraph.substr(index, end - index);
+        index = end;
+        if (space_run) {
+            // Leading spaces of the paragraph stay; later runs wait for the word they precede.
+            if (lines.empty() && !has_word)
+                line += token;
+            else
+                pending_spaces += token;
+            continue;
         }
-        if (space == std::string::npos) break;
-        index = space + 1;
+        const std::string candidate = line + pending_spaces + token;
+        if (!has_word || measureText(font, candidate) <= max_width + 0.5f) {
+            line = candidate;
+        } else {
+            lines.push_back(line);
+            line = token;
+        }
+        pending_spaces.clear();
+        has_word = true;
     }
+    if (!pending_spaces.empty() && measureText(font, line + pending_spaces) <= max_width + 0.5f)
+        line += pending_spaces;
     if (!line.empty() || lines.empty()) lines.push_back(line);
     return lines;
 }
@@ -199,10 +212,14 @@ LineMetrics lineMetricsFor(const stbtt_fontinfo& font, float scale) {
 }
 
 // Top of the text block for the vertical alignment; centred unless pinned to an edge.
-float blockStartY(const TextObjectConfig& config, int height, float pad, float block_height) {
+// Centred puts the middle between the first ascender and the last baseline on the texture
+// centre, which TextLayer places on the origin.
+float blockStartY(const TextObjectConfig& config, int height, float pad, float block_height,
+                  const LineMetrics& metrics, int line_count) {
     if (config.vertical_align == "top") return pad;
     if (config.vertical_align == "bottom") return (float)height - pad - block_height;
-    return pad + ((float)height - 2.0f * pad - block_height) * 0.5f;
+    const float last_baseline = metrics.ascent_px + (float)std::max(line_count - 1, 0) * metrics.line_advance;
+    return (float)height * 0.5f - last_baseline * 0.5f;
 }
 
 // Left edge of a line for the horizontal alignment; centred unless pinned to an edge.
@@ -255,7 +272,7 @@ bool rasterizeText(const TextRasterRequest& request, TextRasterResult& out) {
         std::clamp((int)ceilf(std::max(config.size[0] * pixel_scale, natural_width + 2.0f * pad)), 1, kMaxTextureSize);
     const int height =
         std::clamp((int)ceilf(std::max(config.size[1] * pixel_scale, block_height + 2.0f * pad)), 1, kMaxTextureSize);
-    const float start_y = blockStartY(config, height, pad, block_height);
+    const float start_y = blockStartY(config, height, pad, block_height, metrics, (int)lines.size());
 
     out.pixels.resize((size_t)width * height * 4);
     fillBackground(out.pixels, backgroundPixelFor(request));

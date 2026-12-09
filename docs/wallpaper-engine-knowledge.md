@@ -156,7 +156,7 @@ Sources: [`src/wallpaper/2d/layers/particle/particle_parser.cpp`](../src/wallpap
 
 ## Text
 
-- Point sizes are authored in design units at a fixed ratio of 4 design units per point.
+- Point sizes are authored in design units at a fixed ratio of 300/72 design units per point.
 - Without a width limit, lines break only at explicit newlines.
 - Glyphs are rendered at up to 2x supersampling, with a 4096 px cap per texture.
 - Characters missing from the authored font fall back to system fonts.

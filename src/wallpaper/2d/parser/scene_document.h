@@ -160,6 +160,27 @@ struct ModelObjectDocument {
     bool reflected = false;
 };
 
+// A light object (`light: "point"` and kin); placement lives in the node's origin.
+struct LightObjectDocument {
+    std::string type;  // authored `light` value, empty when the object is not a light
+    std::array<float, 3> color = {1.0f, 1.0f, 1.0f};
+    float intensity = 1.0f;
+    float radius = 0.0f;
+    // SceneScripts driving the fields above, when authored as property objects.
+    ScriptedValue color_script, intensity_script, radius_script;
+};
+
+// One visible point light; the legacy shader arrays hold four.
+// `origin` is the world position resolved from authored values at parse time; `object_id`
+// lets the renderer recompute it from the live scene tree (script-driven parents included).
+struct ScenePointLightDocument {
+    uint32_t object_id = 0;
+    std::array<float, 3> origin = {0.0f, 0.0f, 0.0f};
+    std::array<float, 3> color = {1.0f, 1.0f, 1.0f};
+    float intensity = 1.0f;
+    float radius = 0.0f;
+};
+
 // One animated scene property. Properties of an object that link via parent/children share a single timeline.
 struct SceneObjectDocument {
     SceneObjectKind kind = SceneObjectKind::Unknown;
@@ -175,6 +196,7 @@ struct SceneObjectDocument {
     TextObjectDocument text;
     SoundObjectDocument sound;
     ModelObjectDocument model;
+    LightObjectDocument light;
     std::vector<EffectInstanceDocument> effects;
     std::vector<PropertyAnimationDocument> animations;
     // A visible camera object drives the scene camera; camera_zoom is its lens-size value.
@@ -211,6 +233,16 @@ struct SceneCameraDocument {
     std::array<AnimationCurve, 3> origin_curves;
     // The camera object's zoom value (the lens size), multiplied into the view scale.
     float zoom_scale = 1.0f;
+
+    // Visible camera object pose: Wallpaper Engine uses the visible camera furthest down the layers
+    // list as the runtime camera (its origin/angles are the eye pose, looking along -Z rotated by
+    // the angles as authored in radians). The last visible camera object wins. A sampled camera
+    // path pose overrides it (see camera_path.cpp).
+    bool has_object_pose = false;
+    bool path_driven = false;
+    std::array<float, 3> object_origin = {0.0f, 0.0f, 0.0f};
+    std::array<float, 3> object_angles = {0.0f, 0.0f, 0.0f};
+    float object_fov = 0.0f;
 };
 
 struct SceneBloomDocument {
@@ -254,6 +286,10 @@ struct SceneGeneralDocument {
     std::array<float, 2> orthogonal_projection = {0.0f, 0.0f};
 
     SceneBloomDocument bloom;
+
+    // Visible point lights in file order (at most four); filled by the parser from light objects.
+    std::array<ScenePointLightDocument, 4> point_lights;
+    int point_light_count = 0;
 };
 
 struct SceneDocument {

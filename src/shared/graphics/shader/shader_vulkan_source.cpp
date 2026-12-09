@@ -172,6 +172,171 @@ void remove_precision_statement(std::string& source) {
     }
 }
 
+struct ZeroUniformType {
+    const char* glsl_type;
+    const char* zero;
+};
+
+bool zero_uniform_type(const std::string& type, ZeroUniformType& out) {
+    if (type == "float") {
+        out = {"float", "0.0"};
+    } else if (type == "vec2" || type == "float2") {
+        out = {"vec2", "vec2(0.0)"};
+    } else if (type == "vec3" || type == "float3") {
+        out = {"vec3", "vec3(0.0)"};
+    } else if (type == "vec4" || type == "float4") {
+        out = {"vec4", "vec4(0.0)"};
+    } else if (type == "int") {
+        out = {"int", "0"};
+    } else if (type == "ivec2" || type == "int2") {
+        out = {"ivec2", "ivec2(0)"};
+    } else if (type == "ivec3" || type == "int3") {
+        out = {"ivec3", "ivec3(0)"};
+    } else if (type == "ivec4" || type == "int4") {
+        out = {"ivec4", "ivec4(0)"};
+    } else if (type == "uint") {
+        out = {"uint", "0u"};
+    } else if (type == "uvec2" || type == "uint2") {
+        out = {"uvec2", "uvec2(0u)"};
+    } else if (type == "uvec3" || type == "uint3") {
+        out = {"uvec3", "uvec3(0u)"};
+    } else if (type == "uvec4" || type == "uint4") {
+        out = {"uvec4", "uvec4(0u)"};
+    } else if (type == "bool") {
+        out = {"bool", "false"};
+    } else if (type == "bvec2" || type == "bool2") {
+        out = {"bvec2", "bvec2(false)"};
+    } else if (type == "bvec3" || type == "bool3") {
+        out = {"bvec3", "bvec3(false)"};
+    } else if (type == "bvec4" || type == "bool4") {
+        out = {"bvec4", "bvec4(false)"};
+    } else if (type == "mat2" || type == "float2x2") {
+        out = {"mat2", "mat2(0.0)"};
+    } else if (type == "mat3" || type == "float3x3") {
+        out = {"mat3", "mat3(0.0)"};
+    } else if (type == "mat4" || type == "float4x4") {
+        out = {"mat4", "mat4(0.0)"};
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool is_uniform_token_char(char c) {
+    return std::isalnum((unsigned char)c) || c == '_';
+}
+
+bool parse_uniform_token(const std::string& source, size_t& pos, std::string& token) {
+    while (pos < source.size() && std::isspace((unsigned char)source[pos])) ++pos;
+    const size_t start = pos;
+    while (pos < source.size() && is_uniform_token_char(source[pos])) ++pos;
+    if (pos == start) return false;
+    token = source.substr(start, pos - start);
+    return true;
+}
+
+// Unsupplied uniforms would become Slang global parameters on bindings Sokol never binds,
+// aliasing the builtin blocks on shared bindings; pin them to zero instead.
+void zero_leftover_uniforms(std::string& source, std::string& declarations) {
+    std::map<std::string, bool> emitted;
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find("uniform", search);
+        if (pos == std::string::npos) break;
+        const size_t after = pos + 7;
+        if ((pos > 0 && is_uniform_token_char(source[pos - 1])) ||
+            (after < source.size() && is_uniform_token_char(source[after]))) {
+            search = after;
+            continue;
+        }
+        const size_t line_start_raw = source.rfind('\n', pos);
+        const size_t line_start = line_start_raw == std::string::npos ? 0 : line_start_raw + 1;
+        const size_t comment = source.find("//", line_start);
+        if (comment != std::string::npos && comment < pos) {
+            search = after;
+            continue;
+        }
+        size_t cursor = after;
+        std::string type;
+        if (!parse_uniform_token(source, cursor, type)) {
+            search = after;
+            continue;
+        }
+        while (type == "lowp" || type == "mediump" || type == "highp") {
+            type.clear();
+            if (!parse_uniform_token(source, cursor, type)) break;
+        }
+        ZeroUniformType zero{};
+        if (type.empty() || !zero_uniform_type(type, zero)) {
+            search = after;
+            continue;
+        }
+        std::string name;
+        if (!parse_uniform_token(source, cursor, name)) {
+            search = after;
+            continue;
+        }
+        while (cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+        size_t array_count = 0;
+        bool skip = false;
+        if (cursor < source.size() && source[cursor] == '[') {
+            ++cursor;
+            while (cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+            const size_t digits_start = cursor;
+            while (cursor < source.size() && std::isdigit((unsigned char)source[cursor])) {
+                array_count = array_count * 10 + (size_t)(source[cursor] - '0');
+                ++cursor;
+            }
+            while (cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+            if (cursor == digits_start || cursor >= source.size() || source[cursor] != ']' || array_count == 0 ||
+                array_count > 1024) {
+                skip = true;
+            } else {
+                ++cursor;
+            }
+        }
+        while (!skip && cursor < source.size() && std::isspace((unsigned char)source[cursor])) ++cursor;
+        if (skip || cursor >= source.size() || source[cursor] != ';') {
+            search = after;
+            continue;
+        }
+        size_t statement_start = pos;
+        const size_t layout = source.find("layout(", line_start);
+        if (layout != std::string::npos && layout < pos) {
+            const size_t semicolon = source.find(';', layout);
+            if (semicolon == std::string::npos || semicolon > pos) statement_start = layout;
+        }
+        std::string replacement;
+        if (!emitted.count(name)) {
+            emitted.emplace(name, true);
+            if (array_count > 0) {
+                const std::string zero_name = "_lwe_zero_" + name;
+                declarations += "const ";
+                declarations += zero.glsl_type;
+                declarations += " ";
+                declarations += zero_name;
+                declarations += "[";
+                declarations += std::to_string(array_count);
+                declarations += "] = ";
+                declarations += zero.glsl_type;
+                declarations += "[";
+                declarations += std::to_string(array_count);
+                declarations += "](";
+                for (size_t i = 0; i < array_count; ++i) {
+                    if (i) declarations += ", ";
+                    declarations += zero.zero;
+                }
+                declarations += ");\n";
+                replacement = "#define " + name + " " + zero_name;
+            } else {
+                replacement = "#define " + name + " (" + zero.zero + ")";
+            }
+        }
+        source.replace(statement_start, cursor - statement_start + 1, replacement);
+        search = statement_start + replacement.size();
+    }
+}
+
 std::string strip_version(std::string source) {
     const size_t version_pos = source.find("#version");
     if (version_pos != std::string::npos) {
@@ -182,7 +347,7 @@ std::string strip_version(std::string source) {
     return source;
 }
 
-bool parse_varying_line(const std::string& line, const char* direction, std::string& name) {
+bool parse_varying_line(const std::string& line, const char* direction, std::string& name, int& slots) {
     std::string source = line;
     const size_t comment = source.find("//");
     if (comment != std::string::npos) source.erase(comment);
@@ -197,6 +362,16 @@ bool parse_varying_line(const std::string& line, const char* direction, std::str
 
     std::string type;
     if (!(stream >> type >> name)) return false;
+    // A matrix varying occupies one location per column.
+    if (type == "mat2" || type == "float2x2") {
+        slots = 2;
+    } else if (type == "mat3" || type == "float3x3") {
+        slots = 3;
+    } else if (type == "mat4" || type == "float4x4") {
+        slots = 4;
+    } else {
+        slots = 1;
+    }
     const size_t terminator = name.find_first_of(";[");
     if (terminator != std::string::npos) name.erase(terminator);
     return !name.empty();
@@ -208,8 +383,10 @@ void collect_varyings(const std::string& source, const char* direction, std::map
     std::string line;
     while (std::getline(lines, line)) {
         std::string name;
-        if (!parse_varying_line(line, direction, name) || locations.count(name)) continue;
-        locations[name] = next_location++;
+        int slots = 1;
+        if (!parse_varying_line(line, direction, name, slots) || locations.count(name)) continue;
+        locations[name] = next_location;
+        next_location += slots;
     }
 }
 
@@ -220,7 +397,8 @@ std::string apply_varying_locations(const std::string& source, const char* direc
     std::string line;
     while (std::getline(lines, line)) {
         std::string name;
-        if (parse_varying_line(line, direction, name)) {
+        int slots = 1;
+        if (parse_varying_line(line, direction, name, slots)) {
             const auto location = locations.find(name);
             if (location != locations.end() && line.find("layout(") == std::string::npos) {
                 const size_t first = line.find_first_not_of(" \t");
@@ -233,6 +411,207 @@ std::string apply_varying_locations(const std::string& source, const char* direc
     }
     return result;
 }
+
+// ============================
+// LightingV1
+// ============================
+
+// WE's `#require LightingV1` block is not shipped in its shader headers; the
+// *4 fragment shaders only rely on PerformLighting_V1 over the scene point
+// lights. Derive it from that call signature plus common_pbr_2.h, which every
+// such shader includes before the directive: light positions arrive from the
+// vertex stage (builtin block 1), color/radius from the fragment builtin block.
+const char* kLightingV1Fragment = R"GLSL(in vec3 v_LweLightDelta0;
+in vec3 v_LweLightDelta1;
+in vec3 v_LweLightDelta2;
+in vec3 v_LweLightDelta3;
+vec3 PerformLighting_V1(vec3 worldPos, vec3 albedo, vec3 normal, vec3 viewDir, vec3 specularTint,
+                        vec3 baseReflectance, float roughness, float metallic) {
+    vec3 result = vec3(0.0);
+    if (dot(g_LightsColorRadius[0].rgb, g_LightsColorRadius[0].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta0, viewDir, albedo, g_LightsColorRadius[0].rgb,
+                                        g_LightsColorRadius[0].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    if (dot(g_LightsColorRadius[1].rgb, g_LightsColorRadius[1].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta1, viewDir, albedo, g_LightsColorRadius[1].rgb,
+                                        g_LightsColorRadius[1].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    if (dot(g_LightsColorRadius[2].rgb, g_LightsColorRadius[2].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta2, viewDir, albedo, g_LightsColorRadius[2].rgb,
+                                        g_LightsColorRadius[2].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    if (dot(g_LightsColorRadius[3].rgb, g_LightsColorRadius[3].rgb) > 0.0)
+        result += ComputePBRLightShadow(normal, v_LweLightDelta3, viewDir, albedo, g_LightsColorRadius[3].rgb,
+                                        g_LightsColorRadius[3].w, 2.0, specularTint, baseReflectance, roughness,
+                                        metallic, 1.0);
+    return result;
+}
+)GLSL";
+
+const char* kLightingV1VertexDecls =
+    "out vec3 v_LweLightDelta0;\n"
+    "out vec3 v_LweLightDelta1;\n"
+    "out vec3 v_LweLightDelta2;\n"
+    "out vec3 v_LweLightDelta3;\n";
+
+// Replaces the `#require LightingV1` line; returns false when absent.
+bool replace_lighting_v1_directive(std::string& source) {
+    size_t start = 0;
+    while (start < source.size()) {
+        const size_t end = source.find('\n', start);
+        const size_t length = (end == std::string::npos ? source.size() : end) - start;
+        const std::string line = source.substr(start, length);
+        const size_t hash = line.find_first_not_of(" \t\r");
+        bool match = false;
+        if (hash != std::string::npos && line.compare(hash, 8, "#require") == 0) {
+            size_t token = hash + 8;
+            while (token < line.size() && (line[token] == ' ' || line[token] == '\t')) ++token;
+            match = line.compare(token, 10, "LightingV1") == 0 &&
+                    (token + 10 >= line.size() || !is_uniform_token_char(line[token + 10]));
+        }
+        if (match) {
+            source.replace(start, length, kLightingV1Fragment);
+            return true;
+        }
+        if (end == std::string::npos) break;
+        start = end + 1;
+    }
+    return false;
+}
+
+// Appends per-light delta assignments after every `v_WorldPos = <expr>;` (the
+// anchor every paired vertex shader provides); returns the assignment count.
+int inject_light_deltas(std::string& source) {
+    const std::string anchor = "v_WorldPos";
+    int count = 0;
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(anchor, search);
+        if (pos == std::string::npos) break;
+        const size_t after = pos + anchor.size();
+        if ((pos > 0 && is_uniform_token_char(source[pos - 1])) ||
+            (after < source.size() && is_uniform_token_char(source[after]))) {
+            search = after;
+            continue;
+        }
+        size_t cursor = after;
+        while (cursor < source.size() && (source[cursor] == ' ' || source[cursor] == '\t')) ++cursor;
+        if (cursor >= source.size() || source[cursor] != '=') {
+            search = after;
+            continue;
+        }
+        const size_t semicolon = source.find(';', cursor);
+        const size_t line_end = source.find('\n', cursor);
+        if (semicolon == std::string::npos || (line_end != std::string::npos && semicolon > line_end)) {
+            search = after;
+            continue;
+        }
+        std::string expr = source.substr(cursor + 1, semicolon - cursor - 1);
+        const size_t first = expr.find_first_not_of(" \t\r");
+        const size_t last = expr.find_last_not_of(" \t\r");
+        if (first == std::string::npos) {
+            search = after;
+            continue;
+        }
+        expr = expr.substr(first, last - first + 1);
+        std::string insertion;
+        for (int light = 0; light < 4; ++light) {
+            insertion += " v_LweLightDelta" + std::to_string(light) + " = g_LightsPosition[" + std::to_string(light) +
+                         "] - (" + expr + ");";
+        }
+        source.insert(semicolon + 1, insertion);
+        ++count;
+        search = semicolon + 1 + insertion.size();
+    }
+    return count;
+}
+
+// ============================
+// Screen aspect and view-projection
+// ============================
+
+// WE declares `uniform vec3 g_Screen` (width, height, aspect) and its reflection
+// code scales normal.xy by g_Screen.z so the offsets stay pixel-consistent on
+// both axes. Our builtin blocks declare g_Screen as the vec2 (width, height)
+// already written by the CPU; widening it to vec3 would shift every following
+// std140 member, so derive the same aspect from the pair that is bound.
+void rewrite_screen_aspect(std::string& source) {
+    const char* name = "g_Screen";
+    const size_t name_len = std::strlen(name);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) break;
+        const size_t end = pos + name_len;
+        if ((pos > 0 && is_uniform_token_char(source[pos - 1])) ||
+            (end < source.size() && is_uniform_token_char(source[end])) || end + 2 > source.size() ||
+            source.compare(end, 2, ".z") != 0 ||
+            (end + 2 < source.size() && is_uniform_token_char(source[end + 2]))) {
+            search = end;
+            continue;
+        }
+        const char* replacement = "(g_Screen.x / g_Screen.y)";
+        source.replace(pos, end + 2 - pos, replacement);
+        search = pos + std::strlen(replacement);
+    }
+}
+
+bool is_whole_token_at(const std::string& source, size_t pos, size_t len) {
+    if (pos > 0 && is_uniform_token_char(source[pos - 1])) return false;
+    const size_t end = pos + len;
+    return end >= source.size() || !is_uniform_token_char(source[end]);
+}
+
+bool has_whole_token(const std::string& source, const char* name) {
+    const size_t name_len = std::strlen(name);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) return false;
+        if (is_whole_token_at(source, pos, name_len)) return true;
+        search = pos + name_len;
+    }
+}
+
+// True when the name is used outside its own `uniform ... name;` declaration
+// (a commented-out line does not count).
+bool has_non_declaration_token(const std::string& source, const char* name) {
+    const size_t name_len = std::strlen(name);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) return false;
+        search = pos + name_len;
+        if (!is_whole_token_at(source, pos, name_len)) continue;
+        const size_t line_start_raw = source.rfind('\n', pos);
+        const size_t line_start = line_start_raw == std::string::npos ? 0 : line_start_raw + 1;
+        const size_t first_token = source.find_first_not_of(" \t\r", line_start);
+        if (first_token != std::string::npos && source.compare(first_token, 2, "//") == 0) continue;
+        const size_t line_end = source.find('\n', pos);
+        const size_t uniform_pos = source.find("uniform", line_start);
+        const size_t semicolon = source.find(';', pos);
+        const bool declaration = uniform_pos != std::string::npos && uniform_pos < pos &&
+                                 semicolon != std::string::npos &&
+                                 (line_end == std::string::npos || semicolon < line_end);
+        if (!declaration) return true;
+    }
+}
+
+void replace_whole_token(std::string& source, const char* name, const char* replacement) {
+    const size_t name_len = std::strlen(name);
+    const size_t replacement_len = std::strlen(replacement);
+    size_t search = 0;
+    while (true) {
+        const size_t pos = source.find(name, search);
+        if (pos == std::string::npos) return;
+        if (!is_whole_token_at(source, pos, name_len)) {
+            search = pos + name_len;
+            continue;
+        }
+        source.replace(pos, name_len, replacement);
+        search = pos + replacement_len;
+    }
+}
 }  // namespace
 
 namespace shader_backend_internal {
@@ -244,6 +623,40 @@ void assign_matching_varying_locations(std::string& vertex_source, std::string& 
     collect_varyings(fragment_source, "in", locations, next_location);
     vertex_source = apply_varying_locations(vertex_source, "out", locations);
     fragment_source = apply_varying_locations(fragment_source, "in", locations);
+}
+
+void apply_lighting_v1(std::string& vertex_source, std::string& fragment_source) {
+    if (!replace_lighting_v1_directive(fragment_source)) return;
+    vertex_source = kLightingV1VertexDecls + vertex_source;
+    if (inject_light_deltas(vertex_source) == 0)
+        core_log.warn("LightingV1: vertex shader has no v_WorldPos assignment; scene lights will be undefined");
+}
+
+// WE's reflection code transforms the world normal by CAST3X3(g_ViewProjectionMatrix)
+// in the fragment shader, but that matrix is only bound to the vertex-stage object
+// block (configureParticleBuiltins); the fragment builtin block is already at
+// Sokol's 16-member cap. The matrix is constant for a whole draw, so carry it
+// across the stage interface instead: the vertex stage assigns it from the bound
+// uniform at the top of main, the fragment stage reads the varying. No-op when
+// the fragment shader does not use the matrix, the vertex shader cannot supply
+// it, or no main body anchor exists.
+bool apply_view_projection_varying(std::string& vertex_source, std::string& fragment_source) {
+    const char* name = "g_ViewProjectionMatrix";
+    const char* varying = "v_LweViewProjectionMatrix";
+    if (!has_non_declaration_token(fragment_source, name)) return false;
+    if (!has_whole_token(vertex_source, name)) return false;
+    if (has_whole_token(vertex_source, varying) || has_whole_token(fragment_source, varying)) return false;
+    const size_t main_pos = vertex_source.find("void main");
+    if (main_pos == std::string::npos) return false;
+    const size_t brace = vertex_source.find('{', main_pos);
+    if (brace == std::string::npos) return false;
+
+    remove_uniform_declaration(fragment_source, name);
+    replace_whole_token(fragment_source, name, varying);
+    fragment_source = std::string("in mat4 ") + varying + ";\n" + fragment_source;
+    vertex_source.insert(brace + 1, std::string("\n\t") + varying + " = " + name + ";\n");
+    vertex_source = std::string("out mat4 ") + varying + ";\n" + vertex_source;
+    return true;
 }
 
 bool prepare_vulkan_bindings(sg_shader_desc* desc) {
@@ -275,6 +688,7 @@ bool prepare_vulkan_bindings(sg_shader_desc* desc) {
 std::string make_vulkan_source(const sg_shader_desc& desc, const std::string& original, sg_shader_stage stage) {
     std::string source = strip_version(original);
     remove_precision_statement(source);
+    rewrite_screen_aspect(source);
 
     if (stage == SG_SHADERSTAGE_VERTEX) {
         // Slang numbers vertex inputs by declaration order, but the pipeline layout follows desc.attrs.
@@ -371,6 +785,8 @@ std::string make_vulkan_source(const sg_shader_desc& desc, const std::string& or
         declarations += "(_lwe_view" + std::to_string(pair.view_slot) + ", _lwe_sampler" +
                         std::to_string(pair.sampler_slot) + ")\n";
     }
+
+    zero_leftover_uniforms(source, declarations);
 
     return "#version 450\n" + declarations + source;
 }
