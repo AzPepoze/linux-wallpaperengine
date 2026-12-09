@@ -155,7 +155,7 @@ xmake and Slang need the same manual install as on Debian.
 
 On X11 and Hyprland the program reads the mouse position directly from the desktop. On KDE and GNOME, the mouse is followed only with this step. Without it, the mouse only works over the wallpaper itself.
 
-GNOME does not support the desktop background mode (it has no layer-shell support), so use a normal window or the X11 desktop window there.
+On GNOME, use the GNOME Shell extension for the desktop background (see [GNOME](gnome.md) and [Platforms](platforms.md)). On a GNOME X11 session, a normal window or the X11 desktop window may partially work (Tier 2 in Platforms).
 
 Run these two commands:
 

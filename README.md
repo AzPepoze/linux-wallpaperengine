@@ -104,6 +104,7 @@ Each feature below needs its own libraries. Install only the ones you want.
 | `x11` | Desktop window on X11 | libXrandr |
 | `mpris` | Lets wallpapers read the current song (title, artist, album) from music players | libsystemd |
 | Web | Web wallpapers (projects that show a web page) | Qt6 WebEngine |
+| GNOME Shell extension | Desktop background on GNOME | None; needs GNOME 48-51 and XWayland (see [GNOME](docs/gnome.md)) |
 
 ## Notes
 
@@ -128,6 +129,8 @@ Some references come from these projects:
 | Build, test and debug the program | [docs/development.md](docs/development.md) |
 | Take screenshots without a window | [docs/capture.md](docs/capture.md) |
 | See what works and what does not | [docs/features.md](docs/features.md) |
+| All compositors and window managers | [Platforms](docs/platforms.md) |
+| GNOME desktop background | [GNOME](docs/gnome.md) |
 | Every scene field, and whether the engine uses it | [docs/scene-schema.md](docs/scene-schema.md) |
 | Compare with the upstream launcher | [docs/compatibility.md](docs/compatibility.md) |
 | Learn the Wallpaper Engine file formats and behaviour | [docs/wallpaper-engine-knowledge.md](docs/wallpaper-engine-knowledge.md) |
