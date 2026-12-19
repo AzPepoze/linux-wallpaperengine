@@ -45,12 +45,29 @@ It prints `wayland` or `x11`.
 
 ## Quick start
 
-| Step | What to do |
-| --- | --- |
-| 1 | Install and build it. Follow the [install guide](docs/install.md) |
-| 2 | Run it on a wallpaper: `xmake run linux-wallpaperengine "/path/to/wallpaper"` |
+1. Get the source code:
 
-Replace `/path/to/wallpaper` with the folder of the wallpaper project.
+   ```bash
+   git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
+   ```
+
+   ```bash
+   cd linux-wallpaperengine
+   ```
+
+2. Run the install script. It finds your distro, installs the libraries, builds the program and installs it:
+
+   ```bash
+   ./install/install.sh
+   ```
+
+   To do it by hand instead, or if the script stops, follow the [install guide](docs/install/install.md).
+
+3. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
+
+   ```bash
+   linux-wallpaperengine "/path/to/wallpaper"
+   ```
 
 ## Show a wallpaper
 
@@ -58,24 +75,51 @@ Replace `/path/to/wallpaper` with the folder of the wallpaper project.
 linux-wallpaperengine /path/to/wallpaper [OPTIONS]
 ```
 
-| I want to... | Command |
-| --- | --- |
-| Show it in a normal window | `linux-wallpaperengine /path/to/wallpaper` |
-| Use it as the desktop background on screen DP-4 | `linux-wallpaperengine /path/to/wallpaper -r DP-4 --layer bottom` |
-| Play it without sound | add `-s` |
-| Change a setting while it runs | add `--set-property light=0` |
-| Switch to another wallpaper | run the new one. It uses the transition from `--transition` (default `fade`) |
-
-`-r DP-4` picks the screen. Replace `DP-4` with the name of your screen:
-
-- On X11, run `xrandr` to list the screen names.
-- On Hyprland, run `hyprctl monitors`.
-
 Stop the wallpaper with Ctrl+C in the terminal.
 
-## Build
+### In a normal window
 
-There are two build modes, release and debug. See [Build](docs/build.md).
+```bash
+linux-wallpaperengine /path/to/wallpaper
+```
+
+### As the desktop background
+
+`-r` picks the screen. This example uses the screen `DP-4`:
+
+```bash
+linux-wallpaperengine /path/to/wallpaper -r DP-4 --layer bottom
+```
+
+Replace `DP-4` with the name of your screen. To list the names:
+
+```bash
+linux-wallpaperengine --list-outputs
+```
+
+### Without sound
+
+Add `-s`:
+
+```bash
+linux-wallpaperengine /path/to/wallpaper -s
+```
+
+### Change a setting
+
+Add `--set-property`:
+
+```bash
+linux-wallpaperengine /path/to/wallpaper --set-property light=0
+```
+
+### Switch to another wallpaper
+
+Run the new one. It uses the transition from `--transition` (default `fade`):
+
+```bash
+linux-wallpaperengine /path/to/other-wallpaper
+```
 
 ## Mouse position
 
@@ -90,9 +134,13 @@ Some wallpapers react to the mouse. The `--pointer` option sets where the progra
 | 3 | Wallpaper surface (`surface`) | Exact | Only when the cursor is over the wallpaper, and no source above works |
 | 4 | Mouse motion (`evdev`) | Estimate | Last resort. Follows mouse movement from `/dev/input`, and can drift |
 
-You can also pick one source with `--pointer x11`, `--pointer hyprland`, `--pointer surface` or `--pointer evdev`. If that source does not work, the program moves down the list and logs a warning.
+To pick one source, give its name (`x11`, `hyprland`, `surface` or `evdev`) to `--pointer`. If that source does not work, the program moves down the list and logs a warning.
 
-To let the program read the mouse movement (sources 4 and the `auto` fallback), follow the step in [Install](docs/install.md#mouse-access).
+```bash
+linux-wallpaperengine /path/to/wallpaper --pointer hyprland
+```
+
+To let the program read the mouse movement (source 4 and the `auto` fallback), follow [Mouse access](docs/install/mouse-access.md).
 
 ## Optional features
 
@@ -104,6 +152,7 @@ Each feature below needs its own libraries. Install only the ones you want.
 | `x11` | Desktop window on X11 | libXrandr |
 | `mpris` | Lets wallpapers read the current song (title, artist, album) from music players | libsystemd |
 | Web | Web wallpapers (projects that show a web page) | Qt6 WebEngine |
+| GNOME Shell extension | Desktop background on GNOME | None; needs GNOME 48-51 and XWayland (see [GNOME](docs/desktops/gnome.md)) |
 
 ## Notes
 
@@ -122,15 +171,18 @@ Some references come from these projects:
 
 | I want to... | Read |
 | --- | --- |
-| Install the libraries and build it | [docs/install.md](docs/install.md) |
-| Build modes (release and debug) | [docs/build.md](docs/build.md) |
-| See every option | [docs/options.md](docs/options.md) |
-| Build, test and debug the program | [docs/development.md](docs/development.md) |
-| Take screenshots without a window | [docs/capture.md](docs/capture.md) |
-| See what works and what does not | [docs/features.md](docs/features.md) |
-| Every scene field, and whether the engine uses it | [docs/scene-schema.md](docs/scene-schema.md) |
-| Compare with the upstream launcher | [docs/compatibility.md](docs/compatibility.md) |
-| Learn the Wallpaper Engine file formats and behaviour | [docs/wallpaper-engine-knowledge.md](docs/wallpaper-engine-knowledge.md) |
+| Install the libraries and build it | [docs/install/install.md](docs/install/install.md) |
+| Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
+| Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
+| See every option | [docs/usage/options.md](docs/usage/options.md) |
+| Build, test and debug the program | [docs/dev/development.md](docs/dev/development.md) |
+| Take screenshots without a window | [docs/usage/capture.md](docs/usage/capture.md) |
+| See what works and what does not | [docs/dev/features.md](docs/dev/features.md) |
+| All compositors and window managers | [Platforms](docs/desktops/platforms.md) |
+| GNOME desktop background | [GNOME](docs/desktops/gnome.md) |
+| Every scene field, and whether the engine uses it | [docs/dev/scene-schema.md](docs/dev/scene-schema.md) |
+| Compare with the upstream launcher | [docs/usage/compatibility.md](docs/usage/compatibility.md) |
+| Learn the Wallpaper Engine file formats and behaviour | [docs/dev/wallpaper-engine-knowledge.md](docs/dev/wallpaper-engine-knowledge.md) |
 
 ## STONKS!
 

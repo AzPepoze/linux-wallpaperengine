@@ -1,6 +1,6 @@
 # Capture
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 Capture saves pictures of a wallpaper at the times you choose. It runs without a window, so you can make screenshots from a script or over SSH.
 
@@ -101,7 +101,7 @@ Each shot in the list:
 - a PNG per render pass, when the wallpaper has effects
 
 > [!NOTE]
-> `--capture-dump` is only in debug builds. See [Build](build.md).
+> `--capture-dump` is only in debug builds. See [Build](../dev/build.md).
 
 ## How timing works
 

@@ -9,7 +9,7 @@
 
 namespace wallpaper_engine {
 
-// Wallpaper Engine .mdl puppet model; byte layout is in docs/wallpaper-engine-knowledge.md.
+// Wallpaper Engine .mdl puppet model; byte layout is in docs/dev/wallpaper-engine-knowledge.md.
 
 struct MdlVertex {
     float position[3] = {0, 0, 0};

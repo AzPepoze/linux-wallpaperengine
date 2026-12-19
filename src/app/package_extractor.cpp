@@ -21,7 +21,7 @@ std::string packageFile(const WallpaperSource& source) {
 }
 
 std::string extractOutputDir(const WallpaperSource& source, const CliOptions& opts) {
-    if (opts.has_extract_dir) return opts.extract_dir;
+    if (opts.wallpaper.has_extract_dir) return opts.wallpaper.extract_dir;
     char wp_copy[1024] = {};
     strncpy(wp_copy, source.path.c_str(), sizeof(wp_copy) - 1);
     return std::string("extracted/") + basename(wp_copy);
@@ -36,8 +36,8 @@ std::string detectDefaultWallpaperPath() {
 
 WallpaperSource resolveWallpaperSource(const CliOptions& opts) {
     WallpaperSource source;
-    source.path = opts.wallpaper_arg;
-    source.is_pkg = opts.pkg_flag;
+    source.path = opts.wallpaper.path;
+    source.is_pkg = opts.wallpaper.pkg_flag;
     if (source.path.empty() && !opts.sandbox) source.path = detectDefaultWallpaperPath();
     if (!source.path.empty() && isPackageFile(source.path)) source.is_pkg = true;
     return source;
