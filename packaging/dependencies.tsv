@@ -1,0 +1,19 @@
+# Third-party components that ship inside the binaries, plugins or source tarball.
+# Columns: name, version, license id, source URL (or repo:<path> for vendored code), sha256 of the archive,
+# license files (paths relative to the source root, space separated). Read by deps.sh, collect-licenses.sh,
+# source-tarball.sh. A row's version must match the version xmake pins in xmake/deps.lua and xmake-repo.
+# Git-pinned rows (no upstream sha256 in xmake) record the sha256 of the GitHub commit archive.
+name	version	license	url	sha256	license_files
+ffmpeg	7.1	LGPL-2.1-or-later, LGPL-3.0-or-later (--enable-version3)	https://github.com/FFmpeg/FFmpeg/archive/n7.1.zip	201fe5427412e0a0a0304a545f2aceb7e95e2ef1c26a7e486d3106fd156ed812	COPYING.LGPLv2.1 COPYING.LGPLv3 LICENSE.md
+slang	2026.16 (bc8a0673b3831305ebb78bd3f4bb185714442771)	Apache-2.0 WITH LLVM-exception	https://github.com/shader-slang/slang/archive/bc8a0673b3831305ebb78bd3f4bb185714442771.tar.gz	0a37e09e1e1aead9a0082f233633b0059ed6a1db12a035e626cb1fc15105b303	LICENSE
+quickjs	2024.01.13 (d6c7d169de6fb2c90cd2bd2226ba9dafdef883ce)	MIT	https://github.com/bellard/quickjs/archive/d6c7d169de6fb2c90cd2bd2226ba9dafdef883ce.tar.gz	edb4935e197b7a9087e87afeb3ccfaa2cb92a3664396e005584f11f9ec6651f9	LICENSE
+cjson	1.7.19	MIT	https://github.com/DaveGamble/cJSON/archive/refs/tags/v1.7.19.tar.gz	7fa616e3046edfa7a28a32d5f9eacfd23f92900fe1f8ccd988c1662f30454562	LICENSE
+lz4	1.11.1	BSD-2-Clause	https://github.com/lz4/lz4/archive/refs/tags/v1.11.1.tar.gz	683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7	lib/LICENSE
+sokol	662761bc242382216f8d508cde3d5ee317cc34f3	Zlib	https://github.com/floooh/sokol/archive/662761bc242382216f8d508cde3d5ee317cc34f3.tar.gz	8d5fb2a4ae748e3bd73b11a9223873068e356e29b71a99fda4621abcf7da9071	LICENSE
+miniaudio	0.11.26	MIT OR Unlicense	https://github.com/mackron/miniaudio/archive/refs/tags/0.11.26.tar.gz	838ba55a21c9142adf7b76bdc4351e5cd8b7ae128f46b25ec25f94ae9969c600	LICENSE
+stb	2026.03.18 (28d546d5eb77d4585506a20480f4de2e706dff4c)	MIT OR Unlicense	https://github.com/nothings/stb/archive/28d546d5eb77d4585506a20480f4de2e706dff4c.tar.gz	4ef16a0e174bc33887fec582b01ca239155466e0b48081cc27304298556bed47	LICENSE
+linmath.h	2022.06.19 (3eef82841046507e16a0f6194a61cee2eadd34b3)	WTFPL	https://github.com/datenwolf/linmath.h/archive/3eef82841046507e16a0f6194a61cee2eadd34b3.tar.gz	786c3f9c5e415cc1607d377242759eca736ea1002dcf6312a7f6ae08bc3d6e87	LICENCE
+miniz	3.1.1	MIT	https://github.com/richgel999/miniz/archive/refs/tags/3.1.1.tar.gz	8bb29c7bd6f22356e5583e794bed4a0b3e6dfcbcadb49974fc9270ccca1e5557	LICENSE
+smaa	71c806a838bdd7d517df19192a20f0c61b3ca29d	MIT	repo:third_party/smaa	-	LICENSE.txt
+fxaa	3d30817ebeeade64fe6a4fc3aa1fe4265c29b6fd	BSD-3-Clause	repo:third_party/fxaa	-	LICENSE
+wlr-protocols	bf4fc79abc359eea5a0edec0ac6d4a2b2955f82a	MIT-style permission notice (in each XML)	repo:third_party/wlr-protocols	-	xml-copyright:unstable/wlr-layer-shell-unstable-v1.xml
