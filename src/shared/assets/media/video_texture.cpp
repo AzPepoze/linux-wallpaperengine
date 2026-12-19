@@ -7,6 +7,7 @@
 #include <chrono>
 
 #include "media_source.h"
+#include "missing_decoder.h"
 #include "shared/core/logger.h"
 #include "shared/graphics/backend/gpu_zero_copy.h"
 #include "video_decoder.h"
@@ -146,7 +147,11 @@ std::unique_ptr<VideoTexture> VideoTexture::openPrepared(const char* path) {
 
     AVStream* stream = texture->impl->sw_format->streams[stream_index];
     const AVCodec* decoder = avcodec_find_decoder(stream->codecpar->codec_id);
-    texture->impl->sw_codec = decoder ? avcodec_alloc_context3(decoder) : nullptr;
+    if (!decoder) {
+        LOG_TAG_E(TAG, "%s", missingDecoderMessage(path, stream->codecpar->codec_id, false).c_str());
+        return nullptr;
+    }
+    texture->impl->sw_codec = avcodec_alloc_context3(decoder);
     if (texture->impl->sw_codec) texture->impl->sw_codec->thread_count = 0;
     if (!texture->impl->sw_codec || avcodec_parameters_to_context(texture->impl->sw_codec, stream->codecpar) < 0 ||
         avcodec_open2(texture->impl->sw_codec, decoder, nullptr) < 0)
