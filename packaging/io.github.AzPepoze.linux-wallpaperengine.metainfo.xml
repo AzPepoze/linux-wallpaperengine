@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="console-application">
+  <id>io.github.AzPepoze.linux-wallpaperengine</id>
+  <name>Linux Wallpaper Engine</name>
+  <summary>Plays Wallpaper Engine projects as animated wallpapers</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>Shows animated wallpapers from Wallpaper Engine on Linux. People share their wallpapers as projects, and this program plays those projects, so you do not need Windows.</p>
+    <p>Wallpaper Engine projects use assets from a Wallpaper Engine install. Point the program to that assets folder with the WALLPAPER_ENGINE_PATH environment variable or with engine_path in config.json.</p>
+  </description>
+  <url type="homepage">https://github.com/AzPepoze/linux-wallpaperengine</url>
+  <launchable type="desktop-id">io.github.AzPepoze.linux-wallpaperengine.desktop</launchable>
+  <icon type="stock">io.github.AzPepoze.linux-wallpaperengine</icon>
+  <provides>
+    <binary>linux-wallpaperengine</binary>
+  </provides>
+  <releases/>
+</component>
