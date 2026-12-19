@@ -174,6 +174,7 @@ Some references come from these projects:
 | Install the libraries and build it | [docs/install/install.md](docs/install/install.md) |
 | Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
 | Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
+| Cut a release and see what CI builds | [docs/dev/release.md](docs/dev/release.md) |
 | See every option | [docs/usage/options.md](docs/usage/options.md) |
 | Build, test and debug the program | [docs/dev/development.md](docs/dev/development.md) |
 | Take screenshots without a window | [docs/usage/capture.md](docs/usage/capture.md) |

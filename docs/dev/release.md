@@ -1,0 +1,71 @@
+# Release
+
+Back to the [README](../../README.md).
+
+For maintainers: what CI builds, what a release publishes, and how to cut one.
+
+## What CI builds
+
+CI runs on every push to `dev` and on every pull request.
+
+| Job | Container | Output |
+| --- | --- | --- |
+| `deb` | Ubuntu 26.04 | `.deb` package |
+| `rpm` | `fedora:latest` | `.rpm` package (system FFmpeg) |
+| `appimage` | Ubuntu 26.04 | `.AppImage` (portable) |
+| `tarball` | Ubuntu 26.04 | `.tar.gz` (portable) |
+| `arch` | `archlinux:latest` | `.pkg.tar.zst` |
+
+Each build job is followed by a `verify-*` job. It installs the package in a clean container and runs `--version`.
+
+## Publish
+
+Publish runs only for a `v*` tag. The tag must be `v` plus the `VERSION` file, and its commit must be on `main`.
+
+| Step | What it does |
+| --- | --- |
+| Upload | Adds every package, the source tarball and `SHA256SUMS` to the GitHub release |
+| AppStream | Adds the release entry to the AppStream file on `dev` |
+| AUR | Pushes `linux-wallpaperengine-azpepoze-bin` and `linux-wallpaperengine-azpepoze-git` (needs the `AUR_SSH_PRIVATE_KEY` secret) |
+
+## How to cut a release
+
+1. Set `VERSION` on `dev` to the new version. Replace `0.1.2` with your version:
+
+   ```bash
+   echo 0.1.2 > VERSION
+   ```
+
+2. Merge `dev` into `main` and push `main`:
+
+   ```bash
+   git switch main
+   git merge dev
+   git push origin main
+   ```
+
+3. Tag `v<VERSION>` on `main` and push the tag. `<VERSION>` is the value in `VERSION`:
+
+   ```bash
+   git tag v0.1.2
+   git push origin v0.1.2
+   ```
+
+## Packaging folder
+
+```
+packaging/
+├── shared/     scripts and files used by every package
+├── deb/        nfpm.yaml for the .deb
+├── rpm/        nfpm.yaml for the .rpm
+├── arch/       PKGBUILD for the local Arch package
+├── arch/aur/   the two AUR packages and render.sh
+├── appimage/   build.sh for the AppImage
+└── tarball/    build.sh for the tar.gz
+```
+
+## Licenses
+
+- FFmpeg is built as LGPL: no `--enable-gpl` and no `--enable-nonfree`. `packaging/shared/check-ffmpeg-license.sh` checks this.
+- `LICENSE` ships in every package.
+- `THIRD_PARTY_NOTICES.md` ships in the `.deb`, `.rpm`, `.AppImage`, `.tar.gz` and the `linux-wallpaperengine-azpepoze-bin` AUR package.
