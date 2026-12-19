@@ -227,7 +227,10 @@ jobs:
           path: /home/builder/.xmake/packages
           key: xmake-packages-arch-archlinux-latest-${{ hashFiles('xmake/deps.lua') }}
       - name: Give the build user its xmake cache
-        run: chown -R builder /home/builder/.xmake
+        # The cache step creates nothing on a cache miss, so the directory is made here first.
+        run: |
+          install -d -o builder -g builder /home/builder/.xmake
+          chown -R builder /home/builder/.xmake
       - name: Build package with makepkg
         run: runuser -u builder -- bash -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --noconfirm --force"
       - name: Collect package
