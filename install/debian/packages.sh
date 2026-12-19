@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2154 # OS_ID is set by install.sh before this file is sourced
 PACKAGES=(
-    build-essential pkg-config git cmake
+    build-essential pkg-config git cmake curl
     libvulkan-dev libx11-dev libxcursor-dev libxi-dev
     libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev
     libva-dev libdrm-dev

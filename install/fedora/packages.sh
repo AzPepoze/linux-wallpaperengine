@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 PACKAGES=(
-    gcc-c++ git pkgconf-pkg-config cmake
+    gcc-c++ git pkgconf-pkg-config cmake curl
     vulkan-loader-devel
     libX11-devel libXcursor-devel libXi-devel
     libva-devel libdrm-devel
