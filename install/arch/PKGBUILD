@@ -2,9 +2,11 @@
 # Builds Linux Wallpaper Engine from the git repository (there is no release yet).
 #
 # Use:  cd install/arch && makepkg -si
+# Inside this checkout it builds the working tree (uncommitted changes
+# included); copied elsewhere it clones the repository instead.
 
 pkgname=linux-wallpaper-engine
-pkgver=0
+pkgver=r829.a058860
 pkgrel=1
 pkgdesc="Plays Wallpaper Engine projects on Linux (beta)"
 arch=('x86_64')
@@ -51,15 +53,54 @@ makedepends=(
     'qt6-webengine'
 )
 
-source=("$pkgname::git+${url}.git")
-sha256sums=('SKIP')
+# This checkout's root when PKGBUILD runs inside it (install/arch/../..).
+_local_checkout() {
+    local build_dir="${startdir:-$(dirname "${BASH_SOURCE[0]}")}"
+    local candidate="$build_dir/../.."
+    if [[ -e "$candidate/.git" && -f "$candidate/xmake.lua" ]]; then
+        cd "$candidate" && pwd
+    fi
+}
+
+_local_root="$(_local_checkout)"
+if [[ -n "$_local_root" ]]; then
+    # prepare() copies the checkout, so there is nothing to download.
+    source=()
+    sha256sums=()
+else
+    source=("$pkgname::git+${url}.git")
+    sha256sums=('SKIP')
+fi
 
 pkgver() {
-    cd "$srcdir/$pkgname"
+    local root="$srcdir/$pkgname"
+    local checkout
+    checkout="$(_local_checkout)"
+    if [[ -n "$checkout" ]]; then
+        root="$checkout"
+    fi
+    cd "$root"
     printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 prepare() {
+    local checkout
+    checkout="$(_local_checkout)"
+    if [[ -n "$checkout" ]]; then
+        msg2 "Using local checkout: $checkout"
+        rm -rf "$srcdir/$pkgname"
+        mkdir -p "$srcdir/$pkgname"
+        tar -C "$checkout" \
+            --exclude='./.cache' --exclude='./.claude' --exclude='./.worktrees' \
+            --exclude='./.xmake' --exclude='./bin' --exclude='./build' \
+            --exclude='./compile_commands.json' --exclude='./config.json' \
+            --exclude='./converted' --exclude='./diagnostics' \
+            --exclude='./extracted' --exclude='./tmp' --exclude='./utils/out' \
+            --exclude='./install/arch/linux-wallpaper-engine' \
+            --exclude='./install/arch/pkg' --exclude='./install/arch/src' \
+            --exclude='./install/arch/*.pkg.tar.*' \
+            -cf - . | tar -C "$srcdir/$pkgname" -xf -
+    fi
     cd "$srcdir/$pkgname"
     git submodule update --init
 }
