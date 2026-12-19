@@ -36,6 +36,7 @@ build_appimage() {
     tool="$(appimagetool_binary)"
     mkdir -p "$appdir/usr"
     cp -a "$stage/usr/bin" "$stage/usr/lib" "$stage/usr/share" "$appdir/usr/"
+    ln -sf "$APP_ID.metainfo.xml" "$appdir/usr/share/metainfo/$APP_ID.appdata.xml"
     cp "$SHARED_DIR/$APP_ID.desktop" "$appdir/$APP_ID.desktop"
     cp "$SHARED_DIR/$APP_ID.png" "$appdir/$APP_ID.png"
     ln -sf "$APP_ID.png" "$appdir/.DirIcon"
