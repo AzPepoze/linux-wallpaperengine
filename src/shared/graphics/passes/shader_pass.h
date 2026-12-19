@@ -20,7 +20,7 @@
 #include "wallpaper/2d/animation_curve.h"
 #include "wallpaper/2d/effects/effect_parser.h"
 
-class EngineContext;
+struct EngineContext;
 
 struct ShaderSourceSet {
     std::string raw_vs;

@@ -6,7 +6,7 @@
 #include <memory>
 #include <string>
 
-class EngineContext;
+struct EngineContext;
 class ShaderPass;
 
 class PassLoader {

@@ -5,7 +5,7 @@
 
 #include "shared/graphics/gfx_resource.h"
 
-class EngineContext;
+struct EngineContext;
 class UserProperties;
 
 class ILayer {

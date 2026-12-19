@@ -18,7 +18,7 @@
 #include "shared/graphics/texture_size.h"
 #include "wallpaper/2d/script/scene_script.h"
 
-class EngineContext;
+struct EngineContext;
 class Effect;
 class IRenderObserver;
 class ShaderPass;

@@ -11,7 +11,7 @@
 
 #include "shared/graphics/passes/shader_pass.h"
 
-class EngineContext;
+struct EngineContext;
 class Effect;
 
 namespace wallpaper_engine {
