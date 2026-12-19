@@ -50,6 +50,12 @@ linux-wallpaperengine /path/to/wallpaper -r <output>
 
 Replace `<output>` with your screen name, and `/path/to/wallpaper` with the folder of the wallpaper project.
 
+To list the screen names:
+
+```bash
+linux-wallpaperengine --list-outputs
+```
+
 To force this backend, use `--backend gnome`:
 
 ```bash
