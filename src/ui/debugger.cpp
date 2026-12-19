@@ -18,9 +18,9 @@
 #include "sandbox_catalog.h"
 #include "shared/core/engine_context.h"
 #include "shared/core/logger.h"
+#include "shared/graphics/backend/sokol/sokol_log_bridge.h"
 #include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "sokol_app.h"
-#include "sokol_log.h"
 #include "ui/inspector/global_inspector.h"
 #include "ui/inspector/layer_inspector.h"
 #include "ui/panels/hierarchy_panel.h"
@@ -182,7 +182,7 @@ void layerClipboardSet(ImGuiContext*, const char* text) {
 
 void Debugger::init() {
     simgui_desc_t desc = {};
-    desc.logger.func = slog_func;
+    desc.logger.func = sokolLogBridge;
     desc.disable_set_mouse_cursor = surface::hasProvider();
     desc.no_default_font = true;  // the default font plus script fallbacks are added below
     simgui_setup(&desc);

@@ -44,7 +44,7 @@
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
-#include "sokol_log.h"
+#include "shared/graphics/backend/sokol/sokol_log_bridge.h"
 #include "sokol_time.h"
 #include "wallpaper/2d/camera/parallax.h"
 #include "wallpaper/2d/scene_2d_wallpaper.h"
@@ -122,7 +122,7 @@ static void initAudio() {
 static void initGraphics() {
     sg_desc s_desc = {};
     s_desc.environment = surface::environment();
-    s_desc.logger.func = slog_func;
+    s_desc.logger.func = sokolLogBridge;
     s_desc.buffer_pool_size = 2048;
     s_desc.image_pool_size = 2048;
     s_desc.view_pool_size = 4096;
@@ -613,7 +613,7 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             ctx.runtime_mode == RuntimeMode::Sandbox ? "Linux Wallpaper Engine Sandbox" : "Linux Wallpaper Engine";
     }
     desc.icon.sokol_default = true;
-    desc.logger.func = slog_func;
+    desc.logger.func = sokolLogBridge;
     desc.enable_clipboard = true;
     if (lwe_headless_requested()) headless::setSize(cli.capture.width, cli.capture.height, cli.capture.fps);
     return desc;
