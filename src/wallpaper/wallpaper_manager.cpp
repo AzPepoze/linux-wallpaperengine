@@ -716,7 +716,10 @@ void WallpaperManager::applyAudioRequest(EngineContext& ctx, const SwitchRequest
 
     if (request.audio_device.empty() || request.audio_device == audio.playbackDevice()) return;
     if (!audio.setPlaybackDevice(request.audio_device))
-        LOG_TAG_W("WALLPAPER_MGR", "could not open output '%s'; audio stays silent", request.audio_device.c_str());
+        LOG_TAG_W("WALLPAPER_MGR",
+                  "could not open output '%s'; audio stays silent. Pick a device with --audio-device, or list them with "
+                  "--list-audio-devices.",
+                  request.audio_device.c_str());
     // The engine reopened, so sounds and video audio of the running wallpaper must be loaded again.
     if (request.path.empty() && active_instance_ && !pending_switch_) {
         SwitchRequest reload;

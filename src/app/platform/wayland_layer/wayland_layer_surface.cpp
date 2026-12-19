@@ -321,7 +321,9 @@ void WaylandLayerSurface::Impl::applyScale() {
 bool WaylandLayerSurface::Impl::connect() {
     display = wl_display_connect(nullptr);
     if (!display) {
-        LOG_E("[LAYER] cannot connect to the Wayland display");
+        LOG_E(
+            "[LAYER] cannot connect to the Wayland display. Check that WAYLAND_DISPLAY is set and the compositor is "
+            "running.");
         return false;
     }
     registry = wl_display_get_registry(display);
@@ -344,7 +346,8 @@ bool WaylandLayerSurface::Impl::chooseOutput() {
     if (index < 0) {
         std::string available;
         for (const std::string& name : names) available += (available.empty() ? "" : ", ") + name;
-        LOG_E("[LAYER] output '%s' not found (available: %s)", config.output.c_str(), available.c_str());
+        LOG_E("[LAYER] output '%s' not found (available: %s). Pass one of the available outputs to -r/--screen-root.",
+              config.output.c_str(), available.c_str());
         return false;
     }
     target = outputs[static_cast<size_t>(index)].get();

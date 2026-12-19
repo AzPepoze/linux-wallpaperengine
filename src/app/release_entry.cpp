@@ -13,7 +13,7 @@ extern "C" bool lwe_headless_requested();
 int main(int argc, char* argv[]) {
     for (int index = 1; index < argc; ++index) {
         if (strcmp(argv[index], "--sandbox") == 0) {
-            fprintf(stderr, "--sandbox is available only in debug builds.\n");
+            fprintf(stderr, "--sandbox is available only in debug builds. Build with `xmake f -m debug` to use it.\n");
             return 1;
         }
     }

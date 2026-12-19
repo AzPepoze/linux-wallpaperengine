@@ -12,6 +12,7 @@
 #include "wallpaper/2d/scene_2d_wallpaper.h"
 #include "wallpaper/2d/script/script_engine.h"
 #include "wallpaper/video/video_wallpaper.h"
+#include "wallpaper/web/web_renderer_process.h"
 #include "wallpaper/web/web_wallpaper.h"
 
 namespace {
@@ -65,17 +66,27 @@ bool WallpaperLoader::canLoad(const ProjectInfo& info) {
             return true;
         case ProjectType::Web:
             if (!LWE_WEB) {
-                LOG_TAG_E("WALLPAPER_MGR", "built without web support (xmake f --web=y)");
+                LOG_TAG_E("WALLPAPER_MGR",
+                          "This build has no web wallpaper support. Install Qt6 WebEngine, then rebuild; web support "
+                          "turns on by itself when Qt6 WebEngine is found.");
+                return false;
+            }
+            if (!web_renderer::probeProblem().empty()) {
+                LOG_TAG_E("WALLPAPER_MGR", "%s", web_renderer::probeProblem().c_str());
                 return false;
             }
             return true;
         case ProjectType::Unsupported:
-            LOG_TAG_E("WALLPAPER_MGR", "Unsupported wallpaper type: %s", info.type_name.c_str());
+            LOG_TAG_E("WALLPAPER_MGR", "Unsupported wallpaper type: %s. Supported types: scene, video, web.",
+                      info.type_name.c_str());
             return false;
         case ProjectType::None:
             break;
     }
-    LOG_TAG_W("WALLPAPER_MGR", "No supported wallpaper found in directory: %s", info.root.c_str());
+    LOG_TAG_W("WALLPAPER_MGR",
+              "No wallpaper found in %s: the folder has no project.json or scene.json. Pass the folder of a single "
+              "wallpaper.",
+              info.root.c_str());
     return false;
 }
 

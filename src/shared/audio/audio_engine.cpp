@@ -84,12 +84,18 @@ void AudioEngine::openPlayback() {
     if (!isDefaultDevice(impl->device_name)) {
         impl->has_playback_id = findPlaybackId(impl->context, impl->device_name, impl->playback_id);
         if (!impl->has_playback_id)
-            LOG_TAG_W("AUDIO", "No playback device matches '%s'; using the default", impl->device_name.c_str());
+            LOG_TAG_W(
+                "AUDIO",
+                "No playback device matches '%s'; using the default. Pass a device name from --list-audio-devices "
+                "to --audio-device.",
+                impl->device_name.c_str());
     }
     if (impl->has_playback_id) engine_config.pPlaybackDeviceID = &impl->playback_id;
 
     if (ma_engine_init(&engine_config, &impl->engine) != MA_SUCCESS) {
-        LOG_TAG_W("AUDIO", "No playback device available; file and video audio will be silent");
+        LOG_TAG_W(
+            "AUDIO",
+            "No playback device available; file and video audio will be silent. Run with --no-audio to skip audio.");
         return;
     }
     impl->engine_ok = true;

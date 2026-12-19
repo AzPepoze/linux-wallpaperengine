@@ -27,6 +27,7 @@
 #include "wallpaper/2d/scene_builder.h"
 #include "wallpaper/web/web_dmabuf_ipc.h"
 #include "wallpaper/web/web_ipc.h"
+#include "wallpaper/web/web_renderer_process.h"
 #include "wallpaper/web/web_renderer_shared.h"
 
 extern char** environ;
@@ -34,22 +35,6 @@ extern char** environ;
 #if LWE_WEB
 
 namespace {
-constexpr const char* kRendererName = "linux-wallpaperengine-webrender";
-
-std::string resolveRendererPath() {
-    const char* override_path = getenv("LWE_WEB_RENDERER");
-    if (override_path && override_path[0] != '\0') return override_path;
-
-    char exe[1024];
-    const ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-    if (len <= 0) return kRendererName;
-    exe[len] = '\0';
-    char* slash = strrchr(exe, '/');
-    if (!slash) return kRendererName;
-    *slash = '\0';
-    return std::string(exe) + "/" + kRendererName;
-}
-
 // Default user properties from project.json, in the {name: {value}} shape applyUserProperties expects.
 std::string buildUserProperties(const std::string& html_path) {
     std::string dir = html_path;
@@ -150,7 +135,7 @@ bool WebWallpaper::load(const std::string& path, EngineContext& ctx) {
 
     fcntl(sockets[0], F_SETFD, FD_CLOEXEC);  // only the child's end may leak, or EOF never arrives
 
-    const std::string renderer = resolveRendererPath();
+    const std::string renderer = web_renderer::rendererPath();
     char memfd_arg[16];
     char ctrl_arg[16];
     char width_arg[16];
@@ -192,7 +177,10 @@ bool WebWallpaper::load(const std::string& path, EngineContext& ctx) {
     const int spawn_result = posix_spawn(&child, renderer.c_str(), nullptr, nullptr, argv.data(), environ);
     close(sockets[1]);
     if (spawn_result != 0) {
-        LOG_TAG_E("WEB", "Failed to start web renderer '%s': %s", renderer.c_str(), strerror(spawn_result));
+        LOG_TAG_E("WEB",
+                  "Failed to start web renderer '%s': %s. Check that LWE_WEB_RENDERER points to an executable "
+                  "linux-wallpaperengine-webrender.",
+                  renderer.c_str(), strerror(spawn_result));
         close(sockets[0]);
         pthread_mutex_destroy(&frame->mutex);
         munmap(mapping, size);
@@ -260,7 +248,7 @@ void WebWallpaper::pollChild() {
         int status = 0;
         if (waitpid(child_pid_, &status, WNOHANG) == child_pid_) {
             child_pid_ = -1;
-            LOG_TAG_W("WEB", "Web renderer exited (status %d)", status);
+            LOG_TAG_W("WEB", "Web renderer %s", web_renderer::describeExit(status).c_str());
         }
     }
     if (!frame_ || image_.id == SG_INVALID_ID) return;

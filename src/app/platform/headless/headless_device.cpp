@@ -118,7 +118,9 @@ bool Device::pickPhysicalDevice() {
 
     const Candidate* chosen = chooseCandidate(candidates);
     if (!chosen) {
-        LOG_TAG_E(kTag, "no Vulkan 1.3 GPU with the required extensions and queues");
+        LOG_TAG_E(kTag,
+                  "no Vulkan 1.3 GPU with the required extensions and queues. Install the Vulkan driver for your "
+                  "graphics card.");
         return false;
     }
     physical_device_ = chosen->device;

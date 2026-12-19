@@ -104,7 +104,10 @@ BlendShaderSources prepareBlendShaderSources(const IAssetResolver& assets, int b
 
     // Do not fall back to an approximate implementation when the authoritative WE header is missing.
     if (processed_frag.find("#include \"common_blending.h\"") != std::string::npos) {
-        LOG_TAG_E("RENDER", "Required Wallpaper Engine common_blending.h was not found for blend mode %d", blend_mode);
+        LOG_TAG_E("RENDER",
+                  "Required Wallpaper Engine common_blending.h was not found for blend mode %d. Check that "
+                  "--assets-dir points to a complete Wallpaper Engine install.",
+                  blend_mode);
         return result;
     }
 

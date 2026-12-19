@@ -61,7 +61,7 @@ class VideoDecoder {
     }
 
    private:
-    bool initDecoder(ZeroCopyMetrics& zero_copy, const std::string& drm_render_node);
+    bool initDecoder(const char* path, ZeroCopyMetrics& zero_copy, const std::string& drm_render_node);
 
     AVFormatContext* format_ctx_ = nullptr;
     AVCodecContext* decoder_ctx_ = nullptr;

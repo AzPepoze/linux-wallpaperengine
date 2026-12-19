@@ -127,13 +127,13 @@ void GpuDeviceManager::init() {
     instance_info.pApplicationInfo = &app_info;
 
     if (vkCreateInstance(&instance_info, nullptr, &instance_) != VK_SUCCESS) {
-        LOG_TAG_W(TAG, "Failed to create Vulkan instance for GPU enumeration");
+        LOG_TAG_W(TAG, "No Vulkan GPU found. Install the Vulkan driver for your graphics card.");
         return;
     }
 
     uint32_t pdev_count = 0;
     if (vkEnumeratePhysicalDevices(instance_, &pdev_count, nullptr) != VK_SUCCESS || pdev_count == 0) {
-        LOG_TAG_W(TAG, "No Vulkan physical devices found");
+        LOG_TAG_W(TAG, "No Vulkan GPU found. Install the Vulkan driver for your graphics card.");
         return;
     }
 
@@ -245,7 +245,15 @@ bool GpuDeviceManager::selectGpu(const std::string& selector) {
         }
     }
 
-    LOG_TAG_W(TAG, "GPU selector '%s' did not match any available GPU", selector.c_str());
+    std::string available;
+    for (const GpuDeviceInfo& device : devices_) {
+        if (!available.empty()) available += ", ";
+        available += device.name;
+    }
+    LOG_TAG_W(TAG,
+              "GPU selector '%s' did not match any available GPU (available: %s). Pass --gpu with one of these names, "
+              "or list them with --list-gpus.",
+              selector.c_str(), available.empty() ? "none" : available.c_str());
     return false;
 }
 

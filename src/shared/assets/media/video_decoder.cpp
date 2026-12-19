@@ -21,7 +21,7 @@ bool VideoDecoder::openFile(const char* path, ZeroCopyMetrics& zero_copy, const 
     fallback_reason_.clear();
 
     if (!io_.open(wallpaper_engine::openMediaSource(path))) {
-        LOG_TAG_E(TAG, "Could not read %s", path);
+        LOG_TAG_E(TAG, "Could not read %s. Check that the file exists and is readable.", path);
         return false;
     }
     format_ctx_ = avformat_alloc_context();
@@ -40,10 +40,10 @@ bool VideoDecoder::openFile(const char* path, ZeroCopyMetrics& zero_copy, const 
         close();
         return false;
     }
-    return initDecoder(zero_copy, drm_render_node);
+    return initDecoder(path, zero_copy, drm_render_node);
 }
 
-bool VideoDecoder::initDecoder(ZeroCopyMetrics& zero_copy, const std::string& custom_drm_node) {
+bool VideoDecoder::initDecoder(const char* path, ZeroCopyMetrics& zero_copy, const std::string& custom_drm_node) {
     (void)zero_copy;
     int result = avformat_find_stream_info(format_ctx_, nullptr);
     if (result < 0) {
@@ -54,7 +54,7 @@ bool VideoDecoder::initDecoder(ZeroCopyMetrics& zero_copy, const std::string& cu
 
     video_stream_index_ = av_find_best_stream(format_ctx_, AVMEDIA_TYPE_VIDEO, -1, -1, nullptr, 0);
     if (video_stream_index_ < 0) {
-        LOG_TAG_E(TAG, "No video stream found in container");
+        LOG_TAG_E(TAG, "No video stream found in %s; the file has no video track to play.", path);
         close();
         return false;
     }
@@ -62,7 +62,7 @@ bool VideoDecoder::initDecoder(ZeroCopyMetrics& zero_copy, const std::string& cu
     AVStream* stream = format_ctx_->streams[video_stream_index_];
     const AVCodec* codec = avcodec_find_decoder(stream->codecpar->codec_id);
     if (!codec) {
-        LOG_TAG_E(TAG, "Decoder not found for codec ID %d", stream->codecpar->codec_id);
+        LOG_TAG_E(TAG, "No decoder for codec %s in this FFmpeg build.", avcodec_get_name(stream->codecpar->codec_id));
         close();
         return false;
     }
