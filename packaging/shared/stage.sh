@@ -10,7 +10,7 @@ readonly INSTALL_TARGETS=(linux-wallpaperengine linux-wallpaperengine-webrender 
 # Prints the INSTALL_TARGETS that the current configuration defines (web, layer_shell and mpris can be off).
 configured_targets() {
     local defined
-    defined="$(xmake show -P "$PROJECT_DIR" -l targets --format=json | tr -d '[]"' | tr ',' '\n')"
+    defined="$(xmake show -P "$PROJECT_DIR" -l targets --json | tr -d '[]"' | tr ',' '\n')"
     local name
     for name in "${INSTALL_TARGETS[@]}"; do
         if grep -qxF "$name" <<<"$defined"; then
