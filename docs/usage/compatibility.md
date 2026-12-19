@@ -1,6 +1,6 @@
 # Compatibility
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 Upstream: [Almamu/linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine). This table lists its command-line options and whether this project has them.
 

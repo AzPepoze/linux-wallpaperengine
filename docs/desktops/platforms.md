@@ -1,6 +1,6 @@
 # Platforms
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 This page lists the window managers (WMs), compositors and desktops this program can use as a desktop background. A **compositor** is the program that draws windows on Wayland. A **window manager** is the program that places windows on X11.
 
@@ -19,7 +19,7 @@ Tiers:
 
 | Name | Notes |
 | --- | --- |
-| Hyprland | Tested (see [Features](features.md)) |
+| Hyprland | Tested (see [Features](../dev/features.md)) |
 | Sway / SwayFx | Layer-shell |
 | Wayfire | Layer-shell |
 | labwc | Layer-shell |
@@ -148,7 +148,7 @@ With `--backend auto` (the default), the program tries these in order:
 3. GNOME extension window, on a GNOME session
 4. Normal window
 
-Use `--backend` to force one backend. See [Options](options.md).
+Use `--backend` to force one backend. See [Options](../usage/options.md).
 
 > [!NOTE]
 > One process handles one output. Multi-monitor in one process is not supported, on any backend. Run one process per output instead.
@@ -156,5 +156,5 @@ Use `--backend` to force one backend. See [Options](options.md).
 ## More
 
 - [GNOME](gnome.md): the GNOME Shell extension guide
-- [Features](features.md): what works, per feature
-- [Options](options.md): `--backend` and the other options
+- [Features](../dev/features.md): what works, per feature
+- [Options](../usage/options.md): `--backend` and the other options

@@ -1,10 +1,10 @@
 # Build
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 Building turns the source code into a program. Run every command below in the project folder.
 
-First install the libraries for your distro. See [Install](install.md).
+First install the libraries for your distro. See [Install](../install/install.md).
 
 ## Build modes
 
@@ -103,8 +103,8 @@ xmake f --help
 
 These only work in a debug build.
 
-- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Options](options.md#debug-builds-only).
-- **Diagnostics:** `--capture-dump` saves output to a folder. It can be slow, so use it when you are finding a bug. See [Capture](capture.md).
+- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Options](../usage/options.md#debug-builds-only).
+- **Diagnostics:** `--capture-dump` saves output to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
 - **Effect sandbox:** this builds the debug build and starts the sandbox:
 
   ```bash
@@ -115,6 +115,6 @@ These only work in a debug build.
 
 | I want to... | Read |
 | --- | --- |
-| Install the libraries | [Install](install.md) |
-| See every option | [Options](options.md) |
+| Install the libraries | [Install](../install/install.md) |
+| See every option | [Options](../usage/options.md) |
 | Run the tests and the checks | [Development](development.md) |

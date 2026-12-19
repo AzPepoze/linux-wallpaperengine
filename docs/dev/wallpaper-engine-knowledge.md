@@ -1,6 +1,6 @@
 # Wallpaper Engine knowledge
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 This page collects the facts about Wallpaper Engine that this project depends on: file formats, asset lookup, and behaviour that the code copies on purpose. Read it before you change a parser or a renderer. For what the install ships, see [Wallpaper Engine assets](wallpaper-engine-assets.md).
 
@@ -31,7 +31,7 @@ Assets are resolved relative to a base path. The first match wins.
 | 3            | `<install>/assets/presets/<preset>/<rel>` (only for `materials/presets/<preset>.json`) |
 | 4            | `<install>/<rel>`                                                                        |
 
-Source: [`src/shared/assets/providers/asset_provider.cpp`](../src/shared/assets/providers/asset_provider.cpp).
+Source: [`src/shared/assets/providers/asset_provider.cpp`](../../src/shared/assets/providers/asset_provider.cpp).
 
 ### Wallpaper (`WallpaperAssetProvider`)
 
@@ -47,7 +47,7 @@ The wallpaper folder is checked first, so a project can override an install asse
 - The magic is `PKGV`. Some packages have 4 unknown bytes before it, so the reader tries offset 0 and then offset 4.
 - Strings are stored as a `u32` length followed by that many bytes, with no terminator.
 
-Source: [`src/shared/assets/unpack.cpp`](../src/shared/assets/unpack.cpp), [`src/shared/core/vfs.cpp`](../src/shared/core/vfs.cpp).
+Source: [`src/shared/assets/unpack.cpp`](../../src/shared/assets/unpack.cpp), [`src/shared/core/vfs.cpp`](../../src/shared/core/vfs.cpp).
 
 ## Textures (TEX)
 
@@ -64,7 +64,7 @@ A TEX file has three parts: a `TEXV` header, a `TEXI` info block, and a `TEXB` c
 | `image_width`, `image_height` | Size of the top mip.                                                                                    |
 | `TEXB000x`                      | Container magic.`TEXB0003` adds one `u32`. `TEXB0004` adds two, and the second is a video marker. |
 
-Source: [`src/shared/assets/tex_header.cpp`](../src/shared/assets/tex_header.cpp).
+Source: [`src/shared/assets/tex_header.cpp`](../../src/shared/assets/tex_header.cpp).
 
 ### Pixel formats
 
@@ -77,7 +77,7 @@ Source: [`src/shared/assets/tex_header.cpp`](../src/shared/assets/tex_header.cpp
 | 8             | RG8            | RG8               |
 | 9             | R8 (grayscale) | R8                |
 
-Source: [`src/shared/assets/tex_decoder_internal.h`](../src/shared/assets/tex_decoder_internal.h), [`src/shared/assets/tex_format.cpp`](../src/shared/assets/tex_format.cpp).
+Source: [`src/shared/assets/tex_decoder_internal.h`](../../src/shared/assets/tex_decoder_internal.h), [`src/shared/assets/tex_format.cpp`](../../src/shared/assets/tex_format.cpp).
 
 ### Video textures
 
@@ -134,14 +134,14 @@ Every vertex starts with its position (3 `f32` at +0).
 | MDLS  | One entry per bone:`u32` type, `u32` parent (`0xFFFFFFFF` = root), `u32` payload bytes (64 = bind matrix), row-major 4x4 bind matrix, info JSON string, name string. |
 | MDLA  | `fps`, `frameCount`, then one track per bone. Each track has `frameCount + 1` keyframes of 36 bytes: translation xyz, rotation xyz in radians, scale xyz.              |
 
-Source: [`src/wallpaper/2d/puppet/mdl_parser.cpp`](../src/wallpaper/2d/puppet/mdl_parser.cpp), [`src/wallpaper/2d/puppet/mdl_parser.h`](../src/wallpaper/2d/puppet/mdl_parser.h).
+Source: [`src/wallpaper/2d/puppet/mdl_parser.cpp`](../../src/wallpaper/2d/puppet/mdl_parser.cpp), [`src/wallpaper/2d/puppet/mdl_parser.h`](../../src/wallpaper/2d/puppet/mdl_parser.h).
 
 ## Scene transforms
 
 - A scene node's local transform is applied as `T * Rz * Ry * Rx * S`: translate, then rotate Z, Y, X, then scale.
 - Angles are in degrees.
 
-Source: [`src/wallpaper/2d/tree/scene_tree.cpp`](../src/wallpaper/2d/tree/scene_tree.cpp).
+Source: [`src/wallpaper/2d/tree/scene_tree.cpp`](../../src/wallpaper/2d/tree/scene_tree.cpp).
 
 ## Particles
 
@@ -152,7 +152,7 @@ Source: [`src/wallpaper/2d/tree/scene_tree.cpp`](../src/wallpaper/2d/tree/scene_
 | Follow children      | When the parent ends, the follow child's particles are cleared. Spawn and death children expire on their own.                                                      |
 | Random draws         | Initializer draws are`pow(random, exponent)` between the bounds. Exponent 1 is a plain uniform draw.                                                             |
 
-Sources: [`src/wallpaper/2d/layers/particle/particle_parser.cpp`](../src/wallpaper/2d/layers/particle/particle_parser.cpp), [`src/wallpaper/2d/layers/particle/particle_spawner.cpp`](../src/wallpaper/2d/layers/particle/particle_spawner.cpp), [`src/wallpaper/2d/layers/particle/particle_simulation.cpp`](../src/wallpaper/2d/layers/particle/particle_simulation.cpp).
+Sources: [`src/wallpaper/2d/layers/particle/particle_parser.cpp`](../../src/wallpaper/2d/layers/particle/particle_parser.cpp), [`src/wallpaper/2d/layers/particle/particle_spawner.cpp`](../../src/wallpaper/2d/layers/particle/particle_spawner.cpp), [`src/wallpaper/2d/layers/particle/particle_simulation.cpp`](../../src/wallpaper/2d/layers/particle/particle_simulation.cpp).
 
 ## Text
 
@@ -161,7 +161,7 @@ Sources: [`src/wallpaper/2d/layers/particle/particle_parser.cpp`](../src/wallpap
 - Glyphs are rendered at up to 2x supersampling, with a 4096 px cap per texture.
 - Characters missing from the authored font fall back to system fonts.
 
-Source: [`src/wallpaper/2d/layers/text/text_raster.cpp`](../src/wallpaper/2d/layers/text/text_raster.cpp).
+Source: [`src/wallpaper/2d/layers/text/text_raster.cpp`](../../src/wallpaper/2d/layers/text/text_raster.cpp).
 
 ## Transitions
 
@@ -184,13 +184,13 @@ Playlist transitions use the `FADEEFFECT` combo values 0 to 26:
 | 12    | Lines            | 26    | Boilover      |
 | 13    | Zoom             |       |               |
 
-Source: [`src/wallpaper/transition/transition_catalog.h`](../src/wallpaper/transition/transition_catalog.h). The random pick for a seed always returns the same effect.
+Source: [`src/wallpaper/transition/transition_catalog.h`](../../src/wallpaper/transition/transition_catalog.h). The random pick for a seed always returns the same effect.
 
 ## Shaders
 
 - Some materials use DX11 HLSL as a fallback. The HLSL path compiles it to SPIR-V and needs no source rewriting.
 
-Source: [`src/shared/graphics/shader/shader_slang_compile_hlsl.cpp`](../src/shared/graphics/shader/shader_slang_compile_hlsl.cpp).
+Source: [`src/shared/graphics/shader/shader_slang_compile_hlsl.cpp`](../../src/shared/graphics/shader/shader_slang_compile_hlsl.cpp).
 
 ## SceneScript
 
@@ -200,7 +200,7 @@ Source: [`src/shared/graphics/shader/shader_slang_compile_hlsl.cpp`](../src/shar
 - Bindings added by a running script take effect after the update loop finishes.
 - The UI language reports as `en-us` style tags, taken from the locale.
 
-Sources: [`src/wallpaper/2d/script/scene_script.h`](../src/wallpaper/2d/script/scene_script.h), [`src/wallpaper/2d/script/script_value_js.cpp`](../src/wallpaper/2d/script/script_value_js.cpp), [`src/wallpaper/2d/script/script_engine_prelude.cpp`](../src/wallpaper/2d/script/script_engine_prelude.cpp), [`src/wallpaper/2d/script/script_bindings.cpp`](../src/wallpaper/2d/script/script_bindings.cpp).
+Sources: [`src/wallpaper/2d/script/scene_script.h`](../../src/wallpaper/2d/script/scene_script.h), [`src/wallpaper/2d/script/script_value_js.cpp`](../../src/wallpaper/2d/script/script_value_js.cpp), [`src/wallpaper/2d/script/script_engine_prelude.cpp`](../../src/wallpaper/2d/script/script_engine_prelude.cpp), [`src/wallpaper/2d/script/script_bindings.cpp`](../../src/wallpaper/2d/script/script_bindings.cpp).
 
 ## User properties
 
@@ -208,11 +208,11 @@ Sources: [`src/wallpaper/2d/script/scene_script.h`](../src/wallpaper/2d/script/s
 - A label property has no value of its own. Upstream shows its text.
 - Scene settings that a script can read are named as SceneScript sees them, such as `bloomstrength` and `clearcolor`. Booleans are 0 or 1.
 
-Sources: [`src/wallpaper/property_listing.cpp`](../src/wallpaper/property_listing.cpp), [`src/wallpaper/2d/script/script_scene_backend.h`](../src/wallpaper/2d/script/script_scene_backend.h).
+Sources: [`src/wallpaper/property_listing.cpp`](../../src/wallpaper/property_listing.cpp), [`src/wallpaper/2d/script/script_scene_backend.h`](../../src/wallpaper/2d/script/script_scene_backend.h).
 
 ## Web wallpapers
 
 - The Qt WebEngine view is created with the Wallpaper Engine shim installed.
-- A web frame can arrive as a DMA-BUF through the helper process. The metadata goes over the control socket and the file descriptors go with `SCM_RIGHTS`. See the [IPC header](../src/wallpaper/web/web_ipc.h).
+- A web frame can arrive as a DMA-BUF through the helper process. The metadata goes over the control socket and the file descriptors go with `SCM_RIGHTS`. See the [IPC header](../../src/wallpaper/web/web_ipc.h).
 
-Source: [`src/wallpaper/web/web_quick_view.h`](../src/wallpaper/web/web_quick_view.h).
+Source: [`src/wallpaper/web/web_quick_view.h`](../../src/wallpaper/web/web_quick_view.h).

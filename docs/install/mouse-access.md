@@ -1,6 +1,6 @@
 # Mouse access (optional)
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 Wallpapers can react to the mouse, even when the mouse is over another window. Linux blocks programs from reading the mouse this way by default. This page gives your user permission to read **mice only**, not keyboards.
 
@@ -15,7 +15,7 @@ Wallpapers can react to the mouse, even when the mouse is over another window. L
 
 On X11 and Hyprland the program reads the mouse position directly from the desktop. On KDE and GNOME, the mouse is followed only with this step. Without it, the mouse only works over the wallpaper itself.
 
-On GNOME, use the GNOME Shell extension for the desktop background (see [GNOME](gnome.md) and [Platforms](platforms.md)). On a GNOME X11 session, a normal window or the X11 desktop window may partially work (Tier 2 in Platforms).
+On GNOME, use the GNOME Shell extension for the desktop background (see [GNOME](../desktops/gnome.md) and [Platforms](../desktops/platforms.md)). On a GNOME X11 session, a normal window or the X11 desktop window may partially work (Tier 2 in Platforms).
 
 ## Steps
 
