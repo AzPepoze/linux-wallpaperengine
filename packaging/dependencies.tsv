@@ -4,7 +4,7 @@
 # source-tarball.sh. A row's version must match the version xmake pins in xmake/deps.lua and xmake-repo.
 # Git-pinned rows (no upstream sha256 in xmake) record the sha256 of the GitHub commit archive.
 name	version	license	url	sha256	license_files
-ffmpeg	7.1	LGPL-2.1-or-later, LGPL-3.0-or-later (--enable-version3)	https://github.com/FFmpeg/FFmpeg/archive/n7.1.zip	201fe5427412e0a0a0304a545f2aceb7e95e2ef1c26a7e486d3106fd156ed812	COPYING.LGPLv2.1 COPYING.LGPLv3 LICENSE.md
+ffmpeg	7.1	LGPL-3.0-or-later	https://github.com/FFmpeg/FFmpeg/archive/n7.1.zip	201fe5427412e0a0a0304a545f2aceb7e95e2ef1c26a7e486d3106fd156ed812	COPYING.LGPLv2.1 COPYING.LGPLv3 LICENSE.md
 slang	2026.16 (bc8a0673b3831305ebb78bd3f4bb185714442771)	Apache-2.0 WITH LLVM-exception	https://github.com/shader-slang/slang/archive/bc8a0673b3831305ebb78bd3f4bb185714442771.tar.gz	0a37e09e1e1aead9a0082f233633b0059ed6a1db12a035e626cb1fc15105b303	LICENSE
 quickjs	2024.01.13 (d6c7d169de6fb2c90cd2bd2226ba9dafdef883ce)	MIT	https://github.com/bellard/quickjs/archive/d6c7d169de6fb2c90cd2bd2226ba9dafdef883ce.tar.gz	edb4935e197b7a9087e87afeb3ccfaa2cb92a3664396e005584f11f9ec6651f9	LICENSE
 cjson	1.7.19	MIT	https://github.com/DaveGamble/cJSON/archive/refs/tags/v1.7.19.tar.gz	7fa616e3046edfa7a28a32d5f9eacfd23f92900fe1f8ccd988c1662f30454562	LICENSE

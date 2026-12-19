@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Usage: packaging/check-ffmpeg-license.sh <binary or config file>
-# Fails when the FFmpeg configuration has --enable-gpl, --enable-nonfree or --enable-version3.
+# Fails when the FFmpeg configuration has --enable-gpl or --enable-nonfree (LGPL-3.0-or-later builds pass --enable-version3).
 # An ELF file is read for the "configuration:" string that libavutil embeds; any other file is read as text.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-readonly FORBIDDEN_OPTION='--enable-(gpl|nonfree|version3)([[:space:]]|$)'
+readonly FORBIDDEN_OPTION='--enable-(gpl|nonfree)([[:space:]]|$)'
 readonly ELF_MAGIC=$'\x7fELF'
 
 # Prints the FFmpeg configure options: the embedded string for an ELF file, else the file text.
@@ -28,7 +28,7 @@ main() {
     if [[ -n "$forbidden" ]]; then
         die "FFmpeg was built with forbidden options: $(tr '\n' ' ' <<<"$forbidden")"
     fi
-    log "FFmpeg configuration has no --enable-gpl, --enable-nonfree or --enable-version3 ($1)"
+    log "FFmpeg configuration has no --enable-gpl or --enable-nonfree ($1)"
 }
 
 main "$@"
