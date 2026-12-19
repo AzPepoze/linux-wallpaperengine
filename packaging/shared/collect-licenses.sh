@@ -7,7 +7,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/deps.sh"
 
 readonly NOTICE_FENCE="````"
-missing=()
 
 write_intro() {
     cat <<'INTRO'
@@ -46,6 +45,7 @@ write_component() {
 main() {
     [[ $# -eq 1 ]] || die "usage: packaging/shared/collect-licenses.sh <outfile>"
     local outfile="$1" tmp
+    local -a missing=()
     tmp="$(mktemp)"
     trap "rm -f '$tmp'" EXIT
     {
