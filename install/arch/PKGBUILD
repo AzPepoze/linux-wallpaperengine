@@ -6,7 +6,7 @@
 # included); copied elsewhere it clones the repository instead.
 
 pkgname=linux-wallpaper-engine
-pkgver=r829.a058860
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Plays Wallpaper Engine projects on Linux (beta)"
 arch=('x86_64')
@@ -81,7 +81,9 @@ pkgver() {
         root="$checkout"
     fi
     cd "$root"
-    printf "r%s.%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+    local version
+    version="$(<"$root/VERSION")"
+    printf "%s.r%s.g%s" "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
 prepare() {
