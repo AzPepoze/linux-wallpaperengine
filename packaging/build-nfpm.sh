@@ -23,10 +23,24 @@ nfpm_binary() {
     echo "$dir/nfpm"
 }
 
-# Writes a copy of nfpm.yaml with @VERSION@ and @STAGE@ filled in; prints its path.
+# The sonames of the libraries the binary loads from system packages that the rpm must require.
+readonly RPM_SONAME_PATTERN='^(libavcodec|libavformat|libavutil|libswscale|libswresample|libcjson|liblz4)\.so\.'
+
+# Writes one nfpm depends item per soname the binary needs, as an rpm capability: libavcodec.so.61()(64bit).
+# rpm needs these because nfpm does not scan the binary the way rpmbuild does.
+write_rpm_soname_depends() {
+    local binary="$1" items="$2" sonames
+    sonames="$(readelf -d "$binary" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\].*/\1/p' | grep -E "$RPM_SONAME_PATTERN" || true)"
+    [[ -n "$sonames" ]] || die "no FFmpeg, cJSON or lz4 soname in $binary"
+    sed -e 's/$/()(64bit)/' -e 's/^/      - /' <<<"$sonames" > "$items"
+}
+
+# Writes a copy of nfpm.yaml with @VERSION@ and @STAGE@ filled in, and the @SONAME_DEPENDS@ line
+# replaced by the lines in the soname file (rpm only; deb has no such line).
 render_config() {
-    local version="$1" stage="$2" rendered="$3"
-    sed -e "s|@VERSION@|$version|g" -e "s|@STAGE@|$stage|g" "$PACKAGING_DIR/nfpm.yaml" > "$rendered"
+    local version="$1" stage="$2" sonames="$3" rendered="$4"
+    sed -e "s|@VERSION@|$version|g" -e "s|@STAGE@|$stage|g" \
+        -e "/@SONAME_DEPENDS@/{r $sonames" -e "d}" "$PACKAGING_DIR/nfpm.yaml" > "$rendered"
 }
 
 main() {
@@ -36,12 +50,18 @@ main() {
         *) die "format must be deb or rpm, not '$format'" ;;
     esac
     [[ -d "$stage/usr" ]] || die "stage has no usr/ folder: $stage"
-    local nfpm rendered
+    local nfpm rendered sonames
     nfpm="$(nfpm_binary)"
     mkdir -p "$outdir"
     rendered="$(mktemp)"
-    trap "rm -f '$rendered'" EXIT
-    render_config "$version" "$(cd "$stage" && pwd)" "$rendered"
+    sonames="$(mktemp)"
+    trap "rm -f '$rendered' '$sonames'" EXIT
+    if [[ "$format" == rpm ]]; then
+        write_rpm_soname_depends "$stage/usr/bin/linux-wallpaperengine" "$sonames"
+    else
+        : > "$sonames"
+    fi
+    render_config "$version" "$(cd "$stage" && pwd)" "$sonames" "$rendered"
     timed "$nfpm" package --config "$rendered" --packager "$format" --target "$outdir"
     compgen -G "$outdir/*.$format" >/dev/null || die "nfpm wrote no .$format file to $outdir"
 }

@@ -1,4 +1,4 @@
-# Read by packaging/build-nfpm.sh, which fills @VERSION@ and @STAGE@ into a temporary copy.
+# Read by packaging/build-nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders and, for rpm, the soname line, into a temporary copy.
 name: linux-wallpaperengine
 arch: amd64
 platform: linux
@@ -61,5 +61,6 @@ overrides:
       - libwayland-client
       - libxkbcommon
       - systemd-libs
+      @SONAME_DEPENDS@
     recommends:
       - qt6-qtwebengine
