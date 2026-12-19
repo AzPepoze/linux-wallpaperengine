@@ -26,8 +26,7 @@ nfpm_binary() {
 # The sonames of the libraries the binary loads from system packages that the rpm must require.
 readonly RPM_SONAME_PATTERN='^(libavcodec|libavformat|libavutil|libswscale|libswresample|libcjson|liblz4)\.so\.'
 
-# Writes one nfpm depends item per soname the binary needs, as an rpm capability: libavcodec.so.61()(64bit).
-# rpm needs these because nfpm does not scan the binary the way rpmbuild does.
+# One nfpm depends item per needed soname, as an rpm capability (libavcodec.so.61()(64bit)); nfpm does not scan binaries like rpmbuild.
 write_rpm_soname_depends() {
     local binary="$1" items="$2" sonames
     sonames="$(readelf -d "$binary" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\].*/\1/p' | grep -E "$RPM_SONAME_PATTERN" || true)"
@@ -35,8 +34,7 @@ write_rpm_soname_depends() {
     sed -e 's/$/()(64bit)/' -e 's/^/  - /' <<<"$sonames" > "$items"
 }
 
-# Writes a copy of the format's nfpm.yaml with @VERSION@ and @STAGE@ filled in, and the @SONAME_DEPENDS@ line
-# replaced by the lines in the soname file (rpm only; deb has no such line).
+# Fills @VERSION@ and @STAGE@ in the format's nfpm.yaml and swaps @SONAME_DEPENDS@ for the soname file (rpm only; deb has no such line).
 render_config() {
     local format="$1" version="$2" stage="$3" sonames="$4" rendered="$5"
     sed -e "s|@VERSION@|$version|g" -e "s|@STAGE@|$stage|g" \

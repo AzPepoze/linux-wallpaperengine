@@ -15,8 +15,7 @@ add_requires("quickjs")
 -- ---------------------------------------------------------------------------
 -- Build options
 -- ---------------------------------------------------------------------------
--- Portable build: FFmpeg, Slang, cJSON and lz4 are built into the binary, so it needs only the stable system libraries
--- (libva, libdrm, Vulkan, X11, Wayland, Qt). Native builds keep the system packages.
+-- Portable build bundles FFmpeg, Slang, cJSON and lz4, so only stable system libraries (libva, libdrm, Vulkan, X11, Wayland, Qt) remain.
 option("portable")
     set_showmenu(true)
     set_default(false)
