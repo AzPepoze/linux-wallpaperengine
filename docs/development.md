@@ -2,32 +2,110 @@
 
 Back to the [README](../README.md).
 
-## Build
+## 1. Get the source
 
-The Wayland protocol files come from the `third_party/wlr-protocols` submodule. Clone with `--recurse-submodules`, or run `git submodule update --init` in an existing checkout. Without it, the Wayland feature is not built.
+The Wayland protocol files come from the `third_party/wlr-protocols` submodule. Without it, the Wayland feature is not built.
 
-| Goal | Command |
-| --- | --- |
-| Build the default configuration | `xmake` |
-| Debug build | `xmake f -m debug`, then `xmake` |
-| Release build | `xmake f -m release`, then `xmake` |
-| Run a wallpaper | `xmake run linux-wallpaperengine "/path/to/wallpaper"` |
-| Run a video | `xmake run linux-wallpaperengine "/path/to/video.mp4"` |
-| Clean build outputs | `xmake clean` |
-| Static analysis (cppcheck) | `xmake check` |
-| Unit tests | `xmake test` |
-| Format source | `xmake format` |
-| Debug effect sandbox | `xmake sandbox` |
+```bash
+git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
+cd linux-wallpaperengine
+```
 
-Build outputs go to `bin/<mode>/`. The optional feature files (`libwayland.so`, `libx11.so`, `libmpris.so`) are built next to the binary.
+If you already cloned without `--recurse-submodules`, run:
 
-## Extracting packages
+```bash
+git submodule update --init
+```
 
-| Goal | Command |
-| --- | --- |
-| Extract a package | `bin/<mode>/linux-wallpaperengine --extract-only "/path/to/scene.pkg"` |
-| List GPUs | `bin/<mode>/linux-wallpaperengine --list-gpus` |
-| Pick a GPU | `bin/<mode>/linux-wallpaperengine --gpu <index-or-name> "/path"` |
+## 2. Build
+
+Debug build (developer tools on):
+
+```bash
+xmake f -m debug
+xmake
+```
+
+Release build:
+
+```bash
+xmake f -m release
+xmake
+```
+
+Build outputs go to `bin/<mode>/`. The optional feature files (`libwayland.so`, `libx11.so`, `libmpris.so`) are built next to the binary. See [Build](build.md) for the two modes.
+
+## 3. Run
+
+Run the built program directly:
+
+```bash
+./bin/debug/linux-wallpaperengine "/path/to/wallpaper"
+```
+
+A video file works the same way:
+
+```bash
+./bin/debug/linux-wallpaperengine "/path/to/video.mp4"
+```
+
+Shortcut: `xmake run` builds if needed, then runs the program from the project folder:
+
+```bash
+xmake run linux-wallpaperengine "/path/to/wallpaper"
+```
+
+## 4. Check and test
+
+Unit tests:
+
+```bash
+xmake test
+```
+
+Static analysis (cppcheck):
+
+```bash
+xmake check
+```
+
+Format the source:
+
+```bash
+xmake format
+```
+
+Debug effect sandbox:
+
+```bash
+xmake sandbox
+```
+
+Clean build outputs:
+
+```bash
+xmake clean
+```
+
+## Extracting packages and picking a GPU
+
+Extract a package:
+
+```bash
+./bin/debug/linux-wallpaperengine --extract-only "/path/to/scene.pkg"
+```
+
+List GPUs:
+
+```bash
+./bin/debug/linux-wallpaperengine --list-gpus
+```
+
+Pick a GPU by index or name:
+
+```bash
+./bin/debug/linux-wallpaperengine --gpu <index-or-name> "/path/to/wallpaper"
+```
 
 ## Release and debug builds
 
@@ -40,7 +118,7 @@ Build outputs go to `bin/<mode>/`. The optional feature files (`libwayland.so`, 
 To save a diagnostics folder for each shot, use a debug build with `--capture-dump`. See [Capture](capture.md#diagnostics-bundle-debug-builds).
 
 ```bash
-bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
+./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
 ```
 
 All debug-only options are listed in [Options](options.md#debug-builds-only).

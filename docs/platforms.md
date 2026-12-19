@@ -64,10 +64,10 @@ On X11, this program opens a desktop window. These window managers honour that w
 
 | Name | What is needed |
 | --- | --- |
-| Awesome | Add a rule in `rc.lua`: `{type="desktop", border_width=0, sticky=true}` |
+| Awesome | A rule in `rc.lua`. See [Awesome rule](#awesome) |
 | Qtile X11 | Add a floating rule for the desktop window type |
-| bspwm | Add a rule like `bspc rule -a <name pattern> state=floating sticky=on layer=below` |
-| herbstluftwm | `hc rule windowtype~'_NET_WM_WINDOW_TYPE_DESKTOP' manage=off` |
+| bspwm | A `bspc` rule. See [bspwm rule](#bspwm) |
+| herbstluftwm | An `hc` rule. See [herbstluftwm rule](#herbstluftwm) |
 | i3 | Add a `for_window` rule that floats the window and makes it fullscreen |
 | dwm (stock) | Needs the desktop_icons patch. Stock dwm ignores the desktop window type |
 | xmonad | The desktop window type is ignored. There is no built-in fix |
@@ -84,6 +84,32 @@ On X11, this program opens a desktop window. These window managers honour that w
 | Budgie <= 10.9 | The DE paints its own wallpaper and icons in the same layer. Disable the DE desktop-icons/wallpaper handler, or accept that icons are covered |
 | Deepin dde-shell | The DE paints its own wallpaper and icons in the same layer. Disable the DE desktop-icons/wallpaper handler, or accept that icons are covered |
 | Unity 7 / Compiz | The DE paints its own wallpaper and icons in the same layer. Disable the DE desktop-icons/wallpaper handler, or accept that icons are covered |
+
+### Rules for Tier 2 window managers
+
+#### Awesome
+
+Add a rule in `rc.lua`:
+
+```lua
+{type="desktop", border_width=0, sticky=true}
+```
+
+#### bspwm
+
+Add a rule like this. Replace `<name pattern>` with the window's name pattern:
+
+```bash
+bspc rule -a <name pattern> state=floating sticky=on layer=below
+```
+
+#### herbstluftwm
+
+Add this rule:
+
+```bash
+hc rule windowtype~'_NET_WM_WINDOW_TYPE_DESKTOP' manage=off
+```
 
 > [!NOTE]
 > For GNOME in any session, use the extension in [GNOME](gnome.md) instead of the work-around in this tier.

@@ -2,198 +2,385 @@
 
 Back to the [README](../README.md).
 
-This guide has three parts: install the libraries, set up mouse access (optional), and build the program.
-
-## Step 1: Install the libraries
-
-A **library** is a set of ready-made code that the program uses. Your package manager installs them for you.
-
-### What each group is for
-
-| Group | Libraries | What it is for |
-| --- | --- | --- |
-| Build tools | xmake, GCC or Clang, pkg-config, git | Turn the source code into a program |
-| Graphics | Vulkan loader and a Vulkan driver | Draw the wallpaper on your graphics card |
-| Video | FFmpeg, VA-API, libdrm | Play video wallpapers |
-| Shaders | Slang | Compile the small programs that draw each effect |
-| Windows | libX11, libXcursor, libXi | Open the window and read the keyboard and mouse |
-
-A Vulkan driver for your graphics card is required. For example: `vulkan-radeon` for AMD, `vulkan-intel` for Intel, or the NVIDIA driver.
+There is no release yet, so you build the program from source. Pick one of the two ways below.
 
 > [!IMPORTANT]
 > The program also needs a Wallpaper Engine install for its **assets** folder. Assets are the files that wallpapers use, such as fonts and images. You can point the program to that folder later (see [Options](options.md)).
 
-### Optional features
+## Way 1: Install script (easiest)
 
-Each feature needs its own library. Install the library only if you want that feature.
+The script finds your distro, installs the libraries, builds the program and installs it to `/usr/local`.
 
-| Feature | Name in the program | Library |
-| --- | --- | --- |
-| `wayland` | Desktop background on Wayland | wayland, xkbcommon |
-| `x11` | Desktop window on X11 | Xrandr |
-| `mpris` | Current song info for wallpapers | systemd |
-| web | Web wallpapers | Qt6 WebEngine |
+- Arch, Debian, Ubuntu, Fedora, openSUSE and distros based on them: the script installs everything.
+- Any other distro: the script checks your libraries. If some are missing, it prints their names and stops. See [Other distros](#other-distros).
 
-If a library is missing, that feature is left out and the rest of the program still works.
+1. Install git, if you don't have it yet. For example on Ubuntu:
 
-## Which distro do you have?
+   ```bash
+   sudo apt install git
+   ```
 
-Only **Arch Linux** has been tested. The other distros are listed, but their package names have not been checked.
-
-| Distro | Status |
-| --- | --- |
-| Arch Linux | Tested |
-| Debian / Ubuntu | Not tested |
-| Fedora | Not tested |
-| openSUSE | Not tested |
-
-### Arch Linux
-
-Pick one of the two options.
-
-#### Option 1: Script (recommended)
-
-This command downloads one build file, builds the program, installs it, and removes the temporary folder:
-
-```bash
-mkdir -p /tmp/linux-wallpaper-engine && cd /tmp/linux-wallpaper-engine
-curl -L -O https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/arch/PKGBUILD
-makepkg -si
-cd .. && rm -rf linux-wallpaper-engine
-```
-
-`makepkg -si` downloads the source, builds it, and installs any missing libraries and then the program. Then run the program with `linux-wallpaperengine`.
-
-#### Option 2: Manual
-
-Install the libraries yourself. `pacman` is the Arch package manager:
-
-```bash
-sudo pacman -S --needed \
-    xmake gcc pkgconf git \
-    vulkan-icd-loader shader-slang \
-    libx11 libxcursor libxi \
-    ffmpeg libva libdrm
-```
-
-Optional, one line per feature:
-
-```bash
-sudo pacman -S --needed qt6-webengine                            # web wallpapers
-sudo pacman -S --needed wayland wayland-protocols libxkbcommon   # Wayland desktop background
-sudo pacman -S --needed systemd                                  # current song info
-sudo pacman -S --needed libxrandr                                # X11 desktop window
-sudo pacman -S --needed libva-mesa-driver                        # hardware video decoding (AMD, Intel)
-sudo pacman -S --needed libpulse                                 # sound output
-```
-
-You also need a graphics driver for your card, so install one of these (the program cannot draw without one):
-
-```bash
-sudo pacman -S --needed vulkan-radeon     # AMD
-sudo pacman -S --needed vulkan-intel      # Intel
-sudo pacman -S --needed nvidia-utils      # NVIDIA
-```
-
-For developers who check the code (`xmake check`, `xmake format`):
-
-```bash
-sudo pacman -S --needed clang-format cppcheck
-```
-
-With Option 2, continue with [Step 3: Build the program](#step-3-build-the-program) below.
-
-### Debian / Ubuntu (not tested)
-
-```bash
-sudo apt install build-essential pkg-config git \
-    libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
-    libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
-    libva-dev libdrm-dev
-```
-
-Optional: `libwayland-dev wayland-protocols libxkbcommon-dev` (Wayland), `libsystemd-dev` (current song info), `libxrandr-dev` (X11 desktop window), `qt6-webengine-dev` (web wallpapers).
-
-xmake and Slang are not in the default software list on most versions of Debian and Ubuntu. Install xmake from [xmake.io](https://xmake.io/) and Slang from its [GitHub releases](https://github.com/shader-slang/slang/releases).
-
-### Fedora (not tested)
-
-```bash
-sudo dnf install gcc-c++ git pkgconf-pkg-config vulkan-loader-devel \
-    libX11-devel libXcursor-devel libXi-devel \
-    ffmpeg-devel libva-devel libdrm-devel
-```
-
-`ffmpeg-devel` comes from RPM Fusion, an extra software source you need to enable first. Optional: `wayland-devel wayland-protocols-devel libxkbcommon-devel systemd-devel libXrandr-devel qt6-qtwebengine-devel`.
-
-xmake and Slang need the same manual install as on Debian.
-
-### openSUSE (not tested)
-
-```bash
-sudo zypper install gcc-c++ git pkg-config vulkan-devel \
-    libX11-devel libXcursor-devel libXi-devel \
-    ffmpeg-devel libva-devel libdrm-devel
-```
-
-Optional: `wayland-devel wayland-protocols-devel libxkbcommon-devel libsystemd-devel libXrandr-devel`.
-
-xmake and Slang need the same manual install as on Debian.
-
-## Step 2 (optional): Mouse access
-
-**Why:** Wallpapers can react to the mouse, even when the mouse is over another window. Linux blocks programs from reading the mouse this way by default. This step gives your user permission to read **mice only**, not keyboards.
-
-**Do you need this step?**
-
-| Your desktop | Needed? |
-| --- | --- |
-| X11 | **No** |
-| Hyprland | **No** |
-| KDE Plasma (Wayland) | **Yes**, if you want the mouse followed everywhere |
-| GNOME (Wayland) | **Yes**, if you want the mouse followed everywhere |
-
-On X11 and Hyprland the program reads the mouse position directly from the desktop. On KDE and GNOME, the mouse is followed only with this step. Without it, the mouse only works over the wallpaper itself.
-
-On GNOME, use the GNOME Shell extension for the desktop background (see [GNOME](gnome.md) and [Platforms](platforms.md)). On a GNOME X11 session, a normal window or the X11 desktop window may partially work (Tier 2 in Platforms).
-
-Run these two commands:
-
-```bash
-sudo tee /etc/udev/rules.d/70-lwe-mouse.rules <<< 'SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", TAG+="uaccess"'
-sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=input
-```
-
-- The first command saves a small rule file. The rule says: give the logged-in user access to devices that are mice.
-- The second command tells the system to read the new rule now.
-
-If the mouse still cannot be read, log out and back in.
-
-**Other option:** add your user to the `input` group. Run `sudo usermod -aG input $USER`, then log in again. This also lets your user read every keyboard, so the rule above is safer.
-
-## Step 3: Build the program
-
-This step makes the program. For the two build modes (release and debug), see [Build](build.md).
-
-1. Get the source code. The `--recurse-submodules` part also downloads a small folder the Wayland feature needs:
+2. Get the source code:
 
    ```bash
    git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
+   ```
+
+   ```bash
    cd linux-wallpaperengine
    ```
 
-   If you already cloned without it, run `git submodule update --init`.
+3. Run the script as your normal user, not as root. It asks for your password when it needs `sudo`:
 
-2. Build. This can take a few minutes:
+   ```bash
+   ./install/install.sh
+   ```
+
+   To install somewhere else, add `--prefix`:
+
+   ```bash
+   ./install/install.sh --prefix ~/.local
+   ```
+
+4. Run the program on a wallpaper:
+
+   ```bash
+   linux-wallpaperengine "/path/to/wallpaper"
+   ```
+
+> [!NOTE]
+> The first build can take a while. If your distro has no Slang package (in this list, only Arch has one), xmake builds Slang from source the first time.
+
+## Way 2: By hand
+
+### Step 1: Install the libraries
+
+Open the part for your distro.
+
+<details>
+<summary><b>Arch Linux</b> and distros based on it</summary>
+
+`pacman` is the Arch package manager. This installs everything, Slang and xmake included:
+
+```bash
+sudo pacman -S --needed \
+    xmake gcc pkgconf git cmake \
+    vulkan-icd-loader shader-slang \
+    libx11 libxcursor libxi \
+    ffmpeg libva libdrm \
+    wayland wayland-protocols libxkbcommon \
+    systemd libxrandr qt6-webengine
+```
+
+You also need a graphics driver for your card. Install the one that matches it:
+
+```bash
+sudo pacman -S --needed vulkan-radeon     # AMD
+```
+
+```bash
+sudo pacman -S --needed vulkan-intel      # Intel
+```
+
+```bash
+sudo pacman -S --needed nvidia-utils      # NVIDIA
+```
+
+Optional extras:
+
+```bash
+sudo pacman -S --needed libva-mesa-driver   # hardware video decoding (AMD, Intel)
+```
+
+```bash
+sudo pacman -S --needed libpulse            # sound output
+```
+
+> [!TIP]
+> Arch also has a PKGBUILD, so pacman can track the install. In any empty folder:
+>
+> ```bash
+> curl -L -O https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/arch/PKGBUILD
+> ```
+>
+> ```bash
+> makepkg -si
+> ```
+>
+> That builds and installs everything. Skip the rest of this page.
+
+</details>
+
+<details>
+<summary><b>Debian, Ubuntu</b> and distros based on them</summary>
+
+1. Install the build tools and libraries:
+
+   ```bash
+   sudo apt update
+   ```
+
+   ```bash
+   sudo apt install build-essential pkg-config git cmake curl \
+       libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
+       libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
+       libva-dev libdrm-dev \
+       libwayland-dev wayland-protocols libxkbcommon-dev \
+       libsystemd-dev libxrandr-dev qt6-webengine-dev
+   ```
+
+2. Install xmake.
+
+   **Ubuntu** and distros based on it: add the xmake PPA, then install:
+
+   ```bash
+   sudo apt install software-properties-common
+   ```
+
+   ```bash
+   sudo add-apt-repository ppa:xmake-io/xmake
+   ```
+
+   ```bash
+   sudo apt install xmake
+   ```
+
+   **Debian:**
+
+   ```bash
+   sudo apt install xmake
+   ```
+
+   If apt can't find `xmake` (older Debian), use the official installer, then open a new terminal:
+
+   ```bash
+   curl -fsSL https://xmake.io/shget.text | bash
+   ```
+
+You don't install Slang yourself. xmake builds it in Step 3.
+
+</details>
+
+<details>
+<summary><b>Fedora</b></summary>
+
+1. Pick your FFmpeg. Fedora's own FFmpeg leaves out H.264 and HEVC, so some video wallpapers may not play.
+
+   **Full video support:** turn on RPM Fusion (an extra software source), then install its FFmpeg:
+
+   ```bash
+   sudo dnf install \
+       https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm \
+       https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$(rpm -E %fedora).noarch.rpm
+   ```
+
+   ```bash
+   sudo dnf install ffmpeg-devel
+   ```
+
+   **Fedora only, no extra source:**
+
+   ```bash
+   sudo dnf install ffmpeg-free-devel
+   ```
+
+2. Install the build tools, the other libraries and xmake:
+
+   ```bash
+   sudo dnf install gcc-c++ git pkgconf-pkg-config cmake curl xmake \
+       vulkan-loader-devel \
+       libX11-devel libXcursor-devel libXi-devel \
+       libva-devel libdrm-devel \
+       wayland-devel wayland-protocols-devel libxkbcommon-devel \
+       systemd-devel libXrandr-devel qt6-qtwebengine-devel
+   ```
+
+You don't install Slang yourself. xmake builds it in Step 3.
+
+</details>
+
+<details>
+<summary><b>openSUSE</b> Tumbleweed and Leap</summary>
+
+1. Install the build tools and libraries:
+
+   ```bash
+   sudo zypper install gcc-c++ git pkgconf-pkg-config cmake curl \
+       vulkan-devel \
+       libX11-devel libXcursor-devel libXi-devel \
+       libva-devel libdrm-devel \
+       wayland-devel wayland-protocols-devel libxkbcommon-devel \
+       systemd-devel libXrandr-devel \
+       qt6-webenginewidgets-devel qt6-webenginequick-devel
+   ```
+
+2. Install FFmpeg. openSUSE names its FFmpeg packages by version (`ffmpeg-7-...`, `ffmpeg-8-...`). List them:
+
+   ```bash
+   zypper search libavcodec-devel
+   ```
+
+   Pick the highest number in the `ffmpeg-N-libavcodec-devel` names, and skip the `-mini-` ones. For example, with `9`:
+
+   ```bash
+   sudo zypper install ffmpeg-9-libavcodec-devel ffmpeg-9-libavformat-devel \
+       ffmpeg-9-libavutil-devel ffmpeg-9-libswscale-devel ffmpeg-9-libswresample-devel
+   ```
+
+   openSUSE's FFmpeg leaves out H.264 and HEVC, so some video wallpapers may not play. For full codecs, add Packman as shown on the [openSUSE wiki](https://en.opensuse.org/Additional_package_repositories).
+
+3. Install xmake. It is not in the main openSUSE repositories, so use the official installer, then open a new terminal:
+
+   ```bash
+   curl -fsSL https://xmake.io/shget.text | bash
+   ```
+
+You don't install Slang yourself. xmake builds it in Step 3.
+
+</details>
+
+<details id="other-distros">
+<summary><b>Other distros</b> (Void, Alpine, Gentoo, NixOS, ...)</summary>
+
+Install packages that give you these commands and libraries. Library names below are **pkg-config names**, which are the same on every distro. Most package managers can search by them, or by the file `<name>.pc`.
+
+Commands:
+
+| Command | What it is |
+| --- | --- |
+| `c++` | A C++20 compiler (GCC or Clang) |
+| `pkg-config` | Finds libraries (pkg-config or pkgconf) |
+| `git` | Gets the source code |
+| `cmake` | Builds Slang if your distro has no Slang package |
+| `curl` | Downloads xmake |
+
+Libraries (needed):
+
+| pkg-config name | What it is |
+| --- | --- |
+| `vulkan` | Vulkan loader |
+| `x11`, `xcursor`, `xi` | X11 window, cursor and input |
+| `libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample` | FFmpeg |
+| `libva`, `libva-drm` | VA-API video decoding |
+| `libdrm` | Direct Rendering Manager |
+
+Libraries (optional, one feature each):
+
+| pkg-config name | Feature |
+| --- | --- |
+| `wayland-client`, `wayland-protocols`, `xkbcommon` | Desktop background on Wayland |
+| `xrandr` | Desktop window on X11 |
+| `libsystemd` | Current song info |
+| `Qt6WebEngineWidgets`, `Qt6WebEngineQuick` | Web wallpapers |
+
+To check one library, put its name after `--exists`:
+
+```bash
+pkg-config --exists vulkan && echo found
+```
+
+Install xmake with the official installer, then open a new terminal:
+
+```bash
+curl -fsSL https://xmake.io/shget.text | bash
+```
+
+If your distro has a Slang package that puts `slang-com-ptr.h` in the usual include folders, xmake uses it. If not, xmake builds Slang in Step 3.
+
+</details>
+
+You also need a Vulkan driver for your graphics card. Most desktop installs already have one.
+
+### Step 2: Get the source code
+
+The `--recurse-submodules` part also downloads a small folder the Wayland feature needs:
+
+```bash
+git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
+```
+
+```bash
+cd linux-wallpaperengine
+```
+
+Run every command below in this `linux-wallpaperengine` folder.
+
+### Step 3: Build
+
+1. Pick the release mode. This only saves the setting:
+
+   ```bash
+   xmake f -m release
+   ```
+
+   xmake may ask to download a few small libraries. Answer `y`.
+
+2. Compile. This can take a few minutes:
 
    ```bash
    xmake
    ```
 
-3. Run it on a wallpaper project:
+   If your distro has no Slang package, this first build also builds Slang from source. That adds extra time once.
 
-   ```bash
-   xmake run linux-wallpaperengine "/path/to/wallpaper"
-   ```
+The program is now in `bin/release/`.
 
-The built program and its feature files are in `bin/release/`. The debug build, for developers, is in `bin/debug/`.
+### Step 4: Try it
+
+Run the program straight from the build folder:
+
+```bash
+./bin/release/linux-wallpaperengine "/path/to/wallpaper"
+```
+
+Replace `/path/to/wallpaper` with the folder of a wallpaper project. Stop it with Ctrl+C.
+
+### Step 5: Install
+
+This copies the program to `/usr/local`, so you can run it from anywhere. xmake asks for your password:
+
+```bash
+xmake install --admin -o /usr/local
+```
+
+### Step 6: Run it
+
+```bash
+linux-wallpaperengine "/path/to/wallpaper"
+```
+
+## Tested on
+
+| Distro | Status |
+| --- | --- |
+| Arch Linux | Tested on a real machine |
+| Debian, Ubuntu, Fedora, openSUSE | Package names checked against each distro's package lists. Install not run yet |
+| Other distros | Not tested |
+
+## After installing
+
+| I want to... | Read |
+| --- | --- |
+| Let wallpapers follow the mouse everywhere (KDE, GNOME on Wayland) | [Mouse access](mouse-access.md) |
+| Use it as the desktop background on GNOME | [GNOME](gnome.md) |
+| See every option | [Options](options.md) |
+| Debug builds and developer tools | [Build](build.md) |
+
+## What gets installed
+
+| Group | Libraries | What it is for |
+| --- | --- | --- |
+| Build tools | xmake, GCC or Clang, pkg-config, git, cmake | Turn the source code into a program |
+| Graphics | Vulkan loader and a Vulkan driver | Draw the wallpaper on your graphics card |
+| Video | FFmpeg, VA-API, libdrm | Play video wallpapers |
+| Shaders | Slang | Compile the small programs that draw each effect |
+| Windows | libX11, libXcursor, libXi | Open the window and read the keyboard and mouse |
+
+The installed files:
+
+| File | Where |
+| --- | --- |
+| `linux-wallpaperengine`, `linux-wallpaperengine-webrender` | `<prefix>/bin/` |
+| Feature files (`libwayland.so`, `libx11.so`, `libmpris.so`) | `<prefix>/lib/linux-wallpaperengine/` |
+
+`<prefix>` is `/usr/local` unless you picked another one.
