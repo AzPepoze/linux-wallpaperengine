@@ -320,9 +320,13 @@ download_asset() {
     curl -fsSL -o "$path" "$url" || die "Could not download $url"
 }
 
+# Checks the downloaded file $1 against its own SHA256SUMS line; a file with no line fails.
 verify_checksums() {
+    local file="$1" line
     announce "Verifying checksums"
-    (cd "$TMP_DIR" && sha256sum -c --ignore-missing SHA256SUMS) || die "Checksum check failed. Nothing was installed."
+    line="$(grep -E "^[0-9a-f]{64}  [*]?${file//./[.]}\$" "$TMP_DIR/SHA256SUMS" || true)"
+    [[ -n "$line" ]] || die "SHA256SUMS has no line for $file. Nothing was installed."
+    (cd "$TMP_DIR" && sha256sum -c - <<<"$line") || die "Checksum check failed. Nothing was installed."
 }
 
 extract_release() {
@@ -413,7 +417,7 @@ install_native_release() {
     PACKAGE_FILE="$(basename -- "$NATIVE_URL")"
     download_asset "$NATIVE_URL"
     download_asset "$SUMS_URL"
-    verify_checksums
+    verify_checksums "$PACKAGE_FILE"
     install_native_package
     note_web_helper_libraries /usr/bin
     print_version linux-wallpaperengine
@@ -423,7 +427,7 @@ install_native_release() {
 install_tarball_release() {
     download_asset "$TARBALL_URL"
     download_asset "$SUMS_URL"
-    verify_checksums
+    verify_checksums "$(basename -- "$TARBALL_URL")"
     extract_release
     install_release_files
     check_main_libraries
