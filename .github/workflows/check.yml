@@ -51,7 +51,7 @@ jobs:
             base-devel xmake gcc pkgconf git cmake \
             vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
             wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
-            clang lld nasm unzip file
+            clang lld nasm unzip file ttf-dejavu
       - name: Build and run unit tests
         run: |
           xmake f -P . -m debug -y
