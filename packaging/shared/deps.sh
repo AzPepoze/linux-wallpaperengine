@@ -10,11 +10,12 @@ dependency_rows() {
     awk -F'\t' '!/^#/ && $1 != "name"' "$DEPENDENCIES_FILE"
 }
 
-# Calls CALLBACK with the six columns of every manifest row.
+# Calls CALLBACK with the six columns of every manifest row, then any extra arguments.
 each_dependency() {
     local callback="$1" name version license url sha256 files
+    shift
     while IFS=$'\t' read -r name version license url sha256 files; do
-        "$callback" "$name" "$version" "$license" "$url" "$sha256" "$files"
+        "$callback" "$name" "$version" "$license" "$url" "$sha256" "$files" "$@"
     done < <(dependency_rows)
 }
 
