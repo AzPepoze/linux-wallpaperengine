@@ -54,7 +54,8 @@ if has_config("layer_shell") then
             add_syslinks("xkbcommon")
             add_defines("LWE_HAVE_XKBCOMMON=1")
         end
-        add_files(src .. "app/platform/wayland_layer/**.cpp", src .. "app/platform/layer_options.cpp", src .. "shared/core/logger.cpp")
+        add_files(src .. "app/platform/wayland_layer/**.cpp", src .. "app/platform/layer_options.cpp", src .. "shared/core/logger.cpp",
+                  src .. "shared/core/user_message.cpp")
         on_load(generate_wayland_protocols)
     target_end()
 end
@@ -81,6 +82,7 @@ if has_config("mpris") then
         add_syslinks("systemd", "dl")
         add_files(src .. "shared/media/mpris_source.cpp", src .. "shared/media/mpris_stb_image.cpp",
                   src .. "shared/media/mpris_metadata.cpp", src .. "shared/media/thumbnail_colors.cpp",
-                  src .. "shared/core/plugin.cpp", src .. "shared/core/logger.cpp")
+                  src .. "shared/core/plugin.cpp", src .. "shared/core/logger.cpp",
+                  src .. "shared/core/user_message.cpp")
     target_end()
 end

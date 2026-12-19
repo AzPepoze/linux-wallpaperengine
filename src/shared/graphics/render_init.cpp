@@ -6,8 +6,8 @@
 #include <thread>
 #include <vector>
 
-#include "render.h"
 #include "pipeline_variants.h"
+#include "render.h"
 #include "render_internal.h"
 #include "shader/shader_backend.h"
 #include "shader/shader_compiler.h"
@@ -16,6 +16,7 @@
 #include "shared/core/engine_context.h"
 #include "shared/core/logger.h"
 #include "shared/core/task_pool.h"
+#include "shared/core/user_message.h"
 #include "shared/core/vfs.h"
 #include "sokol_glue.h"
 
@@ -104,10 +105,11 @@ BlendShaderSources prepareBlendShaderSources(const IAssetResolver& assets, int b
 
     // Do not fall back to an approximate implementation when the authoritative WE header is missing.
     if (processed_frag.find("#include \"common_blending.h\"") != std::string::npos) {
-        LOG_TAG_E("RENDER",
-                  "Required Wallpaper Engine common_blending.h was not found for blend mode %d. Check that "
-                  "--assets-dir points to a complete Wallpaper Engine install.",
-                  blend_mode);
+        LOG_TAG_E("RENDER", "%s",
+                  userMessage("Required Wallpaper Engine common_blending.h was not found for blend mode " +
+                                  std::to_string(blend_mode) + ".",
+                              "Check that --assets-dir points to a complete Wallpaper Engine install.", {}, "", {})
+                      .c_str());
         return result;
     }
 

@@ -1,14 +1,15 @@
 #define SOKOL_VULKAN
 #include <malloc.h>
-#include <filesystem>
-#include <memory>
 #include <stdio.h>
-#include <string>
-#include <vector>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <unistd.h>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "app/cli_args.h"
 #include "app/cli_options.h"
@@ -36,15 +37,16 @@
 #include "shared/core/logger.h"
 #include "shared/core/phase_timer.h"
 #include "shared/core/plugin.h"
+#include "shared/core/user_message.h"
 #include "shared/core/utils.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 #include "shared/graphics/backend/performance_profile.h"
+#include "shared/graphics/backend/sokol/sokol_log_bridge.h"
 #include "shared/graphics/backend/sokol/sokol_sync.h"
 #include "shared/graphics/backend/surface.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
-#include "shared/graphics/backend/sokol/sokol_log_bridge.h"
 #include "sokol_time.h"
 #include "wallpaper/2d/camera/parallax.h"
 #include "wallpaper/2d/scene_2d_wallpaper.h"
@@ -214,15 +216,6 @@ static void stopCaptureSession() {
     capture_session.reset();
 }
 
-static std::string joinList(const std::vector<std::string>& items) {
-    std::string joined;
-    for (const std::string& item : items) {
-        if (!joined.empty()) joined += ", ";
-        joined += item;
-    }
-    return joined;
-}
-
 // Exits with the one error that lists every place the engine was looked for.
 static void resolveEngineRoot() {
     std::string engine_path;
@@ -232,10 +225,11 @@ static void resolveEngineRoot() {
         ctx.engine_path[sizeof(ctx.engine_path) - 1] = '\0';
         return;
     }
-    LOG_E(
-        "Wallpaper Engine assets not found. Set the path to your Wallpaper Engine install with --assets-dir <path>, "
-        "the WALLPAPER_ENGINE_PATH environment variable, or \"engine_path\" in config.json. Searched: %s.",
-        joinList(searched).c_str());
+    LOG_E("%s", userMessage("Wallpaper Engine assets not found.", "Point to your Wallpaper Engine install with one of:",
+                            {"--assets-dir <path>", "WALLPAPER_ENGINE_PATH=<path>",
+                             "\"engine_path\": \"<path>\" in config.json"},
+                            "Searched:", displayPaths(searched))
+                    .c_str());
     exit(EXIT_FAILURE);
 }
 
@@ -392,9 +386,10 @@ static bool runDesktopLayerIfPossible() {
     LOG_D("[LAYER] plugin entry point %s", create ? "found" : "missing");
     std::unique_ptr<LayerBackend> backend = create ? std::unique_ptr<LayerBackend>(create(cli)) : nullptr;
     if (!backend) {
-        LOG_W(
-            "[LAYER] Desktop layer unavailable (the Wayland layer plugin is missing, WAYLAND_DISPLAY is not set, or the "
-            "compositor has no layer-shell); running in a window.");
+        LOG_W("%s", userMessage("[LAYER] Desktop layer unavailable; running in a window.", "", {}, "Possible causes:",
+                                {"the Wayland layer plugin is missing", "WAYLAND_DISPLAY is not set",
+                                 "the compositor has no layer-shell"})
+                        .c_str());
         return false;
     }
     layer_active = true;
@@ -430,7 +425,10 @@ static int listOutputs() {
         const auto list = reinterpret_cast<ListOutputsFunction>(pluginSymbol("x11", "lwe_x11_list_outputs"));
         if (list && list()) return EXIT_SUCCESS;
     }
-    fprintf(stderr, "Cannot list outputs: no Wayland or X11 session is reachable. Run it where WAYLAND_DISPLAY or DISPLAY is set.\n");
+    fprintf(stderr, "%s\n",
+            userMessage("Cannot list outputs: no Wayland or X11 session is reachable.",
+                        "Run it where WAYLAND_DISPLAY or DISPLAY is set.", {}, "", {})
+                .c_str());
     return EXIT_FAILURE;
 }
 
@@ -441,13 +439,19 @@ static void listTransitions() {
 
 static int listProperties() {
     if (wallpaper_source.path.empty() || wallpaper_source.is_pkg) {
-        fprintf(stderr, "--list-properties needs a wallpaper folder. Pass it first: linux-wallpaperengine <folder> --list-properties\n");
+        fprintf(stderr, "%s\n",
+                userMessage("--list-properties needs a wallpaper folder.",
+                            "Pass it first: linux-wallpaperengine <folder> --list-properties", {}, "", {})
+                    .c_str());
         return EXIT_FAILURE;
     }
     // Packed scenes (scene.pkg) have no scene.json, so only project.json decides here.
     const ProjectInfo info = ProjectInfo::detect(wallpaper_source.path);
     if (access((info.root + "/project.json").c_str(), F_OK) != 0) {
-        fprintf(stderr, "No project.json in %s. Pass a wallpaper folder that has a project.json.\n", info.root.c_str());
+        fprintf(stderr, "%s\n",
+                userMessage("No project.json in " + displayPath(info.root) + ".",
+                            "Pass a wallpaper folder that has a project.json.", {}, "", {})
+                    .c_str());
         return EXIT_FAILURE;
     }
     printProperties(stdout, WallpaperLoader::prepareProperties(info, cli.wallpaper.set_properties));

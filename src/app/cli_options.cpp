@@ -16,8 +16,13 @@
 #include "shared/core/build_config.h"
 #include "shared/core/config_candidates.h"
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 
 namespace {
+// Every invalid-value message names the flag and points to --help.
+std::string invalidValueMessage(const std::string& title, const std::string& flag) {
+    return userMessage(title, "Pass a valid " + flag + " (see --help).", {}, "", {});
+}
 
 // ============================
 // Helpers
@@ -135,7 +140,11 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     scanned.value("config", opts.info.config_path);
     if (!opts.info.config_path.empty()) {
         if (access(opts.info.config_path.c_str(), R_OK) != 0) {
-            fprintf(stderr, "Cannot read config '%s': the file is missing or not readable. Pass a readable config.json to --config.\n", opts.info.config_path.c_str());
+            fprintf(stderr, "%s\n",
+                    userMessage("Cannot read config '" + displayPath(opts.info.config_path) +
+                                    "': the file is missing or not readable.",
+                                "Pass a readable config.json to --config.", {}, "", {})
+                        .c_str());
             exit(EXIT_FAILURE);
         }
         configPathOverride() = opts.info.config_path;
@@ -281,15 +290,21 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     opts.graphics.gpu = text("gpu");
     opts.graphics.list_gpus = flag("list_gpus");
     if (!resolution::parse(text("resolution"), opts.graphics.resolution)) {
-        fprintf(stderr, "Unknown resolution '%s'; using auto. Pass a valid --resolution (see --help).\n", text("resolution").c_str());
+        fprintf(stderr, "%s\n",
+                invalidValueMessage("Unknown resolution '" + text("resolution") + "'; using auto.", "--resolution")
+                    .c_str());
         opts.graphics.resolution = resolution::Setting{};
     }
     if (!antialias::parse(text("antialias"), opts.graphics.antialias)) {
-        fprintf(stderr, "Unknown antialias '%s'; using off. Pass a valid --antialias (see --help).\n", text("antialias").c_str());
+        fprintf(
+            stderr, "%s\n",
+            invalidValueMessage("Unknown antialias '" + text("antialias") + "'; using off.", "--antialias").c_str());
         opts.graphics.antialias = antialias::Mode::Off;
     }
     if (!downscale::parse(text("downscale"), opts.graphics.downscale)) {
-        fprintf(stderr, "Unknown downscale '%s'; using auto. Pass a valid --downscale (see --help).\n", text("downscale").c_str());
+        fprintf(
+            stderr, "%s\n",
+            invalidValueMessage("Unknown downscale '" + text("downscale") + "'; using auto.", "--downscale").c_str());
         opts.graphics.downscale = downscale::Method::Auto;
     }
     {
@@ -297,13 +312,15 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         if (parseStrictInt(text("fps_limit"), value)) {
             opts.graphics.fps_limit = static_cast<int>(value);
         } else {
-            fprintf(stderr, "Invalid fps_limit '%s'; ignoring. Pass a whole number to --fps (see --help).\n", text("fps_limit").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid fps_limit '" + text("fps_limit") + "'; ignoring.", "--fps").c_str());
             opts.graphics.fps_limit = 0;
         }
     }
     parseScaling(text("scaling_mode"), opts.graphics.scaling);
     if (!parsePointerSource(text("pointer"), opts.graphics.pointer)) {
-        fprintf(stderr, "unknown --pointer '%s'; using auto. Pass a valid --pointer (see --help).\n", text("pointer").c_str());
+        fprintf(stderr, "%s\n",
+                invalidValueMessage("Unknown --pointer '" + text("pointer") + "'; using auto.", "--pointer").c_str());
         opts.graphics.pointer = PointerSource::Auto;
     }
     opts.graphics.cover = flag("cover");
@@ -318,14 +335,19 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         if (parseStrictReal(text("intro_zoom"), zoom) && zoom > 0.0f) {
             opts.graphics.intro_zoom = zoom;
         } else {
-            fprintf(stderr, "Invalid --intro-zoom '%s'; using 1.0. Pass a number to --intro-zoom (see --help).\n", text("intro_zoom").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid --intro-zoom '" + text("intro_zoom") + "'; using 1.0.", "--intro-zoom")
+                        .c_str());
             opts.graphics.intro_zoom = 1.0f;
         }
         float duration = 0.0f;
         if (parseStrictReal(text("intro_duration"), duration) && duration > 0.0f) {
             opts.graphics.intro_duration = duration;
         } else {
-            fprintf(stderr, "Invalid --intro-duration '%s'; using 4. Pass a number of seconds to --intro-duration (see --help).\n", text("intro_duration").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid --intro-duration '" + text("intro_duration") + "'; using 4.",
+                                        "--intro-duration")
+                        .c_str());
             opts.graphics.intro_duration = 4.0f;
         }
     }
@@ -343,7 +365,8 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
             opts.display.layer = layer;
             opts.display.layer_set = record("layer").source != OptionSource::Default;
         } else {
-            fprintf(stderr, "Unknown layer '%s'; using background. Pass a valid --layer (see --help).\n", layer_text.c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Unknown layer '" + layer_text + "'; using background.", "--layer").c_str());
             opts.display.layer = layer_options::Layer::Background;
             opts.display.layer_set = false;
         }
@@ -356,7 +379,8 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     if (scanned.has("window")) {
         const std::string window_text = text("window");
         if (!parseWindowGeometry(window_text, opts.display.window))
-            fprintf(stderr, "Invalid --window '%s'; ignoring. Pass --window XxYxWxH (see --help).\n", window_text.c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid --window '" + window_text + "'; ignoring.", "--window").c_str());
     }
     opts.display.list_outputs = flag("list_outputs");
 #if DEBUG_BUILD
@@ -374,7 +398,11 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         if (parseStrictInt(text("transition_duration_ms"), value)) {
             opts.transition.duration_ms = static_cast<int>(value);
         } else {
-            fprintf(stderr, "Invalid --transition-duration '%s'; using 0. Pass a number of milliseconds to --transition-duration (see --help).\n", text("transition_duration_ms").c_str());
+            fprintf(
+                stderr, "%s\n",
+                invalidValueMessage("Invalid --transition-duration '" + text("transition_duration_ms") + "'; using 0.",
+                                    "--transition-duration")
+                    .c_str());
             opts.transition.duration_ms = 0;
         }
     }
@@ -400,7 +428,8 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
             opts.audio.volume = value;
             opts.audio.has_volume = record("volume").source != OptionSource::Default;
         } else {
-            fprintf(stderr, "Invalid --volume '%s'; ignoring. Pass a number from 0 to 100 to --volume (see --help).\n", text("volume").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid --volume '" + text("volume") + "'; ignoring.", "--volume").c_str());
             opts.audio.volume = 100.0f;
             opts.audio.has_volume = false;
         }
@@ -417,14 +446,20 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
             opts.web.devtools_port = static_cast<int>(value);
         } else {
             if (!parseStrictInt(text("web_devtools_port"), value))
-                fprintf(stderr, "Invalid --web-devtools-port '%s'; using 9222. Pass a port number to --web-devtools-port (see --help).\n", text("web_devtools_port").c_str());
+                fprintf(
+                    stderr, "%s\n",
+                    invalidValueMessage("Invalid --web-devtools-port '" + text("web_devtools_port") + "'; using 9222.",
+                                        "--web-devtools-port")
+                        .c_str());
             opts.web.devtools_port = 9222;
         }
     }
     opts.web.devtools_browser = text("web_devtools_browser");
     if (!parseWebTransport(text("web_transport"), opts.web.transport)) {
-        LOG_E("Invalid web_transport '%s' (expected: auto, dma-buf, off-screen, snapshot). Pass a valid --web-transport (see --help).",
-              text("web_transport").c_str());
+        LOG_E("%s", invalidValueMessage("Invalid web_transport '" + text("web_transport") +
+                                            "' (expected: auto, dma-buf, off-screen, snapshot).",
+                                        "--web-transport")
+                        .c_str());
         exit(EXIT_FAILURE);
     }
 
@@ -465,8 +500,11 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         if (parseStrictReal(text("particle_debug_velocity_scale"), value)) {
             opts.particles.debug_velocity_scale = value;
         } else {
-            fprintf(stderr, "Invalid --particle-debug-velocity-scale '%s'; using 0. Pass a number to --particle-debug-velocity-scale (see --help).\n",
-                    text("particle_debug_velocity_scale").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid --particle-debug-velocity-scale '" +
+                                            text("particle_debug_velocity_scale") + "'; using 0.",
+                                        "--particle-debug-velocity-scale")
+                        .c_str());
             opts.particles.debug_velocity_scale = 0.0f;
         }
     }
@@ -475,8 +513,11 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         if (parseStrictInt(text("particle_debug_max_particles"), value)) {
             opts.particles.max_particles = static_cast<int>(value);
         } else {
-            fprintf(stderr, "Invalid --particle-debug-max-particles '%s'; using 0. Pass a whole number to --particle-debug-max-particles (see --help).\n",
-                    text("particle_debug_max_particles").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Invalid --particle-debug-max-particles '" +
+                                            text("particle_debug_max_particles") + "'; using 0.",
+                                        "--particle-debug-max-particles")
+                        .c_str());
             opts.particles.max_particles = 0;
         }
     }
@@ -490,7 +531,9 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     {
         const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;
         if (!parseLogLevel(text("log_level"), opts.info.log_level)) {
-            fprintf(stderr, "Unknown log level '%s'; using default. Pass a valid --log-level (see --help).\n", text("log_level").c_str());
+            fprintf(stderr, "%s\n",
+                    invalidValueMessage("Unknown log level '" + text("log_level") + "'; using default.", "--log-level")
+                        .c_str());
             opts.info.log_level = fallback_level;
         }
     }

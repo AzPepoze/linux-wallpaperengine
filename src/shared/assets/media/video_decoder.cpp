@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 
 #define TAG "DECODER"
@@ -21,7 +22,10 @@ bool VideoDecoder::openFile(const char* path, ZeroCopyMetrics& zero_copy, const 
     fallback_reason_.clear();
 
     if (!io_.open(wallpaper_engine::openMediaSource(path))) {
-        LOG_TAG_E(TAG, "Could not read %s. Check that the file exists and is readable.", path);
+        LOG_TAG_E(TAG, "%s",
+                  userMessage("Could not read " + displayPath(path) + ".",
+                              "Check that the file exists and is readable.", {}, "", {})
+                      .c_str());
         return false;
     }
     format_ctx_ = avformat_alloc_context();

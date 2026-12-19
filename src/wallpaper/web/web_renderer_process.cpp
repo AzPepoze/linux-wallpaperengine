@@ -10,17 +10,18 @@
 #include <future>
 
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 #include "wallpaper/web/web_renderer_shared.h"
 
 extern char** environ;
 
 namespace {
 constexpr const char* kRendererName = "linux-wallpaperengine-webrender";
-constexpr const char* kMissingHelperProblem =
-    "Web wallpapers are unavailable: linux-wallpaperengine-webrender was not found next to linux-wallpaperengine. "
-    "Reinstall, or set LWE_WEB_RENDERER to its path.";
-constexpr const char* kMissingQtProblem =
-    "Web wallpapers are unavailable: Qt6 WebEngine is not installed. Install Qt6 WebEngine to play web wallpapers.";
+constexpr const char* kMissingHelperTitle =
+    "Web wallpapers are unavailable: linux-wallpaperengine-webrender was not found next to linux-wallpaperengine.";
+constexpr const char* kMissingHelperFix = "Reinstall, or set LWE_WEB_RENDERER to its path.";
+constexpr const char* kMissingQtTitle = "Web wallpapers are unavailable: Qt6 WebEngine is not installed.";
+constexpr const char* kMissingQtFix = "Install Qt6 WebEngine to play web wallpapers.";
 
 // Runs `<renderer> --probe` with its output discarded; the helper exits 0 only after its Qt libraries loaded.
 bool helperStarts(const std::string& renderer) {
@@ -44,9 +45,9 @@ std::string runProbe() {
     const std::string renderer = web_renderer::rendererPath();
     std::string problem;
     if (access(renderer.c_str(), F_OK) != 0)
-        problem = kMissingHelperProblem;
+        problem = userMessage(kMissingHelperTitle, kMissingHelperFix, {}, "", {});
     else if (!helperStarts(renderer))
-        problem = kMissingQtProblem;
+        problem = userMessage(kMissingQtTitle, kMissingQtFix, {}, "", {});
     if (!problem.empty()) LOG_W("%s", problem.c_str());
     return problem;
 }

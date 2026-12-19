@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 #include "shared/graphics/backend/gpu_zero_copy.h"
 
@@ -118,9 +119,10 @@ bool Device::pickPhysicalDevice() {
 
     const Candidate* chosen = chooseCandidate(candidates);
     if (!chosen) {
-        LOG_TAG_E(kTag,
-                  "no Vulkan 1.3 GPU with the required extensions and queues. Install the Vulkan driver for your "
-                  "graphics card.");
+        LOG_TAG_E(kTag, "%s",
+                  userMessage("No Vulkan 1.3 GPU with the required extensions and queues.",
+                              "Install the Vulkan driver for your graphics card.", {}, "", {})
+                      .c_str());
         return false;
     }
     physical_device_ = chosen->device;

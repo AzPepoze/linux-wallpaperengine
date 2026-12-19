@@ -11,6 +11,7 @@
 
 #include "shared/assets/unpack.h"
 #include "shared/core/build_config.h"
+#include "shared/core/user_message.h"
 #include "shared/core/utils.h"
 #include "shared/core/vfs.h"
 #include "wallpaper/project_info.h"
@@ -50,8 +51,10 @@ int runExtractOnly(const WallpaperSource& source, const CliOptions& opts) {
 
     const std::string pkg_file = packageFile(source);
     if (access(pkg_file.c_str(), F_OK) != 0) {
-        fprintf(stderr, "extract-only: no scene.pkg found at %s. Pass the folder or .pkg file that holds scene.pkg.\n",
-                pkg_file.c_str());
+        fprintf(stderr, "%s\n",
+                userMessage("extract-only: no scene.pkg found at " + displayPath(pkg_file) + ".",
+                            "Pass the folder or .pkg file that holds scene.pkg.", {}, "", {})
+                    .c_str());
         return EXIT_FAILURE;
     }
     return extract_pkg(pkg_file.c_str(), out_dir.c_str()) ? EXIT_SUCCESS : EXIT_FAILURE;

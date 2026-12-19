@@ -63,7 +63,7 @@ add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_confi
 
 add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live_fields.cpp"}, {"cjson"})
 
-add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp",
+add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp", "src/shared/core/user_message.cpp",
                                "src/app/flag_config.cpp", "src/app/platform/layer_options.cpp",
                                "src/app/platform/backend_select.cpp", "src/app/platform/pointer/pointer_source.cpp",
                                "src/capture/capture_options.cpp", "src/shared/core/config_json.cpp",
@@ -147,7 +147,7 @@ add_test("property_listing_tests", {"tests/property_listing_test.cpp", "src/wall
                                     "src/shared/core/logger.cpp"},
          {"cjson"})
 
-add_test("scene_parser_tests", joinFiles({"tests/scene_parser_test.cpp", "src/app/package_extractor.cpp",
+add_test("scene_parser_tests", joinFiles({"tests/scene_parser_test.cpp", "src/app/package_extractor.cpp", "src/shared/core/user_message.cpp",
                                           "src/shared/assets/unpack.cpp", "src/wallpaper/project_info.cpp",
                                           "src/wallpaper/video/video_properties.cpp"},
                                          lists.sceneParser,
@@ -180,7 +180,7 @@ add_test("wallpaper_instance_tests", {"tests/wallpaper_instance_test.cpp", "src/
 
 add_test("prepared_load_tests", {"tests/prepared_load_test.cpp"})
 
-add_test("audio_engine_tests", {"tests/audio_engine_test.cpp", "src/shared/audio/audio_engine.cpp",
+add_test("audio_engine_tests", {"tests/audio_engine_test.cpp", "src/shared/audio/audio_engine.cpp", "src/shared/core/user_message.cpp",
                                 "src/shared/audio/miniaudio_impl.cpp",
                                 "src/shared/audio/audio_engine_stream.cpp", "src/shared/audio/audio_engine_spectrum.cpp",
                                 "src/shared/audio/ogg_decoder.cpp", "src/shared/core/vfs.cpp",
@@ -202,7 +202,7 @@ add_test("global_pointer_tests", {"tests/global_pointer_test.cpp", "src/app/plat
                                  "src/app/platform/pointer/evdev_pointer.cpp",
                                  "src/app/platform/pointer/pointer_source.cpp",
                                  "src/app/platform/x11_desktop/x11_desktop_loader.cpp",
-                                 "src/shared/core/plugin.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
+                                 "src/shared/core/plugin.cpp", "src/shared/core/user_message.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
 
 add_test("hyprland_pointer_tests", {"tests/hyprland_pointer_test.cpp", "src/app/platform/pointer/hyprland_pointer.cpp",
                                    "src/shared/core/logger.cpp"}, {"cjson"})
@@ -220,10 +220,10 @@ add_test("transition_cli_tests", {"tests/transition_cli_test.cpp",
 add_test("media_session_tests", {"tests/media_session_test.cpp", "src/shared/media/thumbnail_colors.cpp",
                                  "src/shared/media/mpris_metadata.cpp", "src/shared/core/logger.cpp"}, {"stb"})
 
-add_test("plugin_loader_tests", {"tests/plugin_loader_test.cpp", "src/shared/core/plugin.cpp", "src/shared/core/logger.cpp"})
+add_test("plugin_loader_tests", {"tests/plugin_loader_test.cpp", "src/shared/core/plugin.cpp", "src/shared/core/user_message.cpp", "src/shared/core/logger.cpp"})
 
 add_test("media_events_tests", joinFiles({"tests/media_events_test.cpp"}, lists.scriptEngine,
                                          {"src/wallpaper/2d/script/media_events.cpp",
-                                          "src/shared/media/mpris_loader.cpp", "src/shared/core/plugin.cpp",
+                                          "src/shared/media/mpris_loader.cpp", "src/shared/core/plugin.cpp", "src/shared/core/user_message.cpp",
                                           "src/shared/core/logger.cpp"}),
          {"quickjs"})

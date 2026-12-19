@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 
 namespace {
 // Each name is loaded at most once; a failed load stores null so it is not retried or logged again.
@@ -44,13 +45,10 @@ std::filesystem::path findPlugin(const std::string& file) {
     return {};
 }
 
-std::string joinedPluginDirectories() {
-    std::string joined;
-    for (const auto& directory : pluginDirectories()) {
-        if (!joined.empty()) joined += ", ";
-        joined += directory.string();
-    }
-    return joined;
+std::vector<std::string> searchedPluginDirectories() {
+    std::vector<std::string> searched;
+    for (const auto& directory : pluginDirectories()) searched.push_back(displayPath(directory.string()));
+    return searched;
 }
 }  // namespace
 
@@ -63,10 +61,10 @@ void* loadPlugin(const char* name) {
     void*& handle = plugins[name];
     const std::filesystem::path path = findPlugin(file);
     if (path.empty()) {
-        LOG_W(
-            "Plugin %s not found; the feature it provides is disabled. Searched: %s. Set LWE_PLUGIN_DIR to the folder "
-            "that holds %s.",
-            file.c_str(), joinedPluginDirectories().c_str(), file.c_str());
+        LOG_W("%s", userMessage("Plugin " + file + " not found; the feature it provides is disabled.",
+                                "Set LWE_PLUGIN_DIR to the folder that holds " + file + ".", {},
+                                "Searched:", searchedPluginDirectories())
+                        .c_str());
         return nullptr;
     }
 
@@ -80,10 +78,12 @@ void* loadPlugin(const char* name) {
     const auto abi = reinterpret_cast<AbiFunction>(dlsym(handle, "lwe_plugin_abi"));
     const int plugin_abi = abi ? abi() : -1;
     if (plugin_abi != kPluginAbi) {
-        LOG_W(
-            "Plugin %s was built for another engine version (plugin ABI %d, engine ABI %d); it is not used; reinstall "
-            "so the plugin and linux-wallpaperengine come from the same build.",
-            path.c_str(), plugin_abi, kPluginAbi);
+        LOG_W("%s",
+              userMessage("Plugin " + displayPath(path.string()) +
+                              " was built for another engine version (plugin ABI " + std::to_string(plugin_abi) +
+                              ", engine ABI " + std::to_string(kPluginAbi) + "); it is not used.",
+                          "Reinstall so the plugin and linux-wallpaperengine come from the same build.", {}, "", {})
+                  .c_str());
         dlclose(handle);
         handle = nullptr;
         return nullptr;

@@ -1,5 +1,7 @@
 #include "wallpaper/wallpaper_manager.h"
 
+#include <cjson/cJSON.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -9,13 +11,12 @@
 #include <string_view>
 #include <utility>
 
-#include <cjson/cJSON.h>
-
 #include "app/control/control_server.h"
 #include "app/package_extractor.h"
 #include "shared/assets/shared_assets.h"
 #include "shared/core/logger.h"
 #include "shared/core/task_pool.h"
+#include "shared/core/user_message.h"
 #include "shared/graphics/backend/surface.h"
 #include "wallpaper/2d/camera/parallax.h"
 #include "wallpaper/2d/effects/effect_parser.h"
@@ -716,10 +717,10 @@ void WallpaperManager::applyAudioRequest(EngineContext& ctx, const SwitchRequest
 
     if (request.audio_device.empty() || request.audio_device == audio.playbackDevice()) return;
     if (!audio.setPlaybackDevice(request.audio_device))
-        LOG_TAG_W("WALLPAPER_MGR",
-                  "could not open output '%s'; audio stays silent. Pick a device with --audio-device, or list them with "
-                  "--list-audio-devices.",
-                  request.audio_device.c_str());
+        LOG_TAG_W("WALLPAPER_MGR", "%s",
+                  userMessage("could not open output '" + request.audio_device + "'; audio stays silent.",
+                              "Pick a device with --audio-device, or list them with --list-audio-devices.", {}, "", {})
+                      .c_str());
     // The engine reopened, so sounds and video audio of the running wallpaper must be loaded again.
     if (request.path.empty() && active_instance_ && !pending_switch_) {
         SwitchRequest reload;

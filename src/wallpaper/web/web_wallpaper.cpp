@@ -20,6 +20,7 @@
 
 #include "shared/core/build_config.h"
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 #include "shared/core/utils.h"
 #include "shared/graphics/backend/gpu_readback.h"
 #include "shared/graphics/backend/surface.h"
@@ -177,10 +178,11 @@ bool WebWallpaper::load(const std::string& path, EngineContext& ctx) {
     const int spawn_result = posix_spawn(&child, renderer.c_str(), nullptr, nullptr, argv.data(), environ);
     close(sockets[1]);
     if (spawn_result != 0) {
-        LOG_TAG_E("WEB",
-                  "Failed to start web renderer '%s': %s. Check that LWE_WEB_RENDERER points to an executable "
-                  "linux-wallpaperengine-webrender.",
-                  renderer.c_str(), strerror(spawn_result));
+        LOG_TAG_E("WEB", "%s",
+                  userMessage("Failed to start web renderer '" + renderer + "': " + strerror(spawn_result) + ".",
+                              "Check that LWE_WEB_RENDERER points to an executable linux-wallpaperengine-webrender.",
+                              {}, "", {})
+                      .c_str());
         close(sockets[0]);
         pthread_mutex_destroy(&frame->mutex);
         munmap(mapping, size);

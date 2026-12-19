@@ -8,6 +8,7 @@
 
 #include "shared/core/build_config.h"
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 #include "shared/core/vfs.h"
 #include "wallpaper/2d/scene_2d_wallpaper.h"
 #include "wallpaper/2d/script/script_engine.h"
@@ -66,9 +67,12 @@ bool WallpaperLoader::canLoad(const ProjectInfo& info) {
             return true;
         case ProjectType::Web:
             if (!LWE_WEB) {
-                LOG_TAG_E("WALLPAPER_MGR",
-                          "This build has no web wallpaper support. Install Qt6 WebEngine, then rebuild; web support "
-                          "turns on by itself when Qt6 WebEngine is found.");
+                LOG_TAG_E("WALLPAPER_MGR", "%s",
+                          userMessage("This build has no web wallpaper support.",
+                                      "Install Qt6 WebEngine, then rebuild; web support turns on by itself when Qt6 "
+                                      "WebEngine is found.",
+                                      {}, "", {})
+                              .c_str());
                 return false;
             }
             if (!web_renderer::probeProblem().empty()) {
@@ -77,16 +81,19 @@ bool WallpaperLoader::canLoad(const ProjectInfo& info) {
             }
             return true;
         case ProjectType::Unsupported:
-            LOG_TAG_E("WALLPAPER_MGR", "Unsupported wallpaper type: %s. Supported types: scene, video, web.",
-                      info.type_name.c_str());
+            LOG_TAG_E("WALLPAPER_MGR", "%s",
+                      userMessage("Unsupported wallpaper type: " + info.type_name + ".", "", {},
+                                  "Supported types:", {"scene", "video", "web"})
+                          .c_str());
             return false;
         case ProjectType::None:
             break;
     }
-    LOG_TAG_W("WALLPAPER_MGR",
-              "No wallpaper found in %s: the folder has no project.json or scene.json. Pass the folder of a single "
-              "wallpaper.",
-              info.root.c_str());
+    LOG_TAG_W("WALLPAPER_MGR", "%s",
+              userMessage(
+                  "No wallpaper found in " + displayPath(info.root) + ": the folder has no project.json or scene.json.",
+                  "Pass the folder of a single wallpaper.", {}, "", {})
+                  .c_str());
     return false;
 }
 
