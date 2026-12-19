@@ -11,6 +11,9 @@
 // Qt-free helpers shared by the web renderer backends, testable without linking Qt.
 namespace web_renderer {
 
+// The argument that makes the helper exit 0 once its Qt libraries load; the startup check sends it.
+constexpr const char* kProbeArgument = "--probe";
+
 // Builds the WE API shim; user properties and fps are embedded and applied once the document is ready.
 std::string buildShimScript(const std::string& user_properties_json, int fps);
 

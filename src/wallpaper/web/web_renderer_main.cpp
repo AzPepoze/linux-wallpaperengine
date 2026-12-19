@@ -41,7 +41,7 @@ bool hasSessionDisplay() {
 
 int main(int argc, char** argv) {
     // The startup check: reaching here means the Qt libraries loaded, before any Qt object exists.
-    if (argc > 1 && strcmp(argv[1], "--probe") == 0) return 0;
+    if (argc > 1 && strcmp(argv[1], web_renderer::kProbeArgument) == 0) return 0;
     prctl(PR_SET_PDEATHSIG, SIGKILL);
     const bool has_display = hasSessionDisplay();
     if (!has_display) setenv("QT_QPA_PLATFORM", "offscreen", 1);

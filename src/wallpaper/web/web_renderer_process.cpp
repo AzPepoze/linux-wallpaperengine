@@ -10,12 +10,12 @@
 #include <future>
 
 #include "shared/core/logger.h"
+#include "wallpaper/web/web_renderer_shared.h"
 
 extern char** environ;
 
 namespace {
 constexpr const char* kRendererName = "linux-wallpaperengine-webrender";
-constexpr const char* kProbeArgument = "--probe";
 constexpr const char* kMissingHelperProblem =
     "Web wallpapers are unavailable: linux-wallpaperengine-webrender was not found next to linux-wallpaperengine. "
     "Reinstall, or set LWE_WEB_RENDERER to its path.";
@@ -28,7 +28,7 @@ bool helperStarts(const std::string& renderer) {
     posix_spawn_file_actions_init(&actions);
     posix_spawn_file_actions_addopen(&actions, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
     posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0);
-    char* argv[] = {const_cast<char*>(renderer.c_str()), const_cast<char*>(kProbeArgument), nullptr};
+    char* argv[] = {const_cast<char*>(renderer.c_str()), const_cast<char*>(web_renderer::kProbeArgument), nullptr};
     pid_t child = -1;
     const int spawn_result = posix_spawn(&child, renderer.c_str(), &actions, nullptr, argv, environ);
     posix_spawn_file_actions_destroy(&actions);
