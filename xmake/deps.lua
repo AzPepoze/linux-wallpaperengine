@@ -29,8 +29,6 @@ if has_config("portable") then
                                                              vaapi = true, libdrm = true, vulkan = false, shared = false}})
     add_requires("cjson", {system = false})
     add_requires("lz4", {system = false})
-    -- Slang builds against the xmake miniz, not the system pkg-config copy.
-    add_requireconfs("slang.miniz", {system = false})
 else
     add_requires("cjson")
     add_requires("lz4")
@@ -121,5 +119,7 @@ option_end()
 
 -- Static Slang without the runtime library: the engine links it into its own binary and needs no extra .so files.
 if not has_config("system_slang") then
+    -- Slang builds against the xmake miniz, not the system pkg-config copy.
+    add_requireconfs("slang.miniz", {system = false})
     add_requires("slang", {system = false, configs = {shared = false, slangrt = false}})
 end
