@@ -139,7 +139,7 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Check FFmpeg license
-        run: packaging/shared/check-ffmpeg-license.sh bin/release/linux-wallpaperengine
+        run: packaging/shared/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
       - name: Stage
         run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
       - name: Package AppImage
@@ -184,7 +184,7 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Check FFmpeg license
-        run: packaging/shared/check-ffmpeg-license.sh bin/release/linux-wallpaperengine
+        run: packaging/shared/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
       - name: Stage
         run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
       - name: Package tar.gz
