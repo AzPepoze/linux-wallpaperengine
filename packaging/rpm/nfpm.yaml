@@ -1,4 +1,4 @@
-# Read by packaging/build-nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy,
+# Read by packaging/shared/nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy,
 # and replaces the soname line near the end with the sonames the binary needs.
 name: linux-wallpaperengine
 arch: amd64
