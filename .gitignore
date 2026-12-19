@@ -12,7 +12,8 @@ compile_commands.json
 /utils/out/
 
 # Temporary Assets (Generated)
-extracted/
+# No trailing slash: extracted may be a symlink to a folder elsewhere.
+/extracted
 converted/
 tmp/
 
@@ -43,3 +44,9 @@ config.json
 
 # Git worktrees
 .claude/worktrees/
+
+# makepkg output (install/arch)
+/install/arch/src/
+/install/arch/pkg/
+/install/arch/linux-wallpaper-engine/
+/install/arch/*.pkg.tar.*
