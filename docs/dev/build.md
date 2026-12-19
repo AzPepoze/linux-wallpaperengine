@@ -74,7 +74,7 @@ xmake release
 
 ## Build options
 
-xmake turns each option on by itself when its library is found. You only set one to turn it off.
+xmake turns most options on by itself when their library is found. You only set one to turn it off. The exception is `portable`, which stays off until you turn it on.
 
 | Option | What it does | On by default when |
 | --- | --- | --- |
@@ -83,6 +83,7 @@ xmake turns each option on by itself when its library is found. You only set one
 | `layer_shell` | Desktop background on Wayland | wayland-client, wayland-scanner and the `third_party/wlr-protocols` submodule are present |
 | `xkbcommon` | Typing into the debug UI on a Wayland layer surface | libxkbcommon is installed |
 | `mpris` | Current song info for wallpapers | libsystemd is installed |
+| `portable` | Builds FFmpeg (LGPL, decode only), cJSON, lz4 and Slang into the binary so one build runs on most distros. Used for the AppImage and tar.gz. | Off by default. Turn it on with `xmake f --portable=y` |
 
 To turn an option off, save it with `xmake f` before you build. For example, to build Slang yourself even when it is installed:
 
@@ -91,6 +92,16 @@ xmake f -m release --system_slang=n
 ```
 
 Then compile:
+
+```bash
+xmake release
+```
+
+To build the portable binary, save the option with `xmake f` and then compile:
+
+```bash
+xmake f --portable=y
+```
 
 ```bash
 xmake release
