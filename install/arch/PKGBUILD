@@ -83,6 +83,10 @@ pkgver() {
     cd "$root"
     local version
     version="$(<"$root/VERSION")"
+    if git -C "$root" describe --tags --exact-match --match "v$version" HEAD >/dev/null 2>&1; then
+        printf "%s" "$version"
+        return 0
+    fi
     printf "%s.r%s.g%s" "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
