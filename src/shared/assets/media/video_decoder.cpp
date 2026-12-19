@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <cstring>
 
-#include "missing_decoder.h"
 #include "shared/core/logger.h"
 #include "shared/core/user_message.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
@@ -67,7 +66,6 @@ bool VideoDecoder::initDecoder(const char* path, ZeroCopyMetrics& zero_copy, con
     AVStream* stream = format_ctx_->streams[video_stream_index_];
     const AVCodec* codec = avcodec_find_decoder(stream->codecpar->codec_id);
     if (!codec) {
-        LOG_TAG_E(TAG, "%s", missingDecoderMessage(path, stream->codecpar->codec_id, false).c_str());
         close();
         return false;
     }
