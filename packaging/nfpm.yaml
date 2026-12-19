@@ -1,0 +1,65 @@
+# Read by packaging/build-nfpm.sh, which fills @VERSION@ and @STAGE@ into a temporary copy.
+name: linux-wallpaperengine
+arch: amd64
+platform: linux
+version: @VERSION@
+release: "1"
+section: video
+priority: optional
+maintainer: AzPepoze <https://github.com/AzPepoze/linux-wallpaperengine>
+description: |
+  Plays Wallpaper Engine projects as animated wallpapers on Linux.
+  Needs a Wallpaper Engine install for its assets folder.
+vendor: AzPepoze
+homepage: https://github.com/AzPepoze/linux-wallpaperengine
+license: GPL-3.0-only
+contents:
+  - src: @STAGE@/usr/bin/
+    dst: /usr/bin/
+    file_info:
+      mode: 0755
+  - src: @STAGE@/usr/lib/linux-wallpaperengine/
+    dst: /usr/lib/linux-wallpaperengine/
+    file_info:
+      mode: 0755
+  - src: @STAGE@/usr/share/
+    dst: /usr/share/
+overrides:
+  deb:
+    depends:
+      - libvulkan1
+      - libx11-6
+      - libxcursor1
+      - libxi6
+      - libxrandr2
+      - libva2
+      - libva-drm2
+      - libdrm2
+      - libwayland-client0
+      - libxkbcommon0
+      - libsystemd0
+      - libavcodec62
+      - libavformat62
+      - libavutil60
+      - libswscale9
+      - libswresample6
+      - libcjson1
+      - liblz4-1
+    recommends:
+      - libqt6webenginecore6
+      - libqt6webenginewidgets6
+      - libqt6webenginequick6
+  rpm:
+    depends:
+      - vulkan-loader
+      - libX11
+      - libXcursor
+      - libXi
+      - libXrandr
+      - libva
+      - libdrm
+      - libwayland-client
+      - libxkbcommon
+      - systemd-libs
+    recommends:
+      - qt6-qtwebengine
