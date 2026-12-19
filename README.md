@@ -93,23 +93,9 @@ linux-wallpaperengine /path/to/wallpaper -r DP-4 --layer bottom
 
 Replace `DP-4` with the name of your screen. To list the names:
 
-- On X11:
-
-  ```bash
-  xrandr
-  ```
-
-- On Hyprland:
-
-  ```bash
-  hyprctl monitors
-  ```
-
-- Any desktop:
-
-  ```bash
-  linux-wallpaperengine --list-outputs
-  ```
+```bash
+linux-wallpaperengine --list-outputs
+```
 
 ### Without sound
 
