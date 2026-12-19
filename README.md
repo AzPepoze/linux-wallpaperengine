@@ -88,7 +88,7 @@ linux-wallpaperengine /path/to/wallpaper
 `-r` picks the screen. This example uses the screen `DP-4`:
 
 ```bash
-linux-wallpaperengine /path/to/wallpaper -r DP-4 --layer bottom
+linux-wallpaperengine /path/to/wallpaper -r DP-4
 ```
 
 Replace `DP-4` with the name of your screen. To list the names:
