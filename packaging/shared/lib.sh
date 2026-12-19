@@ -17,10 +17,6 @@ log() {
     echo "==> $*" >&2
 }
 
-need_command() {
-    command -v "$1" >/dev/null 2>&1 || die "$1 is required but not found in PATH"
-}
-
 # Runs a command and prints its wall time in seconds.
 timed() {
     local start="$SECONDS"
@@ -44,9 +40,4 @@ fetch_verified() {
         die "checksum mismatch for $url"
     fi
     mv "$partial" "$dest"
-}
-
-# Reads the release version (VERSION file) when no argument is given.
-project_version() {
-    tr -d '[:space:]' < "$PROJECT_DIR/VERSION"
 }
