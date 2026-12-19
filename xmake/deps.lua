@@ -6,8 +6,6 @@
 add_requires("sokol 662761bc242382216f8d508cde3d5ee317cc34f3")
 add_requires("linmath.h 3eef82841046507e16a0f6194a61cee2eadd34b3")
 add_requires("vulkan-headers")
-add_requires("lz4")
-add_requires("cjson")
 add_requires("stb")
 add_requires("miniaudio")
 add_requires("imgui", {optional = true})
@@ -17,6 +15,26 @@ add_requires("quickjs")
 -- ---------------------------------------------------------------------------
 -- Build options
 -- ---------------------------------------------------------------------------
+-- Portable build: FFmpeg, Slang, cJSON and lz4 are built into the binary, so it needs only the stable system libraries
+-- (libva, libdrm, Vulkan, X11, Wayland, Qt). Native builds keep the system packages.
+option("portable")
+    set_showmenu(true)
+    set_default(false)
+    set_description("Build FFmpeg, Slang, cJSON and lz4 in (static) so the binary is portable")
+option_end()
+
+if has_config("portable") then
+    -- No GPL and no programs: LGPL FFmpeg libraries with VA-API and libdrm, the same set the engine calls.
+    add_requires("lwe-ffmpeg", {system = false, configs = {gpl = false, ffmpeg = false, ffprobe = false, ffplay = false,
+                                                             vaapi = true, libdrm = true, vulkan = false, shared = false}})
+    add_requires("cjson", {system = false})
+    add_requires("lz4", {system = false})
+    -- Slang builds against the xmake miniz, not the system pkg-config copy.
+    add_requireconfs("slang.miniz", {system = false})
+else
+    add_requires("cjson")
+    add_requires("lz4")
+end
 -- On by default when Qt6 WebEngine is installed: builds the out-of-process helper used by web
 -- wallpapers. The core engine keeps no Qt dependency, and the option disables itself when the
 -- package is missing so other builds still succeed.
@@ -87,6 +105,9 @@ option("system_slang")
     set_showmenu(true)
     set_description("Use the system Slang (shader-slang) instead of building it")
     on_check(function (option)
+        if get_config("portable") then
+            return
+        end
         import("lib.detect.find_path")
         import("lib.detect.find_library")
         local includedir = find_path("slang-com-ptr.h", {"/usr/include/shader-slang", "/usr/local/include/shader-slang", "/usr/include", "/usr/local/include"})

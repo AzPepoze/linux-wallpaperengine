@@ -1,0 +1,11 @@
+-- ---------------------------------------------------------------------------
+-- Local packages
+-- ---------------------------------------------------------------------------
+-- The xmake-repo ffmpeg package has no vulkan config and always builds the Vulkan hwcontext, which fails
+-- against Vulkan 1.4.3xx headers (FFmpeg 7.1). This package reuses that package and adds the vulkan switch.
+package("lwe-ffmpeg")
+    set_base("ffmpeg")
+    add_configs("vulkan", {description = "Enable the Vulkan hwcontext.", default = false, type = "boolean"})
+    -- set_base does not carry the base add_deps, so the FFmpeg configure build tools are declared here too.
+    add_deps("nasm", "pkg-config")
+package_end()

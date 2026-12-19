@@ -16,7 +16,13 @@ target("linux-wallpaperengine")
     if has_config("system_slang") then
         add_syslinks("slang-compiler", "slang-rt")
     end
-    add_syslinks("vulkan", "X11", "Xcursor", "Xi", "avformat", "avcodec", "avutil", "swscale", "swresample", "va", "va-drm", "drm", "dl", "m", "pthread")
+    add_syslinks("vulkan", "X11", "Xcursor", "Xi", "va", "va-drm", "drm", "dl", "m", "pthread")
+    -- Portable builds link FFmpeg statically (xmake/deps.lua); native builds use the system FFmpeg libraries.
+    if has_config("portable") then
+        add_packages("lwe-ffmpeg")
+    else
+        add_syslinks("avformat", "avcodec", "avutil", "swscale", "swresample")
+    end
     add_defines("LWE_WEB=" .. (has_config("web") and "1" or "0"))
     add_defines("LWE_LAYER_SHELL=" .. (has_config("layer_shell") and "1" or "0"))
     -- Plugins call back into the binary, so its host API symbols must be in the dynamic symbol table.

@@ -8,5 +8,5 @@ add_moduledirs("xmake/modules")
 set_policy("check.auto_ignore_flags", false)
 add_rules("plugin.compile_commands.autoupdate", {outputdir = "."})
 
-includes("xmake/rules.lua", "xmake/deps.lua", "xmake/engine.lua", "xmake/plugins.lua", "xmake/sources.lua", "xmake/tests.lua", "xmake/tools.lua")
+includes("xmake/rules.lua", "xmake/packages.lua", "xmake/deps.lua", "xmake/engine.lua", "xmake/plugins.lua", "xmake/sources.lua", "xmake/tests.lua", "xmake/tools.lua")
 includes("xmake/tasks/*.lua")
