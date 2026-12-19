@@ -86,6 +86,28 @@ option("mpris")
     end)
 option_end()
 
+-- On by default when Slang (shader-slang) is installed on the system; otherwise xmake builds it.
+-- Slang headers are located by slang-com-ptr.h: slang.h alone can be S-Lang's header (libslang2-dev on Debian/Ubuntu).
+option("system_slang")
+    set_showmenu(true)
+    set_description("Use the system Slang (shader-slang) instead of building it")
+    on_check(function (option)
+        import("lib.detect.find_path")
+        import("lib.detect.find_library")
+        local includedir = find_path("slang-com-ptr.h", {"/usr/include/shader-slang", "/usr/local/include/shader-slang", "/usr/include", "/usr/local/include"})
+        local library = find_library("slang-compiler", {"/usr/lib", "/usr/local/lib", "/usr/lib64", "/usr/lib/x86_64-linux-gnu"})
+        if includedir and library then
+            option:enable(true)
+            option:add("includedirs", includedir)
+        end
+    end)
+option_end()
+
+-- Static Slang without the runtime library: the engine links it into its own binary and needs no extra .so files.
+if not has_config("system_slang") then
+    add_requires("slang", {system = false, configs = {shared = false, slangrt = false}})
+end
+
 -- ---------------------------------------------------------------------------
 -- Wayland protocol generation
 -- ---------------------------------------------------------------------------
@@ -150,6 +172,24 @@ rule("lwe.version")
 rule_end()
 
 -- ---------------------------------------------------------------------------
+-- Plugin install helper
+-- ---------------------------------------------------------------------------
+-- Plugins are installed to lib/linux-wallpaperengine, where the engine looks for them (plugin.cpp).
+local function install_plugin(target)
+    local plugindir = target:installdir("lib", "linux-wallpaperengine")
+    os.mkdir(plugindir)
+    os.cp(target:targetfile(), plugindir)
+end
+
+-- Slang headers: the system option's include dir, or the xmake-built package (add_requires above).
+local function add_slang()
+    add_options("system_slang")
+    if not has_config("system_slang") then
+        add_packages("slang")
+    end
+end
+
+-- ---------------------------------------------------------------------------
 -- Main engine target
 -- ---------------------------------------------------------------------------
 target("linux-wallpaperengine")
@@ -159,8 +199,12 @@ target("linux-wallpaperengine")
     set_rundir("$(projectdir)")
     set_warnings("all", "extra")
     add_packages("sokol", "linmath.h", "vulkan-headers", "lz4", "cjson", "stb", "miniaudio", "quickjs")
-    add_includedirs("src", "/usr/include/libdrm", "/usr/include/shader-slang")
-    add_syslinks("slang-compiler", "slang-rt", "vulkan", "X11", "Xcursor", "Xi", "avformat", "avcodec", "avutil", "swscale", "swresample", "va", "va-drm", "drm", "dl", "m", "pthread")
+    add_includedirs("src", "/usr/include/libdrm")
+    add_slang()
+    if has_config("system_slang") then
+        add_syslinks("slang-compiler", "slang-rt")
+    end
+    add_syslinks("vulkan", "X11", "Xcursor", "Xi", "avformat", "avcodec", "avutil", "swscale", "swresample", "va", "va-drm", "drm", "dl", "m", "pthread")
     add_defines("LWE_WEB=" .. (has_config("web") and "1" or "0"))
     add_defines("LWE_LAYER_SHELL=" .. (has_config("layer_shell") and "1" or "0"))
     add_rules("lwe.version")
@@ -307,7 +351,8 @@ if has_config("layer_shell") then
         set_targetdir("bin/$(mode)")
         set_warnings("all", "extra")
         add_packages("sokol", "linmath.h", "vulkan-headers", "lz4", "cjson", "stb", "miniaudio", "quickjs")
-        add_includedirs("src", "/usr/include/libdrm", "/usr/include/shader-slang")
+        add_includedirs("src", "/usr/include/libdrm")
+        add_slang()
         add_syslinks("wayland-client", "vulkan")
         add_defines("LWE_LAYER_SHELL=1")
         -- The layer asks for keyboard focus only in debug builds (DEBUG_BUILD), so the plugin must match the main binary.
@@ -323,6 +368,7 @@ if has_config("layer_shell") then
         end
         add_files("src/app/platform/wayland_layer/**.cpp", "src/app/platform/layer_options.cpp", "src/shared/core/logger.cpp")
         on_load(generate_wayland_protocols)
+        on_install(install_plugin)
 end
 
 -- X11 desktop window (-r on X11): a plugin, so the main binary does not link libXrandr.
@@ -334,6 +380,7 @@ target("x11")
     add_includedirs("src")
     add_syslinks("X11", "Xrandr")
     add_files("src/app/platform/x11_desktop/x11_desktop.cpp")
+    on_install(install_plugin)
 
 -- MPRIS media session: a plugin, so the main binary does not link libsystemd. Missing plugin = no media session.
 if has_config("mpris") then
@@ -349,6 +396,7 @@ if has_config("mpris") then
         add_files("src/shared/media/mpris_source.cpp", "src/shared/media/mpris_stb_image.cpp",
                   "src/shared/media/mpris_metadata.cpp", "src/shared/media/thumbnail_colors.cpp",
                   "src/shared/core/plugin.cpp", "src/shared/core/logger.cpp")
+        on_install(install_plugin)
 end
 
 target("identity_tests")
@@ -445,7 +493,7 @@ add_test("vulkan_source_tests", {"tests/vulkan_source_test.cpp", "src/shared/gra
                                   "src/shared/core/logger.cpp", "src/shared/core/disk_cache.cpp"},
          {"sokol"})
 target("vulkan_source_tests")
-    add_includedirs("/usr/include/shader-slang")
+    add_slang()
 target_end()
 
 add_test("project_tests", {"tests/project_info_test.cpp", "src/wallpaper/project_info.cpp",
