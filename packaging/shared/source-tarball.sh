@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Usage: packaging/source-tarball.sh <version> <outdir>
+# Usage: packaging/shared/source-tarball.sh <version> <outdir>
 # Writes linux-wallpaperengine-<version>-source.tar.gz: git archive of HEAD with submodules, plus deps/ holding the
-# upstream archive of every bundled dependency (packaging/dependencies.tsv) and deps/README listing them.
+# upstream archive of every bundled dependency (packaging/shared/dependencies.tsv) and deps/README listing them.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/deps.sh"
@@ -27,7 +27,7 @@ copy_dependency() {
 }
 
 main() {
-    [[ $# -eq 2 ]] || die "usage: packaging/source-tarball.sh <version> <outdir>"
+    [[ $# -eq 2 ]] || die "usage: packaging/shared/source-tarball.sh <version> <outdir>"
     local version="$1" outdir work top
     mkdir -p "$2"
     outdir="$(cd "$2" && pwd)"

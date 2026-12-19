@@ -2,7 +2,7 @@
 # Prints the package version: VERSION itself on its v<VERSION> tag, else <VERSION>+<commits>.g<sha>.
 set -euo pipefail
 
-readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 base_version() {
     tr -d '[:space:]' < "$ROOT/VERSION"

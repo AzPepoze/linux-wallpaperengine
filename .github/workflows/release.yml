@@ -54,12 +54,12 @@ jobs:
       - name: Unit tests
         run: xmake test -P .
       - name: Stage
-        run: packaging/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
       - name: Package deb
         run: |
-          VERSION="$(packaging/version.sh)"
+          VERSION="$(packaging/shared/version.sh)"
           mkdir -p dist
-          packaging/build-nfpm.sh deb "$VERSION" "$RUNNER_TEMP/stage" dist
+          packaging/shared/nfpm.sh deb "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
         with:
           name: release-deb
@@ -96,12 +96,12 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Stage
-        run: packaging/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
       - name: Package rpm
         run: |
-          VERSION="$(packaging/version.sh)"
+          VERSION="$(packaging/shared/version.sh)"
           mkdir -p dist
-          packaging/build-nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist
+          packaging/shared/nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
         with:
           name: release-rpm
@@ -139,14 +139,14 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Check FFmpeg license
-        run: packaging/check-ffmpeg-license.sh bin/release/linux-wallpaperengine
+        run: packaging/shared/check-ffmpeg-license.sh bin/release/linux-wallpaperengine
       - name: Stage
-        run: packaging/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
       - name: Package AppImage and tar.gz
         run: |
-          VERSION="$(packaging/version.sh)"
+          VERSION="$(packaging/shared/version.sh)"
           mkdir -p dist
-          packaging/build-portable.sh "$VERSION" "$RUNNER_TEMP/stage" dist
+          packaging/portable/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
         with:
           name: release-appimage
@@ -303,7 +303,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/dist
       - name: Build source tarball
-        run: packaging/source-tarball.sh "$VERSION" "$RUNNER_TEMP/dist"
+        run: packaging/shared/source-tarball.sh "$VERSION" "$RUNNER_TEMP/dist"
       - name: Write SHA256SUMS
         run: |
           cd "$RUNNER_TEMP/dist"
@@ -323,7 +323,7 @@ jobs:
           import sys
 
           version, date = sys.argv[1], sys.argv[2]
-          path = pathlib.Path("packaging/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml")
+          path = pathlib.Path("packaging/shared/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml")
           text = path.read_text(encoding="utf-8")
           if f'version="{version}"' in text:
               sys.exit(0)
@@ -340,7 +340,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packaging/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml
+          git add packaging/shared/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml
           if git diff --cached --quiet; then
             echo "AppStream file unchanged"
             exit 0
@@ -350,8 +350,8 @@ jobs:
       - name: Render AUR packages
         run: |
           sha="$(sha256sum "$RUNNER_TEMP/dist/linux-wallpaperengine-$VERSION-x86_64.tar.gz" | cut -d' ' -f1)"
-          packaging/aur/render.sh linux-wallpaperengine-azpepoze-bin "$VERSION" "$sha" "$RUNNER_TEMP/aur/bin"
-          packaging/aur/render.sh linux-wallpaperengine-azpepoze-git "$VERSION" "$sha" "$RUNNER_TEMP/aur/git"
+          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-bin "$VERSION" "$sha" "$RUNNER_TEMP/aur/bin"
+          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-git "$VERSION" "$sha" "$RUNNER_TEMP/aur/git"
       - name: Publish linux-wallpaperengine-azpepoze-bin to AUR
         uses: KSXGitHub/github-actions-deploy-aur@v4
         with:

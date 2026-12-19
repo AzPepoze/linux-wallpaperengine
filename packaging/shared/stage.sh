@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: packaging/stage.sh <stagedir>
+# Usage: packaging/shared/stage.sh <stagedir>
 # Installs the built targets of the current xmake configuration into <stagedir>/usr, then adds the desktop
 # entry, icon, AppStream metadata and license files. Configure first (e.g. `xmake f -m release --portable=y -y`).
 set -euo pipefail
@@ -30,20 +30,20 @@ install_binaries() {
 
 install_desktop_files() {
     local stage="$1"
-    local notices="$PACKAGING_DIR/THIRD_PARTY_NOTICES.md"
-    install -Dm644 "$PACKAGING_DIR/$APP_ID.desktop" "$stage/usr/share/applications/$APP_ID.desktop"
-    install -Dm644 "$PACKAGING_DIR/$APP_ID.png" "$stage/usr/share/icons/hicolor/512x512/apps/$APP_ID.png"
-    install -Dm644 "$PACKAGING_DIR/$APP_ID.metainfo.xml" "$stage/usr/share/metainfo/$APP_ID.metainfo.xml"
+    local notices="$SHARED_DIR/THIRD_PARTY_NOTICES.md"
+    install -Dm644 "$SHARED_DIR/$APP_ID.desktop" "$stage/usr/share/applications/$APP_ID.desktop"
+    install -Dm644 "$SHARED_DIR/$APP_ID.png" "$stage/usr/share/icons/hicolor/512x512/apps/$APP_ID.png"
+    install -Dm644 "$SHARED_DIR/$APP_ID.metainfo.xml" "$stage/usr/share/metainfo/$APP_ID.metainfo.xml"
     install -Dm644 "$PROJECT_DIR/LICENSE" "$stage/usr/share/licenses/$PACKAGE_NAME/LICENSE"
     install -Dm644 "$notices" "$stage/usr/share/licenses/$PACKAGE_NAME/THIRD_PARTY_NOTICES.md"
 }
 
 main() {
-    [[ $# -eq 1 ]] || die "usage: packaging/stage.sh <stagedir>"
+    [[ $# -eq 1 ]] || die "usage: packaging/shared/stage.sh <stagedir>"
     local stage
     mkdir -p "$1"
     stage="$(cd "$1" && pwd)"
-    [[ -f "$PACKAGING_DIR/THIRD_PARTY_NOTICES.md" ]] || die "missing packaging/THIRD_PARTY_NOTICES.md (run packaging/collect-licenses.sh first)"
+    [[ -f "$SHARED_DIR/THIRD_PARTY_NOTICES.md" ]] || die "missing packaging/shared/THIRD_PARTY_NOTICES.md (run packaging/shared/collect-licenses.sh first)"
     install_binaries "$stage"
     install_desktop_files "$stage"
     log "staged $stage/usr"

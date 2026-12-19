@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Usage: packaging/aur/render.sh <name> <version> <sha256> <outdir>
-# Fills @VERSION@ and @SHA256@ in packaging/aur/<name>/PKGBUILD, copies it to <outdir>, and writes .SRCINFO.
+# Usage: packaging/arch/aur/render.sh <name> <version> <sha256> <outdir>
+# Fills @VERSION@ and @SHA256@ in packaging/arch/aur/<name>/PKGBUILD, copies it to <outdir>, and writes .SRCINFO.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../shared/lib.sh"
 
 main() {
-    [[ $# -eq 4 ]] || die "usage: packaging/aur/render.sh <name> <version> <sha256> <outdir>"
+    [[ $# -eq 4 ]] || die "usage: packaging/arch/aur/render.sh <name> <version> <sha256> <outdir>"
     local name="$1" version="$2" sha256="$3" outdir="$4"
-    local src="$PACKAGING_DIR/aur/$name/PKGBUILD"
+    local src="$PACKAGING_DIR/arch/aur/$name/PKGBUILD"
     [[ -f "$src" ]] || die "no PKGBUILD for $name"
     [[ "$version" =~ ^[0-9][0-9A-Za-z.+~_]*$ ]] || die "bad version: $version"
     [[ "$sha256" =~ ^[0-9a-f]{64}$ || "$sha256" == "SKIP" ]] || die "bad sha256: $sha256"

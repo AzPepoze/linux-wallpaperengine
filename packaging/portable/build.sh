@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Usage: packaging/build-portable.sh <version> <stagedir> <outdir>
+# Usage: packaging/portable/build.sh <version> <stagedir> <outdir>
 # Writes linux-wallpaperengine-<version>-x86_64.tar.gz and linux-wallpaperengine-<version>-x86_64.AppImage.
-# Both use the staged tree from packaging/stage.sh. Qt and the other system libraries are not bundled.
+# Both use the staged tree from packaging/shared/stage.sh. Qt and the other system libraries are not bundled.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/lib.sh"
 
 readonly APPIMAGETOOL_VERSION="1.9.1"
 readonly APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
@@ -46,15 +46,15 @@ build_appimage() {
     tool="$(appimagetool_binary)"
     mkdir -p "$appdir/usr"
     cp -a "$stage/usr/bin" "$stage/usr/lib" "$stage/usr/share" "$appdir/usr/"
-    cp "$PACKAGING_DIR/$APP_ID.desktop" "$appdir/$APP_ID.desktop"
-    cp "$PACKAGING_DIR/$APP_ID.png" "$appdir/$APP_ID.png"
+    cp "$SHARED_DIR/$APP_ID.desktop" "$appdir/$APP_ID.desktop"
+    cp "$SHARED_DIR/$APP_ID.png" "$appdir/$APP_ID.png"
     ln -sf "$APP_ID.png" "$appdir/.DirIcon"
     write_app_run "$appdir"
     timed env ARCH=x86_64 "$tool" --appimage-extract-and-run "$appdir" "$outdir/$name.AppImage"
 }
 
 main() {
-    [[ $# -eq 3 ]] || die "usage: packaging/build-portable.sh <version> <stagedir> <outdir>"
+    [[ $# -eq 3 ]] || die "usage: packaging/portable/build.sh <version> <stagedir> <outdir>"
     local version="$1" stage outdir work
     stage="$(cd "$2" && pwd)"
     mkdir -p "$3"

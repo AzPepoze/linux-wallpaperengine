@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: packaging/check-ffmpeg-license.sh <binary or config file>
+# Usage: packaging/shared/check-ffmpeg-license.sh <binary or config file>
 # Fails when the FFmpeg configuration has --enable-gpl or --enable-nonfree (LGPL-3.0-or-later builds pass --enable-version3).
 # An ELF file is read for the "configuration:" string that libavutil embeds; any other file is read as text.
 set -euo pipefail
@@ -19,7 +19,7 @@ configure_text() {
 }
 
 main() {
-    [[ $# -eq 1 ]] || die "usage: packaging/check-ffmpeg-license.sh <binary or config file>"
+    [[ $# -eq 1 ]] || die "usage: packaging/shared/check-ffmpeg-license.sh <binary or config file>"
     [[ -f "$1" ]] || die "no such file: $1"
     local text forbidden
     text="$(configure_text "$1")"

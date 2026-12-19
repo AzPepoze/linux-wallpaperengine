@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Shared helpers for the packaging scripts. Sourced, never run directly.
 
-readonly PACKAGING_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly SHARED_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly PACKAGING_DIR="$(cd "$SHARED_DIR/.." && pwd)"
 readonly PROJECT_DIR="$(cd "$PACKAGING_DIR/.." && pwd)"
 readonly PACKAGE_NAME="linux-wallpaperengine"
 readonly APP_ID="io.github.AzPepoze.linux-wallpaperengine"

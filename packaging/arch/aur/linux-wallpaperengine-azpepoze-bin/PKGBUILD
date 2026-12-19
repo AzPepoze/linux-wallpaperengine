@@ -1,5 +1,5 @@
 # Maintainer: AzPepoze
-# Installs the portable release tarball from GitHub releases. Placeholders @VERSION@ and @SHA256@ are filled by packaging/aur/render.sh.
+# Installs the portable release tarball from GitHub releases. Placeholders @VERSION@ and @SHA256@ are filled by packaging/arch/aur/render.sh.
 
 pkgname=linux-wallpaperengine-azpepoze-bin
 pkgver=@VERSION@
