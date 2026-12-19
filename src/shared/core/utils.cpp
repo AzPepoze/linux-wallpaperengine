@@ -145,7 +145,7 @@ void detect_default_wallpaper(char* out_path, size_t max_len) {
                 }
                 if (cJSON_IsString(path) && path->valuestring[0] != '\0' && access(path->valuestring, F_OK) == 0) {
                     copyPath(out_path, max_len, path->valuestring);
-                    LOG_I("Found default wallpaper at: %s (from %s)", out_path, cfg);
+                    LOG_I("Found default wallpaper at: %s (from %s)", out_path, cfg.c_str());
                     cJSON_Delete(config_json);
                     free(config_str);
                     return;
