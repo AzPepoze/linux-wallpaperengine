@@ -1,11 +1,11 @@
 # Install
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 There is no release yet, so you build the program from source. Pick one of the two ways below.
 
 > [!IMPORTANT]
-> The program also needs a Wallpaper Engine install for its **assets** folder. Assets are the files that wallpapers use, such as fonts and images. You can point the program to that folder later (see [Options](options.md)).
+> The program also needs a Wallpaper Engine install for its **assets** folder. Assets are the files that wallpapers use, such as fonts and images. You can point the program to that folder later (see [Options](../usage/options.md)).
 
 ## Way 1: Install script (easiest)
 
@@ -368,9 +368,9 @@ linux-wallpaperengine "/path/to/wallpaper"
 | I want to... | Read |
 | --- | --- |
 | Let wallpapers follow the mouse everywhere (KDE, GNOME on Wayland) | [Mouse access](mouse-access.md) |
-| Use it as the desktop background on GNOME | [GNOME](gnome.md) |
-| See every option | [Options](options.md) |
-| Debug builds and developer tools | [Build](build.md) |
+| Use it as the desktop background on GNOME | [GNOME](../desktops/gnome.md) |
+| See every option | [Options](../usage/options.md) |
+| Debug builds and developer tools | [Build](../dev/build.md) |
 
 ## What gets installed
 

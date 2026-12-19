@@ -61,7 +61,7 @@ It prints `wayland` or `x11`.
    ./install/install.sh
    ```
 
-   To do it by hand instead, or if the script stops, follow the [install guide](docs/install.md).
+   To do it by hand instead, or if the script stops, follow the [install guide](docs/install/install.md).
 
 3. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 
@@ -140,7 +140,7 @@ To pick one source, give its name (`x11`, `hyprland`, `surface` or `evdev`) to `
 linux-wallpaperengine /path/to/wallpaper --pointer hyprland
 ```
 
-To let the program read the mouse movement (source 4 and the `auto` fallback), follow [Mouse access](docs/mouse-access.md).
+To let the program read the mouse movement (source 4 and the `auto` fallback), follow [Mouse access](docs/install/mouse-access.md).
 
 ## Optional features
 
@@ -152,7 +152,7 @@ Each feature below needs its own libraries. Install only the ones you want.
 | `x11` | Desktop window on X11 | libXrandr |
 | `mpris` | Lets wallpapers read the current song (title, artist, album) from music players | libsystemd |
 | Web | Web wallpapers (projects that show a web page) | Qt6 WebEngine |
-| GNOME Shell extension | Desktop background on GNOME | None; needs GNOME 48-51 and XWayland (see [GNOME](docs/gnome.md)) |
+| GNOME Shell extension | Desktop background on GNOME | None; needs GNOME 48-51 and XWayland (see [GNOME](docs/desktops/gnome.md)) |
 
 ## Notes
 
@@ -171,18 +171,18 @@ Some references come from these projects:
 
 | I want to... | Read |
 | --- | --- |
-| Install the libraries and build it | [docs/install.md](docs/install.md) |
-| Let wallpapers follow the mouse everywhere | [docs/mouse-access.md](docs/mouse-access.md) |
-| Build modes (release and debug) | [docs/build.md](docs/build.md) |
-| See every option | [docs/options.md](docs/options.md) |
-| Build, test and debug the program | [docs/development.md](docs/development.md) |
-| Take screenshots without a window | [docs/capture.md](docs/capture.md) |
-| See what works and what does not | [docs/features.md](docs/features.md) |
-| All compositors and window managers | [Platforms](docs/platforms.md) |
-| GNOME desktop background | [GNOME](docs/gnome.md) |
-| Every scene field, and whether the engine uses it | [docs/scene-schema.md](docs/scene-schema.md) |
-| Compare with the upstream launcher | [docs/compatibility.md](docs/compatibility.md) |
-| Learn the Wallpaper Engine file formats and behaviour | [docs/wallpaper-engine-knowledge.md](docs/wallpaper-engine-knowledge.md) |
+| Install the libraries and build it | [docs/install/install.md](docs/install/install.md) |
+| Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
+| Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
+| See every option | [docs/usage/options.md](docs/usage/options.md) |
+| Build, test and debug the program | [docs/dev/development.md](docs/dev/development.md) |
+| Take screenshots without a window | [docs/usage/capture.md](docs/usage/capture.md) |
+| See what works and what does not | [docs/dev/features.md](docs/dev/features.md) |
+| All compositors and window managers | [Platforms](docs/desktops/platforms.md) |
+| GNOME desktop background | [GNOME](docs/desktops/gnome.md) |
+| Every scene field, and whether the engine uses it | [docs/dev/scene-schema.md](docs/dev/scene-schema.md) |
+| Compare with the upstream launcher | [docs/usage/compatibility.md](docs/usage/compatibility.md) |
+| Learn the Wallpaper Engine file formats and behaviour | [docs/dev/wallpaper-engine-knowledge.md](docs/dev/wallpaper-engine-knowledge.md) |
 
 ## STONKS!
 

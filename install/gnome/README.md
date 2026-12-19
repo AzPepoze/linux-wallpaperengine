@@ -10,7 +10,7 @@ as the wallpaper.
 
 ## Install and use
 
-Follow the steps in [docs/gnome.md](../../docs/gnome.md).
+Follow the steps in [docs/desktops/gnome.md](../../docs/desktops/gnome.md).
 
 ## Requirements and limitations
 

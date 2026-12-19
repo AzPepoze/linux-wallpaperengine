@@ -1,6 +1,6 @@
 # Options
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 Command-line flags override `config.json`. The wallpaper path can come first or last. `-h` / `--help` prints the same list from the binary.
 
@@ -97,10 +97,10 @@ The engine reads `config.json` from the working directory or one of its parents.
 | `-r`, `--screen-root` | `<output>` | — | Draw on this output (for example `DP-4`) |
 | `--window` | `<XxYxWxH>` | 1280x720 | Windowed mode at this size. The X,Y position is not applied. Ignored with `-r` or `--layer` |
 | `--layer` | `background\|bottom\|top\|overlay` | background | Which layer to draw on. An invalid value warns and uses `background` |
-| `--backend` | `auto\|layer-shell\|gnome\|window` | auto | Pick the desktop backend. `gnome` opens a fullscreen window for the GNOME Shell extension (needs the extension in `install/gnome`, see [GNOME](gnome.md)). `--gnome` is the same as `--backend gnome` |
+| `--backend` | `auto\|layer-shell\|gnome\|window` | auto | Pick the desktop backend. `gnome` opens a fullscreen window for the GNOME Shell extension (needs the extension in `install/gnome`, see [GNOME](../desktops/gnome.md)). `--gnome` is the same as `--backend gnome` |
 | `--list-outputs` | | off | Print the output names that `-r` accepts, then exit |
 
-On Wayland, `-r` uses the layer-shell feature. On X11, it uses the X11 desktop feature. On GNOME, `-r` falls back to the GNOME extension window. If none of these works, the wallpaper runs in a normal window. See [Platforms](platforms.md) for which desktop uses which backend.
+On Wayland, `-r` uses the layer-shell feature. On X11, it uses the X11 desktop feature. On GNOME, `-r` falls back to the GNOME extension window. If none of these works, the wallpaper runs in a normal window. See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 
 ### Pointer
 
@@ -253,6 +253,6 @@ Most `--set-property` changes update the running scene. These reload it:
 | Combos, textures, or settings added or removed | Yes |
 | Any other value change in the list above | No |
 
-For the full list of live settings, see [Features](features-detail.md).
+For the full list of live settings, see [Features](../dev/features-detail.md).
 
 Pass `--no-control` to start a separate instance instead.

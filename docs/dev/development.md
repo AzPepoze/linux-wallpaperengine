@@ -1,6 +1,6 @@
 # Development
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 ## 1. Get the source
 
@@ -115,13 +115,13 @@ Pick a GPU by index or name:
 
 ## Render diagnostics (debug builds)
 
-To save a diagnostics folder for each shot, use a debug build with `--capture-dump`. See [Capture](capture.md#diagnostics-bundle-debug-builds).
+To save a diagnostics folder for each shot, use a debug build with `--capture-dump`. See [Capture](../usage/capture.md#diagnostics-bundle-debug-builds).
 
 ```bash
 ./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
 ```
 
-All debug-only options are listed in [Options](options.md#debug-builds-only).
+All debug-only options are listed in [Options](../usage/options.md#debug-builds-only).
 
 ## Add a distro to the install script
 
@@ -154,10 +154,10 @@ printf 'ID=mydistro\n' > /tmp/os-release
 LWE_OS_RELEASE=/tmp/os-release bash -c 'source install/install.sh; select_distro'
 ```
 
-Also update the distro list in [Install](install.md) in the same change.
+Also update the distro list in [Install](../install/install.md) in the same change.
 
 ## Feature status
 
 See [features.md](features.md) for what is supported, partly supported and missing. [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists the content from a Wallpaper Engine install that the engine loads.
 
-When you change behaviour, update both `docs/features.md` (the summary) and `docs/features-detail.md` (the item list) in the same commit.
+When you change behaviour, update both `docs/dev/features.md` (the summary) and `docs/dev/features-detail.md` (the item list) in the same commit.

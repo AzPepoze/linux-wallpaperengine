@@ -68,7 +68,7 @@ install_packages() {
     [[ -z "$missing" ]] && return 0
     printf 'Missing:\n%s\n' "$missing" >&2
     printf 'Install the packages that provide these with your package manager, then run this again.\n' >&2
-    printf 'See "Other distros" in docs/install.md\n' >&2
+    printf 'See "Other distros" in docs/install/install.md\n' >&2
     exit 1
 }
 

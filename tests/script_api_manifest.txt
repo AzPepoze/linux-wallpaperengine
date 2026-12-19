@@ -1,6 +1,6 @@
 # Every SceneScript member the host provides: "<expression> <typeof result>".
 # script_manifest_tests evaluates each one inside a running script; a missing member fails the test.
-# Members that Wallpaper Engine documents but the host lacks are listed in docs/features.md, not here.
+# Members that Wallpaper Engine documents but the host lacks are listed in docs/dev/features.md, not here.
 
 engine.frametime number
 engine.runtime number

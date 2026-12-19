@@ -1,6 +1,6 @@
 # GNOME
 
-Back to the [README](../README.md).
+Back to the [README](../../README.md).
 
 This guide shows a wallpaper as the desktop background on GNOME. For other desktops, see [Platforms](platforms.md).
 
@@ -14,7 +14,7 @@ So this project ships a small GNOME Shell extension in `install/gnome/`. The ext
 
 - GNOME 48, 49, 50 or 51
 - XWayland enabled on a Wayland session. It is enabled by default. In this version the engine window is an X11 / XWayland client, so a Wayland session needs XWayland to show it
-- The program itself, installed. See [Install](install.md)
+- The program itself, installed. See [Install](../install/install.md)
 
 ## Step 1: Install the extension
 
@@ -70,7 +70,7 @@ Or set it in `config.json`:
 }
 ```
 
-See [Options](options.md) for all backends.
+See [Options](../usage/options.md) for all backends.
 
 ## Turn it off
 
@@ -115,5 +115,5 @@ gnome-extensions disable lwe-gnome@azpepoze
 ## More
 
 - [Platforms](platforms.md): every compositor and window manager, by tier
-- [Features](features.md): what works, per feature
-- [Options](options.md): `--backend` and the other options
+- [Features](../dev/features.md): what works, per feature
+- [Options](../usage/options.md): `--backend` and the other options
