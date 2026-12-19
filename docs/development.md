@@ -123,6 +123,39 @@ To save a diagnostics folder for each shot, use a debug build with `--capture-du
 
 All debug-only options are listed in [Options](options.md#debug-builds-only).
 
+## Add a distro to the install script
+
+`install/install.sh` holds no distro names. It reads one folder per distro under `install/`. To add a distro, add a folder:
+
+```
+install/<distro>/
+├── ids           names that pick this folder, one per line
+└── packages.sh   package list and install commands
+```
+
+- `ids`: the script matches `ID` from `/etc/os-release` first, then each word of `ID_LIKE`, against these lines. For example `install/opensuse/ids` holds `opensuse`, `opensuse-tumbleweed`, `opensuse-leap` and `suse`.
+- `packages.sh`: sourced by `install.sh`. It only defines these, and runs nothing by itself:
+
+| Name | What it is |
+| --- | --- |
+| `PACKAGES` | Array of the build and library packages for this distro |
+| `install_packages` | Function that installs `PACKAGES` with `sudo` and no prompts |
+| `install_xmake` | Function that installs xmake from the distro. Returns non-zero if it can't, and the script then uses the official installer |
+
+`install.sh` also gives `packages.sh` the `ask_yes_no` helper and the `OS_ID` variable (the `ID` from `/etc/os-release`).
+
+Test the detection with a fake os-release file. `LWE_OS_RELEASE` points the script at it:
+
+```bash
+printf 'ID=mydistro\n' > /tmp/os-release
+```
+
+```bash
+LWE_OS_RELEASE=/tmp/os-release bash -c 'source install/install.sh; select_distro'
+```
+
+Also update the distro list in [Install](install.md) in the same change.
+
 ## Feature status
 
 See [features.md](features.md) for what is supported, partly supported and missing. [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists the content from a Wallpaper Engine install that the engine loads.
