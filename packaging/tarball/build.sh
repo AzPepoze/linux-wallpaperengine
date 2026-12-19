@@ -15,7 +15,7 @@ build_tarball() {
     cp -a "$stage/usr/bin/." "$work/$top/bin/"
     cp -a "$stage/usr/lib/$PACKAGE_NAME/." "$work/$top/lib/$PACKAGE_NAME/"
     cp -a "$stage/usr/share/licenses/$PACKAGE_NAME/." "$work/$top/"
-    tar --owner=0 --group=0 --numeric-owner -C "$work" -czf "$outdir/$top.tar.gz" "$top"
+    reproducible_tar "$work" "$outdir/$top.tar.gz" "$top"
     log "wrote $outdir/$top.tar.gz"
 }
 

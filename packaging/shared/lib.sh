@@ -41,3 +41,9 @@ fetch_verified() {
     fi
     mv "$partial" "$dest"
 }
+
+# Writes folder DIR under PARENT into gzip tar ARCHIVE owned by root, so the bytes do not depend on the builder account.
+reproducible_tar() {
+    local parent="$1" archive="$2" dir="$3"
+    tar --owner=0 --group=0 --numeric-owner -C "$parent" -czf "$archive" "$dir"
+}

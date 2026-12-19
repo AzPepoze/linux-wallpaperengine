@@ -40,7 +40,7 @@ main() {
     mkdir -p "$deps_dir"
     printf 'name\tversion\tlicense\tupstream url\tsha256\n' > "$deps_dir/README"
     each_dependency copy_dependency "$deps_dir"
-    tar --owner=0 --group=0 --numeric-owner -C "$work" -czf "$outdir/$PACKAGE_NAME-$version-source.tar.gz" "$PACKAGE_NAME-$version"
+    reproducible_tar "$work" "$outdir/$PACKAGE_NAME-$version-source.tar.gz" "$PACKAGE_NAME-$version"
     log "wrote $outdir/$PACKAGE_NAME-$version-source.tar.gz"
 }
 
