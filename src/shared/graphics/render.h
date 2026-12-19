@@ -159,15 +159,6 @@ void renderer_draw_image_composite(EngineContext& ctx, renderer_t* r, sg_image i
                                    float tint[4], int blend_mode);
 // Precompiles all blend pipelines during init; creating them mid-render caused GPU context loss.
 void renderer_precompile_blend_pipelines(EngineContext& ctx, renderer_t* r, const std::vector<int>& modes = {});
-
-struct BlendPipelinePrecompileJob;
-using BlendPipelinePrecompileJobHandle = std::shared_ptr<BlendPipelinePrecompileJob>;
-BlendPipelinePrecompileJobHandle renderer_begin_blend_pipeline_precompile(const AssetManager& assets,
-                                                                          vfs::PackageHandle package, renderer_t* r,
-                                                                          const std::vector<int>& modes = {});
-// True once every requested mode is consumed; finalizes at most one completed mode per call.
-bool renderer_poll_blend_pipeline_precompile(const BlendPipelinePrecompileJobHandle& job, renderer_t* r,
-                                             std::chrono::steady_clock::time_point deadline);
 #else
 void renderer_draw_sprite(EngineContext* ctx, renderer_t* r, sg_image img, sg_view main_view, float x, float y, float w,
                           float h, float rotation, float tint[4], bool additive, const render_effect_pass_t* pass);
@@ -179,6 +170,16 @@ void renderer_cleanup(renderer_t* r);
 
 #ifdef __cplusplus
 }
+
+// The blend pipeline precompile job returns C++ types, so it stays outside the extern "C" block.
+struct BlendPipelinePrecompileJob;
+using BlendPipelinePrecompileJobHandle = std::shared_ptr<BlendPipelinePrecompileJob>;
+BlendPipelinePrecompileJobHandle renderer_begin_blend_pipeline_precompile(const AssetManager& assets,
+                                                                          vfs::PackageHandle package, renderer_t* r,
+                                                                          const std::vector<int>& modes = {});
+// True once every requested mode is consumed; finalizes at most one completed mode per call.
+bool renderer_poll_blend_pipeline_precompile(const BlendPipelinePrecompileJobHandle& job, renderer_t* r,
+                                             std::chrono::steady_clock::time_point deadline);
 
 // The vertex block (1) ends after g_LightsPosition and the fragment block (2) after
 // g_LightsColorRadius plus tint; both arrays therefore share the block prefix bytes.
