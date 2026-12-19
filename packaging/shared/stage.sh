@@ -25,7 +25,11 @@ install_binaries() {
     mapfile -t targets < <(configured_targets)
     [[ ${#targets[@]} -gt 0 ]] || die "none of the install targets exist in this configuration"
     log "installing targets: ${targets[*]}"
-    timed xmake install -P "$PROJECT_DIR" -o "$stage/usr" "${targets[@]}"
+    # xmake install takes one target per call.
+    local target
+    for target in "${targets[@]}"; do
+        timed xmake install -P "$PROJECT_DIR" -o "$stage/usr" "$target"
+    done
 }
 
 install_desktop_files() {
