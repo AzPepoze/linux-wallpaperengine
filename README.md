@@ -55,10 +55,10 @@ It prints `wayland` or `x11`.
    cd linux-wallpaperengine
    ```
 
-2. Run the install script. It finds your distro, installs the libraries, builds the program and installs it:
+2. Run the install script. With `--build` it finds your distro, installs the libraries, builds the program and installs it:
 
    ```bash
-   ./install/install.sh
+   ./install/install.sh --build
    ```
 
    To do it by hand instead, or if the script stops, follow the [install guide](docs/install/install.md).

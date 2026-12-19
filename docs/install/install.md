@@ -9,7 +9,9 @@ There is no release yet, so you build the program from source. Pick one of the t
 
 ## Way 1: Install script (easiest)
 
-The script finds your distro, installs the libraries, builds the program and installs it to `/usr/local`.
+With `--build`, the script finds your distro, installs the libraries, builds the program from this checkout and installs it to `/usr/local`.
+
+Without `--build`, the script downloads the latest release instead and installs that. There is no release yet, so use `--build` for now.
 
 - Arch, Debian, Ubuntu, Fedora, openSUSE and distros based on them: the script installs everything.
 - Any other distro: the script checks your libraries. If some are missing, it prints their names and stops. See [Other distros](#other-distros).
@@ -33,13 +35,13 @@ The script finds your distro, installs the libraries, builds the program and ins
 3. Run the script as your normal user, not as root. It asks for your password when it needs `sudo`:
 
    ```bash
-   ./install/install.sh
+   ./install/install.sh --build
    ```
 
    To install somewhere else, add `--prefix`:
 
    ```bash
-   ./install/install.sh --prefix ~/.local
+   ./install/install.sh --build --prefix ~/.local
    ```
 
 4. Run the program on a wallpaper:

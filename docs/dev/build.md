@@ -6,15 +6,6 @@ Building turns the source code into a program. Run every command below in the pr
 
 First install the libraries for your distro. See [Install](../install/install.md).
 
-The debug build links with **mold**, a fast linker. Install it once:
-
-```bash
-sudo pacman -S --needed mold      # Arch
-sudo apt install mold             # Debian, Ubuntu
-sudo dnf install mold             # Fedora
-sudo zypper install mold          # openSUSE
-```
-
 ## Build modes
 
 There are two modes:
@@ -29,9 +20,17 @@ Both modes compile with Clang:
 | Mode | Optimisation | Linker |
 | --- | --- | --- |
 | Release | `-O3` with ThinLTO (link-time optimisation that runs on every core) | LLD, with a ThinLTO cache in `build/.thinlto-cache` |
-| Debug | Debug info, no link-time optimisation | mold |
+| Debug | Debug info, no link-time optimisation | LLD |
 
 Each mode keeps its own compiled files, so switching between `xmake dev` and `xmake release` does not compile everything again.
+
+## Version
+
+The version lives in the `VERSION` file, for example `0.1.1`. A build made on the matching git tag (`v0.1.1`) prints just that. Any other build adds the commits since the tag and the commit, for example `0.1.1-87-g2a8d08a`. Check it with:
+
+```bash
+xmake dev -- --version
+```
 
 ## Release build
 
