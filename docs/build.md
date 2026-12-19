@@ -63,7 +63,11 @@ The mode is saved, so you only need to compile again:
 xmake
 ```
 
-To switch modes, run step 1 of the other mode, then `xmake`.
+To switch modes, run step 1 of the other mode, then compile again:
+
+```bash
+xmake
+```
 
 ## Debug-only tools
 

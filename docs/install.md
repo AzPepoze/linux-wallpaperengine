@@ -229,7 +229,13 @@ You don't install Slang yourself. xmake builds it in Step 3.
 
    openSUSE's FFmpeg leaves out H.264 and HEVC, so some video wallpapers may not play. For full codecs, add Packman as shown on the [openSUSE wiki](https://en.opensuse.org/Additional_package_repositories).
 
-3. Install xmake. It is not in the main openSUSE repositories, so use the official installer, then open a new terminal:
+3. Install xmake. Try zypper first:
+
+   ```bash
+   sudo zypper install xmake
+   ```
+
+   If zypper can't find it (it was not in Tumbleweed's main repository when this was written), use the official installer, then open a new terminal:
 
    ```bash
    curl -fsSL https://xmake.io/shget.text | bash
