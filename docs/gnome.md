@@ -8,25 +8,39 @@ This guide shows a wallpaper as the desktop background on GNOME. For other deskt
 
 Mutter is the GNOME compositor. It has no layer-shell support, and upstream has decided that shell extensions are the way to add a background like this.
 
-So this project ships a small GNOME Shell extension. The extension finds this program's fullscreen window and clones it into the background, behind your windows and below the desktop icons.
+So this project ships a small GNOME Shell extension in `install/gnome/`. The extension finds this program's fullscreen window and clones it into the background, behind your windows and below the desktop icons.
 
 ## Requirements
 
 - GNOME 48, 49, 50 or 51
 - XWayland enabled on a Wayland session. It is enabled by default. In this version the engine window is an X11 / XWayland client, so a Wayland session needs XWayland to show it
+- The program itself, installed. See [Install](install.md)
 
-## Install the extension
+## Step 1: Install the extension
 
-Copy the extension folder into your local extensions folder:
+Run these in the project folder.
 
-```bash
-cp -r gnome-shell-extension/lwe-gnome@azpepoze ~/.local/share/gnome-shell/extensions/
-gnome-extensions enable lwe-gnome@azpepoze
-```
+1. Make the extensions folder, if it is not there yet:
 
-Then log out and log back in. GNOME Shell loads extensions at login.
+   ```bash
+   mkdir -p ~/.local/share/gnome-shell/extensions
+   ```
 
-## Run it
+2. Copy the extension into it:
+
+   ```bash
+   cp -r install/gnome/lwe-gnome@azpepoze ~/.local/share/gnome-shell/extensions/
+   ```
+
+3. Log out and log back in. GNOME Shell loads new extensions at login.
+
+4. Turn the extension on:
+
+   ```bash
+   gnome-extensions enable lwe-gnome@azpepoze
+   ```
+
+## Step 2: Run it
 
 On GNOME, the program detects the GNOME session and uses the extension window by itself:
 
@@ -52,18 +66,45 @@ Or set it in `config.json`:
 
 See [Options](options.md) for all backends.
 
+## Turn it off
+
+If the extension causes problems, turn it off:
+
+```bash
+gnome-extensions disable lwe-gnome@azpepoze
+```
+
+## Troubleshooting
+
+1. Is the extension on? Check it:
+
+   ```bash
+   gnome-extensions show lwe-gnome@azpepoze
+   ```
+
+   If it is off, run the enable command from Step 1, then log in again.
+
+2. Is this a GNOME session? Check it:
+
+   ```bash
+   echo $XDG_CURRENT_DESKTOP
+   ```
+
+   It should print `GNOME` (names like `Ubuntu:GNOME` also count).
+
+3. Does the log have a `[GNOME]` line? That line says the GNOME backend was picked. Without it, the program did not use this backend.
+
+4. Still stuck? Run again with debug logs and read the `[GNOME]` lines:
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper -r <output> --log-level debug
+   ```
+
 ## Limits
 
 - The fullscreen window lands on the primary (main) output. The output name from `-r` is carried in the window title, ready for future multi-monitor work.
 - One wallpaper process per output, as on other desktops. Multi-monitor in one process is not supported.
 - This path is unverified in CI. The test system has no GNOME Shell, so a real GNOME session has not been tested there.
-
-## Troubleshooting
-
-- Is the extension enabled? Run `gnome-extensions show lwe-gnome@azpepoze`. If it is off, run `gnome-extensions enable lwe-gnome@azpepoze` and log in again.
-- Does the log have a `[GNOME]` line? That line says the GNOME backend was picked. Without it, the program did not use this backend.
-- Is this a GNOME session? Run `echo $XDG_CURRENT_DESKTOP`. It should print `GNOME` (names like `Ubuntu:GNOME` also count).
-- Still stuck? Run again with `--log-level debug` and read the `[GNOME]` lines. See [Options](options.md).
 
 ## More
 
