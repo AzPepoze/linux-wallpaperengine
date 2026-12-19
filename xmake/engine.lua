@@ -12,6 +12,9 @@ target("linux-wallpaperengine")
     set_group("engine")
     set_rundir("$(projectdir)")
     set_warnings("all", "extra")
+    set_license("GPL-3.0")
+    -- Static LGPL-3.0 FFmpeg in a GPL-3.0 program is allowed; xmake's check only knows shared LGPL use.
+    set_policy("check.target_package_licenses", false)
     add_rules("lwe.common", "lwe.engine_deps", "lwe.debug_define", "lwe.slang", "lwe.version", "lwe.embed_shaders")
     if has_config("system_slang") then
         add_syslinks("slang-compiler", "slang-rt")

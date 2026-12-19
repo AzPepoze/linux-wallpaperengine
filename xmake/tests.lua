@@ -161,6 +161,13 @@ add_test("video_tests", {"tests/video_test.cpp", "src/wallpaper/video/video_prop
 add_test("media_tests", {"tests/media_source_test.cpp", "src/shared/assets/media/media_source.cpp",
                          "src/shared/core/vfs.cpp", "src/shared/core/logger.cpp"},
          has_config("portable") and {"lwe-ffmpeg"} or {"pkgconfig::libavformat", "pkgconfig::libavutil"})
+if has_config("portable") then
+    -- Links the static LGPL-3.0 FFmpeg, same as the engine target (xmake/engine.lua).
+    target("media_tests")
+        set_license("GPL-3.0")
+        set_policy("check.target_package_licenses", false)
+    target_end()
+end
 
 add_test("animation_timelines_tests", {"tests/animation_timelines_test.cpp",
                                        "src/wallpaper/2d/animation/animation_timelines.cpp",
