@@ -257,6 +257,7 @@ bool GpuDeviceManager::selectGpu(const std::string& selector) {
 
     std::vector<std::string> names;
     for (const GpuDeviceInfo& device : devices_) names.push_back(device.name);
+    if (names.empty()) names.push_back("none");
     LOG_TAG_W(
         TAG, "%s",
         userMessage("GPU selector '" + selector + "' did not match any available GPU.",

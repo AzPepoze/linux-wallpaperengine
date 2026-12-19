@@ -228,7 +228,7 @@ static void resolveEngineRoot() {
     LOG_E("%s", userMessage("Wallpaper Engine assets not found.", "Point to your Wallpaper Engine install with one of:",
                             {"--assets-dir <path>", "WALLPAPER_ENGINE_PATH=<path>",
                              "\"engine_path\": \"<path>\" in config.json"},
-                            "Searched:", displayPaths(searched))
+                            kSearchedTitle, displayPaths(searched))
                     .c_str());
     exit(EXIT_FAILURE);
 }
@@ -341,10 +341,13 @@ static void cleanup(void) {
 static void selectRequestedGpu() {
     GpuDeviceManager::instance().init();
     if (!cli.graphics.gpu.empty() && !GpuDeviceManager::instance().selectGpu(cli.graphics.gpu.c_str())) exit(1);
-    if (cli.graphics.list_gpus) {
-        GpuDeviceManager::instance().printGpuList();
-        exit(0);
-    }
+}
+
+// Listing GPUs reads no Wallpaper Engine files, so it runs before the assets check.
+static void listGpus() {
+    selectRequestedGpu();
+    GpuDeviceManager::instance().printGpuList();
+    exit(0);
 }
 
 static bool wantsDesktopLayer() {
@@ -506,6 +509,7 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         fprintf(stderr, "%s\n", cli.capture.error.c_str());
         exit(EXIT_FAILURE);
     }
+    if (cli.graphics.list_gpus) listGpus();
     resolveEngineRoot();
     wallpaper_source = resolveWallpaperSource(cli);
     requireLoadableWallpaper();

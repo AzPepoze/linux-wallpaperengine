@@ -63,7 +63,7 @@ void* loadPlugin(const char* name) {
     if (path.empty()) {
         LOG_W("%s", userMessage("Plugin " + file + " not found; the feature it provides is disabled.",
                                 "Set LWE_PLUGIN_DIR to the folder that holds " + file + ".", {},
-                                "Searched:", searchedPluginDirectories())
+                                kSearchedTitle, searchedPluginDirectories())
                         .c_str());
         return nullptr;
     }
