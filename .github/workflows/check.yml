@@ -30,3 +30,30 @@ jobs:
           xmake-version: latest
       - name: Static analysis
         run: xmake check
+
+  # Same Arch package set as install/arch/packages.sh, plus the toolchain.
+  tests:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      # The container runs as root, and xmake refuses to run as root without this.
+      XMAKE_ROOT: y
+    steps:
+      - name: Install git
+        run: pacman -Sy --noconfirm git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --needed --noconfirm \
+            base-devel xmake gcc pkgconf git cmake \
+            vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
+            wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
+            clang lld nasm unzip file
+      - name: Build and run unit tests
+        run: |
+          xmake f -P . -m debug -y
+          xmake build -P .
+          xmake test -P .
