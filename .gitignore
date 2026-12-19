@@ -45,8 +45,8 @@ config.json
 # Git worktrees
 .claude/worktrees/
 
-# makepkg output (install/arch)
-/install/arch/src/
-/install/arch/pkg/
-/install/arch/linux-wallpaper-engine/
-/install/arch/*.pkg.tar.*
+# makepkg output (packaging/arch)
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/linux-wallpaper-engine/
+/packaging/arch/*.pkg.tar.*

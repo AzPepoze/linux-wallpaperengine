@@ -184,11 +184,11 @@ jobs:
       - name: Give the build user its xmake cache
         run: chown -R builder /home/builder/.xmake
       - name: Build package with makepkg
-        run: runuser -u builder -- bash -c "cd '$GITHUB_WORKSPACE/install/arch' && makepkg --noconfirm --force"
+        run: runuser -u builder -- bash -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --noconfirm --force"
       - name: Collect package
         run: |
           mkdir -p dist
-          mv install/arch/*.pkg.tar.zst dist/
+          mv packaging/arch/*.pkg.tar.zst dist/
       - uses: actions/upload-artifact@v7
         with:
           name: release-arch

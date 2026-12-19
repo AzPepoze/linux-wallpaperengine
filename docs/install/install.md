@@ -102,7 +102,7 @@ sudo pacman -S --needed libpulse            # sound output
 > Arch also has a PKGBUILD, so pacman can track the install. In any empty folder:
 >
 > ```bash
-> curl -L -O https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/arch/PKGBUILD
+> curl -L -O https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/packaging/arch/PKGBUILD
 > ```
 >
 > ```bash

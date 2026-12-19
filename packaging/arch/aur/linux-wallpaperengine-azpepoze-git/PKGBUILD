@@ -1,5 +1,5 @@
 # Maintainer: AzPepoze
-# Builds the current git checkout with xmake (same steps as install/arch/PKGBUILD).
+# Builds the current git checkout with xmake (same steps as packaging/arch/PKGBUILD).
 
 pkgname=linux-wallpaperengine-azpepoze-git
 pkgver=0.1.1
