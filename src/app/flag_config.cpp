@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "shared/core/config_candidates.h"
+#include "shared/core/config_json.h"
 
 namespace {
 
@@ -33,7 +34,7 @@ cJSON* loadConfig(std::string* loaded_path = nullptr) {
     for (const std::string& path : configCandidates()) {
         char* text = readTextFile(path.c_str());
         if (!text) continue;
-        cJSON* json = cJSON_Parse(text);
+        cJSON* json = json_config::parse(text, path);
         free(text);
         if (json) {
             if (loaded_path) *loaded_path = path;

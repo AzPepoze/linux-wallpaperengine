@@ -58,14 +58,16 @@ add_test("web_devtools_tests", {"tests/web_devtools_test.cpp", "src/shared/core/
 add_test("web_renderer_tests", {"tests/web_renderer_shared_test.cpp", "src/wallpaper/web/web_renderer_shared.cpp",
                                 "src/wallpaper/web/web_dmabuf_ipc.cpp"})
 
-add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_config.cpp"}, {"cjson"})
+add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_config.cpp",
+                               "src/shared/core/config_json.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
 
 add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live_fields.cpp"}, {"cjson"})
 
 add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp",
                                "src/app/flag_config.cpp", "src/app/platform/layer_options.cpp",
                                "src/app/platform/backend_select.cpp", "src/app/platform/pointer/pointer_source.cpp",
-                               "src/capture/capture_options.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
+                               "src/capture/capture_options.cpp", "src/shared/core/config_json.cpp",
+                               "src/shared/core/logger.cpp"}, {"cjson"})
 
 add_test("layer_tests", {"tests/layer_options_test.cpp", "src/app/platform/layer_options.cpp"})
 
@@ -150,6 +152,7 @@ add_test("scene_parser_tests", joinFiles({"tests/scene_parser_test.cpp", "src/ap
                                           "src/wallpaper/video/video_properties.cpp"},
                                          lists.sceneParser,
                                          {"src/wallpaper/user_properties.cpp", "src/shared/core/utils.cpp",
+                                          "src/shared/core/config_json.cpp",
                                           "src/shared/core/vfs.cpp", "src/shared/core/logger.cpp"}),
          {"cjson"})
 

@@ -5,19 +5,16 @@
 #include <string.h>
 #include <unistd.h>
 
-#include <set>
 #include <string>
 #include <vector>
 
 #include "config.h"
 #include "config_candidates.h"
+#include "config_json.h"
 #include "logger.h"
 #include "vfs.h"
 
 namespace {
-// How much of the text after a JSON syntax error is quoted in the warning.
-constexpr size_t kErrorContextChars = 40;
-
 bool hasEngineAssets(const std::string& path) {
     if (path.empty()) return false;
     return access((path + "/assets").c_str(), F_OK) == 0;
@@ -29,24 +26,11 @@ void copyPath(char* out_path, size_t max_len, const char* path) {
     out_path[max_len - 1] = '\0';
 }
 
-// Warns once per path per run; a malformed config.json is skipped, not fatal.
-cJSON* parseConfigJson(const char* text, const std::string& path) {
-    cJSON* json = cJSON_Parse(text);
-    if (json) return json;
-    static std::set<std::string> warned;
-    if (warned.insert(path).second) {
-        const char* error = cJSON_GetErrorPtr();
-        const std::string near = error ? std::string(error, strnlen(error, kErrorContextChars)) : "";
-        LOG_W("Ignoring %s: not valid JSON near: %s", path.c_str(), near.c_str());
-    }
-    return nullptr;
-}
-
 // Reads and parses one config.json candidate; nullptr when it is missing or malformed.
 cJSON* readConfigJson(const std::string& path) {
     char* text = read_file_to_string(path.c_str());
     if (!text) return nullptr;
-    cJSON* json = parseConfigJson(text, path);
+    cJSON* json = json_config::parse(text, path);
     free(text);
     return json;
 }
