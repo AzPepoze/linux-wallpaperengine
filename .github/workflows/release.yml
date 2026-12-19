@@ -33,6 +33,9 @@ jobs:
         with:
           submodules: true
           fetch-depth: 0
+      - name: Trust the checkout for git
+        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install build dependencies
         run: |
           apt-get update
@@ -77,6 +80,9 @@ jobs:
         with:
           submodules: true
           fetch-depth: 0
+      - name: Trust the checkout for git
+        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install build dependencies
         run: |
           dnf install -y \
@@ -121,6 +127,9 @@ jobs:
         with:
           submodules: true
           fetch-depth: 0
+      - name: Trust the checkout for git
+        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install build dependencies
         run: |
           apt-get update
@@ -166,6 +175,9 @@ jobs:
         with:
           submodules: true
           fetch-depth: 0
+      - name: Trust the checkout for git
+        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install build dependencies
         run: |
           apt-get update
