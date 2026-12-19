@@ -50,3 +50,6 @@ config.json
 /packaging/arch/pkg/
 /packaging/arch/linux-wallpaper-engine/
 /packaging/arch/*.pkg.tar.*
+
+# Release packaging output (packaging/*/build.sh, packaging/shared/nfpm.sh)
+/dist/
