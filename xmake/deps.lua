@@ -33,6 +33,7 @@ if has_config("portable") then
 else
     add_requires("cjson")
     add_requires("lz4")
+    add_requires("pkgconfig::libavformat", "pkgconfig::libavcodec", "pkgconfig::libavutil", "pkgconfig::libswscale", "pkgconfig::libswresample")
 end
 -- On by default when Qt6 WebEngine is installed: builds the out-of-process helper used by web
 -- wallpapers. The core engine keeps no Qt dependency, and the option disables itself when the

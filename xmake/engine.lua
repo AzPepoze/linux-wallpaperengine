@@ -17,11 +17,12 @@ target("linux-wallpaperengine")
         add_syslinks("slang-compiler", "slang-rt")
     end
     add_syslinks("vulkan", "X11", "Xcursor", "Xi", "va", "va-drm", "drm", "dl", "m", "pthread")
-    -- Portable builds link FFmpeg statically (xmake/deps.lua); native builds use the system FFmpeg libraries.
+    -- Portable builds link FFmpeg statically (xmake/deps.lua); native builds use the system FFmpeg through pkg-config,
+    -- which also supplies the header directory.
     if has_config("portable") then
         add_packages("lwe-ffmpeg")
     else
-        add_syslinks("avformat", "avcodec", "avutil", "swscale", "swresample")
+        add_packages("pkgconfig::libavformat", "pkgconfig::libavcodec", "pkgconfig::libavutil", "pkgconfig::libswscale", "pkgconfig::libswresample")
     end
     add_defines("LWE_WEB=" .. (has_config("web") and "1" or "0"))
     add_defines("LWE_LAYER_SHELL=" .. (has_config("layer_shell") and "1" or "0"))

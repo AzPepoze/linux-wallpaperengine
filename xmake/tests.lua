@@ -160,7 +160,7 @@ add_test("video_tests", {"tests/video_test.cpp", "src/wallpaper/video/video_prop
 
 add_test("media_tests", {"tests/media_source_test.cpp", "src/shared/assets/media/media_source.cpp",
                          "src/shared/core/vfs.cpp", "src/shared/core/logger.cpp"},
-         nil, {"avformat", "avutil"})
+         {"pkgconfig::libavformat", "pkgconfig::libavutil"})
 
 add_test("animation_timelines_tests", {"tests/animation_timelines_test.cpp",
                                        "src/wallpaper/2d/animation/animation_timelines.cpp",
