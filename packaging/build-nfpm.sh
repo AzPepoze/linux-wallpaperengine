@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: packaging/build-nfpm.sh <deb|rpm> <version> <stagedir> <outdir>
-# Packs the staged install tree into a .deb or .rpm with nfpm, using packaging/nfpm.yaml.
+# Packs the staged install tree into a .deb or .rpm with nfpm, using packaging/<format>/nfpm.yaml.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
@@ -32,15 +32,15 @@ write_rpm_soname_depends() {
     local binary="$1" items="$2" sonames
     sonames="$(readelf -d "$binary" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\].*/\1/p' | grep -E "$RPM_SONAME_PATTERN" || true)"
     [[ -n "$sonames" ]] || die "no FFmpeg, cJSON or lz4 soname in $binary"
-    sed -e 's/$/()(64bit)/' -e 's/^/      - /' <<<"$sonames" > "$items"
+    sed -e 's/$/()(64bit)/' -e 's/^/  - /' <<<"$sonames" > "$items"
 }
 
-# Writes a copy of nfpm.yaml with @VERSION@ and @STAGE@ filled in, and the @SONAME_DEPENDS@ line
+# Writes a copy of the format's nfpm.yaml with @VERSION@ and @STAGE@ filled in, and the @SONAME_DEPENDS@ line
 # replaced by the lines in the soname file (rpm only; deb has no such line).
 render_config() {
-    local version="$1" stage="$2" sonames="$3" rendered="$4"
+    local format="$1" version="$2" stage="$3" sonames="$4" rendered="$5"
     sed -e "s|@VERSION@|$version|g" -e "s|@STAGE@|$stage|g" \
-        -e "/@SONAME_DEPENDS@/{r $sonames" -e "d}" "$PACKAGING_DIR/nfpm.yaml" > "$rendered"
+        -e "/@SONAME_DEPENDS@/{r $sonames" -e "d}" "$PACKAGING_DIR/$format/nfpm.yaml" > "$rendered"
 }
 
 main() {
@@ -61,7 +61,7 @@ main() {
     else
         : > "$sonames"
     fi
-    render_config "$version" "$(cd "$stage" && pwd)" "$sonames" "$rendered"
+    render_config "$format" "$version" "$(cd "$stage" && pwd)" "$sonames" "$rendered"
     timed "$nfpm" package --config "$rendered" --packager "$format" --target "$outdir"
     compgen -G "$outdir/*.$format" >/dev/null || die "nfpm wrote no .$format file to $outdir"
 }
