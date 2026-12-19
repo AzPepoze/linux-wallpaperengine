@@ -69,6 +69,36 @@ To switch modes, run step 1 of the other mode, then compile again:
 xmake
 ```
 
+## Build options
+
+xmake turns each option on by itself when its library is found. You only set one to turn it off.
+
+| Option | What it does | On by default when |
+| --- | --- | --- |
+| `system_slang` | Uses the Slang installed on your system instead of building it | Slang (`slang-com-ptr.h` and `libslang-compiler`) is installed |
+| `web` | Builds the helper for web wallpapers | Qt6 WebEngine is installed |
+| `layer_shell` | Desktop background on Wayland | wayland-client, wayland-scanner and the `third_party/wlr-protocols` submodule are present |
+| `xkbcommon` | Typing into the debug UI on a Wayland layer surface | libxkbcommon is installed |
+| `mpris` | Current song info for wallpapers | libsystemd is installed |
+
+To turn an option off, add `--<option>=n` when you save the mode. For example, to build Slang yourself even when it is installed:
+
+```bash
+xmake f -m release --system_slang=n
+```
+
+Then compile:
+
+```bash
+xmake
+```
+
+To list every option:
+
+```bash
+xmake f --help
+```
+
 ## Debug-only tools
 
 These only work in a debug build.
