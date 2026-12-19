@@ -242,6 +242,10 @@ target("linux-wallpaperengine")
             return patched
         end
         embed("third_party/smaa/SMAA.hlsl", "smaa_source.inc", "kSmaaHlsl", "SMAA", function (text)
+            -- One line ending for the embedded shader source.
+            text = (text:gsub("\r", ""))
+            -- The upstream file has Latin-1 middle dots (0xB7) in its comments; clang rejects them as invalid UTF-8.
+            text = (text:gsub("\183", "\194\183"))
             -- Both the HLSL and GLSL branches define it; only the GLSL one is compiled, but patching all keeps them in step.
             local patched, count = text:gsub("#define SMAATexture2D%(tex%) sampler2D tex",
                                              "#define SMAATexture2D(tex) LweCombinedSampler2D tex")
