@@ -320,7 +320,7 @@ jobs:
           apt-get update
           apt-get install -y \
             libvulkan1 libx11-6 libxcursor1 libxi6 libxrandr2 \
-            libva2 libva-drm2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
+            libva2 libva-drm2 libva-x11-2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
       - name: Run the AppImage
         run: |
           chmod +x dist/*.AppImage
@@ -343,7 +343,7 @@ jobs:
           apt-get update
           apt-get install -y \
             libvulkan1 libx11-6 libxcursor1 libxi6 libxrandr2 \
-            libva2 libva-drm2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
+            libva2 libva-drm2 libva-x11-2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
       - name: Run the tar.gz
         run: |
           mkdir -p "$RUNNER_TEMP/tarball"
