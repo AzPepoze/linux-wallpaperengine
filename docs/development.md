@@ -49,7 +49,7 @@ A video file works the same way:
 ./bin/debug/linux-wallpaperengine "/path/to/video.mp4"
 ```
 
-Shortcut: `xmake run` builds if needed, then runs the program from the project folder:
+Shortcut: this builds if needed, then runs the program from the project folder:
 
 ```bash
 xmake run linux-wallpaperengine "/path/to/wallpaper"
