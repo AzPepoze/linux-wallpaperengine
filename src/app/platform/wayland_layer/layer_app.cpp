@@ -115,17 +115,16 @@ sapp_keycode sappKeycodeFromEvdev(uint32_t key) {
 }
 
 bool parseConfig(const CliOptions& cli, LayerSurfaceConfig& config) {
-    config.output = cli.screen_root;
-    if (!layer_options::parseLayer(cli.layer, config.layer)) {
-        LOG_E("[LAYER] unknown --layer '%s' (use background, bottom, top or overlay)", cli.layer.c_str());
+    config.output = cli.display.screen_root;
+    config.layer = cli.display.layer;
+    if (!cli.display.layer_size.empty() &&
+        !layer_options::parseSize(cli.display.layer_size, config.width, config.height)) {
+        LOG_E("[LAYER] invalid --layer-size '%s' (use WxH)", cli.display.layer_size.c_str());
         return false;
     }
-    if (!cli.layer_size.empty() && !layer_options::parseSize(cli.layer_size, config.width, config.height)) {
-        LOG_E("[LAYER] invalid --layer-size '%s' (use WxH)", cli.layer_size.c_str());
-        return false;
-    }
-    if (!cli.layer_anchor.empty() && !layer_options::parseAnchor(cli.layer_anchor, config.anchor)) {
-        LOG_E("[LAYER] invalid --layer-anchor '%s'", cli.layer_anchor.c_str());
+    if (!cli.display.layer_anchor.empty() &&
+        !layer_options::parseAnchor(cli.display.layer_anchor, config.anchor)) {
+        LOG_E("[LAYER] invalid --layer-anchor '%s'", cli.display.layer_anchor.c_str());
         return false;
     }
     return true;
@@ -255,7 +254,7 @@ std::unique_ptr<LayerApp> LayerApp::create(const CliOptions& cli) {
     LOG_D("[LAYER] creating the Vulkan swapchain (%dx%d)", impl->wayland->pixelWidth(), impl->wayland->pixelHeight());
     impl->swapchain = WaylandVulkanSwapchain::create(
         impl->wayland->display(), impl->wayland->surface(), static_cast<uint32_t>(impl->wayland->pixelWidth()),
-        static_cast<uint32_t>(impl->wayland->pixelHeight()), frame_rate::policyFor(cli.fps_limit).vsync);
+        static_cast<uint32_t>(impl->wayland->pixelHeight()), frame_rate::policyFor(cli.graphics.fps_limit).vsync);
     if (!impl->swapchain) {
         LOG_E("[LAYER] could not create the Vulkan swapchain");
         return nullptr;

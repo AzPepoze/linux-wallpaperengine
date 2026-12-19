@@ -180,5 +180,29 @@ int main() {
         CHECK(new_help_text.find(name) != std::string::npos);
     }
 
+    // The scan binds by table key in one pass.
+    {
+        const cli_args::ScanResult scanned =
+            cli_args::scan({"app", "--fps=30", "--set-property", "a=1", "--set-property=b=2", "/wp"});
+        std::string fps;
+        CHECK(scanned.value("fps_limit", fps) && fps == "30");
+        CHECK(scanned.valuesFor("set_property") == V({"a=1", "b=2"}));
+        CHECK(scanned.positional == "/wp");
+        CHECK(scanned.unknown.empty());
+        CHECK(scanned.has("fps_limit"));
+        CHECK(!scanned.has("volume"));
+    }
+
+    // Single-dash long aliases were dropped: they scan as unknown now.
+    CHECK(cli_args::scan({"app", "-gpu", "1", "/wp"}).unknown == V({"-gpu"}));
+    CHECK(cli_args::scan({"app", "-pkg", "/x.pkg", "/wp"}).unknown == V({"-pkg"}));
+    CHECK(cli_args::unknownOptions({"app", "-extract-only", "/wp"}) == V({"-extract-only"}));
+    CHECK(!cli_args::takesValue("-gpu"));
+    CHECK(!cli_args::takesValue("-list-gpus"));
+    for (const char* dropped : {", -gpu", ", -pkg", ", -extract-only", ", -extract-dir", ", -list-gpus"})
+        CHECK(new_help_text.find(dropped) == std::string::npos);
+    CHECK(new_help_text.find("--gpu <id>") != std::string::npos);
+    CHECK(new_help_text.find("--list-gpus") != std::string::npos);
+
     return test::finish("cli args checks");
 }

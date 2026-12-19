@@ -1265,9 +1265,9 @@ def build_parser():
     )
     parser.add_argument(
         "--out-md",
-        default="docs/scene-schema.md",
+        default="docs/dev/scene-schema.md",
         metavar="PATH",
-        help="Markdown output path (default: docs/scene-schema.md)",
+        help="Markdown output path (default: docs/dev/scene-schema.md)",
     )
     parser.add_argument(
         "--self-test",
