@@ -239,6 +239,13 @@ static void resolveEngineRoot() {
     exit(EXIT_FAILURE);
 }
 
+// Stops before the window opens when the wallpaper folder cannot load; canLoad logs the reason.
+static void requireLoadableWallpaper() {
+    if (wallpaper_source.path.empty() || wallpaper_source.is_pkg) return;
+    if (WallpaperLoader::canLoad(ProjectInfo::detect(wallpaper_source.path))) return;
+    exit(EXIT_FAILURE);
+}
+
 static void init(void) {
 #if DEBUG_BUILD
     // Names this debug build's process so its GPU faults are identifiable in kernel logs.
@@ -255,7 +262,6 @@ static void init(void) {
     }
     logActiveGpu();
 
-    resolveEngineRoot();
     ctx.asset_mgr = &asset_manager;
     asset_manager.setDownscaleMethod(ctx.downscale);
     shared_assets.engine_path = ctx.engine_path;
@@ -496,13 +502,15 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         fprintf(stderr, "%s\n", cli.capture.error.c_str());
         exit(EXIT_FAILURE);
     }
+    resolveEngineRoot();
+    wallpaper_source = resolveWallpaperSource(cli);
+    requireLoadableWallpaper();
     selectRequestedGpu();
 
     if (cli.sandbox) ctx.runtime_mode = RuntimeMode::Sandbox;
     ctx.cli_properties = cli.wallpaper.set_properties;
     ctx.pointer_output = cli.display.screen_root;
     ctx.pointer_source = cli.graphics.pointer;
-    wallpaper_source = resolveWallpaperSource(cli);
     if (cli.wallpaper.list_properties) exit(listProperties());
     strncpy(ctx.wallpaper_path, wallpaper_source.path.c_str(), sizeof(ctx.wallpaper_path) - 1);
     ctx.is_pkg = wallpaper_source.is_pkg;
