@@ -186,7 +186,7 @@ build_project() {
 
 install_project() {
     announce "Installing to $PREFIX"
-    sudo "$(command -v xmake)" -P "$REPO_DIR" install --root -o "$PREFIX"
+    xmake -P "$REPO_DIR" install --admin -o "$PREFIX"
 }
 
 print_next_steps() {
