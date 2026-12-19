@@ -66,14 +66,15 @@ prepare() {
 
 build() {
     cd "$srcdir/$pkgname"
-    xmake f -m release -y
-    xmake build linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
+    xmake f -P . -m release -y
+    xmake build -P . linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
 }
 
 package() {
     cd "$srcdir/$pkgname"
 
-    xmake install -o "$pkgdir/usr" linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
+    # makepkg runs package() under fakeroot, which xmake sees as root.
+    xmake install -P . --root -o "$pkgdir/usr" linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
 
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

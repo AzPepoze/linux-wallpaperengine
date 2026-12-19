@@ -182,7 +182,7 @@ ensure_xmake() {
         return 0
     fi
     if ! install_xmake; then
-        printf 'xmake is not in the %s repositories.\n' "$DISTRO"
+        printf 'Could not install xmake from the %s repositories.\n' "$DISTRO"
     fi
     if ! command -v xmake >/dev/null; then
         install_xmake_official
@@ -197,13 +197,13 @@ update_submodules() {
 
 build_project() {
     announce "Building (release)"
-    xmake -P "$REPO_DIR" f -m release -y
-    xmake -P "$REPO_DIR"
+    xmake f -P "$REPO_DIR" -m release -y
+    xmake build -P "$REPO_DIR"
 }
 
 install_project() {
     announce "Installing to $PREFIX"
-    xmake -P "$REPO_DIR" install --admin -o "$PREFIX"
+    xmake install -P "$REPO_DIR" --admin -o "$PREFIX"
 }
 
 print_next_steps() {
