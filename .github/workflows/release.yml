@@ -42,7 +42,7 @@ jobs:
             libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
             libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
             libsystemd-dev libxrandr-dev qt6-webengine-dev \
-            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates
+            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates fonts-dejavu-core
       - uses: actions/cache@v6
         with:
           path: ~/.xmake/packages
