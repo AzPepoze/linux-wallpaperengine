@@ -13,6 +13,9 @@ readonly OS_RELEASE_FILE="${LWE_OS_RELEASE:-/etc/os-release}"
 readonly DEFAULT_PREFIX=/usr/local
 readonly LOCAL_BIN="$HOME/.local/bin"
 readonly XMAKE_INSTALLER_URL=https://xmake.io/shget.text
+# Checked on distros with no install/<distro> folder. pkg-config names are the same on every distro.
+readonly REQUIRED_TOOLS=(c++ pkg-config git cmake curl)
+readonly REQUIRED_PKGCONFIG=(vulkan x11 xcursor xi libavformat libavcodec libavutil libswscale libswresample libva libva-drm libdrm)
 
 # ============================
 # State
@@ -47,18 +50,31 @@ the script uses sudo when it needs root.
 EOF
 }
 
-print_generic_needs() {
-    cat >&2 <<'EOF'
-Unsupported distro. Install these yourself, then build with xmake:
-  - a C++20 compiler (GCC or Clang)
-  - pkg-config, git, cmake
-  - Vulkan loader and headers
-  - X11, Xcursor and Xi development files
-  - FFmpeg development files
-  - VA-API and libdrm development files
-  - xmake
-See docs/install.md
-EOF
+find_missing_requirements() {
+    local tool module
+    for tool in "${REQUIRED_TOOLS[@]}"; do
+        command -v "$tool" >/dev/null || printf 'command: %s\n' "$tool"
+    done
+    command -v pkg-config >/dev/null || return 0
+    for module in "${REQUIRED_PKGCONFIG[@]}"; do
+        pkg-config --exists "$module" || printf 'pkg-config: %s\n' "$module"
+    done
+}
+
+# Used when no install/<distro> folder matches: nothing to install, only check.
+install_packages() {
+    local missing
+    missing="$(find_missing_requirements)"
+    [[ -z "$missing" ]] && return 0
+    printf 'Missing:\n%s\n' "$missing" >&2
+    printf 'Install the packages that provide these with your package manager, then run this again.\n' >&2
+    printf 'See "Other distros" in docs/install.md\n' >&2
+    exit 1
+}
+
+# Used when no install/<distro> folder matches: falls through to the official installer.
+install_xmake() {
+    return 1
 }
 
 ask_yes_no() {
@@ -136,8 +152,9 @@ require_normal_user() {
 
 select_distro() {
     if ! detect_distro; then
-        print_generic_needs
-        exit 1
+        DISTRO=other
+        announce "Distro: $OS_ID (no install/ folder, checking libraries)"
+        return 0
     fi
     announce "Distro: $OS_ID (install/$DISTRO)"
     # shellcheck source=/dev/null
