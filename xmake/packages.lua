@@ -8,4 +8,6 @@ package("lwe-ffmpeg")
     add_configs("vulkan", {description = "Enable the Vulkan hwcontext.", default = false, type = "boolean"})
     -- set_base does not carry the base add_deps, so the FFmpeg configure build tools are declared here too.
     add_deps("nasm", "pkg-config")
+    -- The static VA-API code in libavcodec calls libva at link time; the base package adds only dl and pthread.
+    add_syslinks("va", "va-drm", "drm")
 package_end()
