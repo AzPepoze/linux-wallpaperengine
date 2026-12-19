@@ -8,7 +8,6 @@ set -euo pipefail
 INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly INSTALL_DIR
 REPO_DIR="$(dirname "$INSTALL_DIR")"
-readonly REPO_DIR
 readonly OS_RELEASE_FILE="${LWE_OS_RELEASE:-/etc/os-release}"
 readonly DEFAULT_PREFIX=/usr/local
 readonly LOCAL_BIN="$HOME/.local/bin"
@@ -16,14 +15,29 @@ readonly XMAKE_INSTALLER_URL=https://xmake.io/shget.text
 # Checked on distros with no install/<distro> folder. pkg-config names are the same on every distro.
 readonly REQUIRED_TOOLS=(c++ pkg-config git cmake curl)
 readonly REQUIRED_PKGCONFIG=(vulkan x11 xcursor xi libavformat libavcodec libavutil libswscale libswresample libva libva-drm libdrm)
+readonly RELEASE_TOOLS=(curl tar sha256sum)
+readonly RELEASE_ARCH=x86_64
+# For testing: LWE_RELEASE_API points the release lookup at a fake API.
+readonly RELEASE_API="${LWE_RELEASE_API:-https://api.github.com/repos/AzPepoze/linux-wallpaperengine/releases/latest}"
+# For testing: LWE_GIT_URL points --git at a local repository.
+readonly GIT_URL="${LWE_GIT_URL:-https://github.com/AzPepoze/linux-wallpaperengine.git}"
+readonly CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/linux-wallpaperengine"
+readonly SOURCE_DIR="$CACHE_ROOT/source"
 
 # ============================
 # State
 # ============================
 
 PREFIX="$DEFAULT_PREFIX"
+MODE=""
 DISTRO=""
 OS_ID=""
+TMP_DIR=""
+RELEASE_JSON=""
+TARBALL_URL=""
+SUMS_URL=""
+ASSET_NAME=""
+RELEASE_ROOT=""
 
 # ============================
 # Helpers
@@ -40,14 +54,21 @@ die() {
 
 print_usage() {
     cat <<EOF
-Usage: install/install.sh [--prefix DIR]
+Usage: install/install.sh [--git | --build] [--prefix DIR]
 
-Builds and installs Linux Wallpaper Engine. Run it as a normal user;
-the script uses sudo when it needs root.
+Installs Linux Wallpaper Engine. Run it as a normal user;
+the script uses sudo when it needs root. With no mode flag it
+installs the latest release.
 
+  --git          clone the latest source and build it
+  --build        build this checkout
   --prefix DIR   install prefix (default: $DEFAULT_PREFIX)
   -h, --help     show this help
 EOF
+}
+
+require_command() {
+    command -v "$1" >/dev/null || die "Install $1, then run this again."
 }
 
 find_missing_requirements() {
@@ -119,6 +140,38 @@ detect_distro() {
     return 1
 }
 
+# Release mode: read every "key": "value" string for one key from RELEASE_JSON.
+json_strings() {
+    local key="$1"
+    grep -o "\"$key\": *\"[^\"]*\"" <<< "$RELEASE_JSON" | sed 's/.*: *"\([^"]*\)"$/\1/' || true
+}
+
+# Release mode: the first download URL whose file name matches the ERE in $1.
+find_asset_url() {
+    json_strings browser_download_url | grep -E -- "/$1\$" | head -n 1 || true
+}
+
+# Release mode: nothing is copied into a local directory until every check passed.
+needs_sudo() {
+    local dir="$1"
+    while [[ ! -e "$dir" ]]; do
+        dir="$(dirname "$dir")"
+    done
+    [[ ! -w "$dir" ]]
+}
+
+# Release mode: run a command that writes into $1, with sudo only when $1 is not writable.
+run_for_dir() {
+    local dir="$1"
+    shift
+    if needs_sudo "$dir"; then
+        announce "Using sudo to write to $dir"
+        sudo -- "$@"
+    else
+        "$@"
+    fi
+}
+
 # ============================
 # Main logic
 # ============================
@@ -126,6 +179,14 @@ detect_distro() {
 parse_args() {
     while (($# > 0)); do
         case "$1" in
+            --git)
+                set_mode git
+                shift
+                ;;
+            --build)
+                set_mode build
+                shift
+                ;;
             --prefix)
                 (($# >= 2)) || die "--prefix needs a directory"
                 PREFIX="$2"
@@ -140,6 +201,13 @@ parse_args() {
                 ;;
         esac
     done
+}
+
+set_mode() {
+    if [[ -n "$MODE" && "$MODE" != "$1" ]]; then
+        die "--git and --build cannot be used together (see --help)"
+    fi
+    MODE="$1"
 }
 
 require_normal_user() {
@@ -163,6 +231,10 @@ select_distro() {
 
 enter_repo() {
     cd "$REPO_DIR"
+}
+
+require_checkout() {
+    [[ -f "$REPO_DIR/xmake.lua" ]] || die "--build must run inside a linux-wallpaperengine checkout. Use --git to build the latest source instead."
 }
 
 install_system_packages() {
@@ -214,14 +286,126 @@ print_next_steps() {
     esac
 }
 
-# ============================
-# Entry point
-# ============================
+fetch_release_json() {
+    announce "Finding the latest release"
+    curl -sSL "$RELEASE_API" || die "Could not reach $RELEASE_API"
+}
 
-main() {
-    SECONDS=0
-    parse_args "$@"
-    require_normal_user
+find_release_urls() {
+    RELEASE_JSON="$(fetch_release_json)"
+    TARBALL_URL="$(find_asset_url "linux-wallpaperengine-[^/]*-${RELEASE_ARCH}[.]tar[.]gz")"
+    SUMS_URL="$(find_asset_url SHA256SUMS)"
+    [[ -n "$TARBALL_URL" && -n "$SUMS_URL" ]] || die "No release is published yet. Run with --git to build the latest source, or --build to build this checkout."
+}
+
+make_temp_dir() {
+    TMP_DIR="$(mktemp -d)"
+    trap 'rm -rf -- "$TMP_DIR"' EXIT
+}
+
+download_asset() {
+    local url="$1" path
+    path="$TMP_DIR/$(basename -- "$url")"
+    announce "Downloading $(basename -- "$url")"
+    curl -fsSL -o "$path" "$url" || die "Could not download $url"
+}
+
+verify_checksums() {
+    announce "Verifying checksums"
+    (cd "$TMP_DIR" && sha256sum -c --ignore-missing SHA256SUMS) || die "Checksum check failed. Nothing was installed."
+}
+
+extract_release() {
+    ASSET_NAME="$(basename -- "$TARBALL_URL")"
+    RELEASE_ROOT="$TMP_DIR/${ASSET_NAME%.tar.gz}"
+    announce "Extracting $ASSET_NAME"
+    tar -xzf "$TMP_DIR/$ASSET_NAME" -C "$TMP_DIR"
+    [[ -d "$RELEASE_ROOT" ]] || die "Release archive has no ${ASSET_NAME%.tar.gz} folder."
+}
+
+# Release mode: copy files into $1, creating it when needed.
+copy_files() {
+    local dest="$1"
+    shift
+    run_for_dir "$dest" mkdir -p -- "$dest"
+    run_for_dir "$dest" cp -f -- "$@" "$dest/"
+}
+
+install_release_files() {
+    local bin_dir="$PREFIX/bin" lib_dir="$PREFIX/lib/linux-wallpaperengine"
+    announce "Installing to $PREFIX"
+    copy_files "$bin_dir" "$RELEASE_ROOT"/bin/*
+    run_for_dir "$bin_dir" chmod 755 "$bin_dir/linux-wallpaperengine" "$bin_dir/linux-wallpaperengine-webrender"
+    copy_files "$lib_dir" "$RELEASE_ROOT"/lib/linux-wallpaperengine/*
+}
+
+# Prints the "not found" lines of ldd for $1. Prints nothing for a non-dynamic file.
+list_missing_libraries() {
+    ldd "$1" 2>/dev/null | grep 'not found' || true
+}
+
+check_main_libraries() {
+    local missing
+    missing="$(list_missing_libraries "$PREFIX/bin/linux-wallpaperengine")"
+    if [[ -z "$missing" ]]; then
+        return 0
+    fi
+    printf 'Missing libraries. Install them, then run linux-wallpaperengine again:\n%s\n' "$missing" >&2
+    exit 1
+}
+
+note_web_helper_libraries() {
+    local missing
+    missing="$(list_missing_libraries "$PREFIX/bin/linux-wallpaperengine-webrender")"
+    if [[ -n "$missing" ]]; then
+        printf 'Web wallpapers need Qt6 WebEngine. Install it to play web wallpapers.\n'
+    fi
+}
+
+print_installed_version() {
+    "$PREFIX/bin/linux-wallpaperengine" --version
+}
+
+install_release() {
+    announce "Checking release tools"
+    local tool
+    for tool in "${RELEASE_TOOLS[@]}"; do
+        require_command "$tool"
+    done
+    find_release_urls
+    make_temp_dir
+    download_asset "$TARBALL_URL"
+    download_asset "$SUMS_URL"
+    verify_checksums
+    extract_release
+    install_release_files
+    check_main_libraries
+    note_web_helper_libraries
+    print_installed_version
+    print_next_steps
+}
+
+clone_source() {
+    announce "Cloning the latest source into $SOURCE_DIR"
+    rm -rf -- "$SOURCE_DIR"
+    mkdir -p -- "$CACHE_ROOT"
+    git clone --depth 1 --recurse-submodules --shallow-submodules "$GIT_URL" "$SOURCE_DIR"
+}
+
+install_from_git() {
+    require_command git
+    clone_source
+    REPO_DIR="$SOURCE_DIR"
+    select_distro
+    install_system_packages
+    ensure_xmake
+    build_project
+    install_project
+    print_next_steps
+}
+
+install_from_checkout() {
+    require_checkout
     select_distro
     enter_repo
     install_system_packages
@@ -230,6 +414,21 @@ main() {
     build_project
     install_project
     print_next_steps
+}
+
+# ============================
+# Entry point
+# ============================
+
+main() {
+    SECONDS=0
+    parse_args "$@"
+    require_normal_user
+    case "$MODE" in
+        "" | release) install_release ;;
+        git) install_from_git ;;
+        build) install_from_checkout ;;
+    esac
     printf 'Total time: %ss\n' "$SECONDS"
 }
 
