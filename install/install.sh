@@ -17,6 +17,10 @@ readonly REQUIRED_TOOLS=(c++ pkg-config git cmake curl)
 readonly REQUIRED_PKGCONFIG=(vulkan x11 xcursor xi libavformat libavcodec libavutil libswscale libswresample libva libva-drm libdrm)
 readonly RELEASE_TOOLS=(curl tar sha256sum)
 readonly RELEASE_ARCH=x86_64
+# File names of the release's native packages (made by packaging/arch/PKGBUILD and packaging/shared/nfpm.sh).
+readonly ARCH_PACKAGE_PATTERN='[^/]*-x86_64[.]pkg[.]tar[.]zst'
+readonly DEBIAN_PACKAGE_PATTERN='[^/]*_amd64[.]deb'
+readonly FEDORA_PACKAGE_PATTERN='[^/]*[.]x86_64[.]rpm'
 # For testing: LWE_RELEASE_API points the release lookup at a fake API.
 readonly RELEASE_API="${LWE_RELEASE_API:-https://api.github.com/repos/AzPepoze/linux-wallpaperengine/releases/latest}"
 
@@ -25,6 +29,7 @@ readonly RELEASE_API="${LWE_RELEASE_API:-https://api.github.com/repos/AzPepoze/l
 # ============================
 
 PREFIX="$DEFAULT_PREFIX"
+PREFIX_GIVEN=""
 MODE=""
 DISTRO=""
 OS_ID=""
@@ -32,6 +37,8 @@ TMP_DIR=""
 RELEASE_JSON=""
 TARBALL_URL=""
 SUMS_URL=""
+NATIVE_URL=""
+PACKAGE_FILE=""
 ASSET_NAME=""
 RELEASE_ROOT=""
 
@@ -54,10 +61,14 @@ Usage: install/install.sh [--build] [--prefix DIR]
 
 Installs Linux Wallpaper Engine. Run it as a normal user;
 the script uses sudo when it needs root. With no mode flag it
-installs the latest release.
+installs the latest release:
+  Arch, Debian, Ubuntu, Fedora: the release's native package
+                                (pacman, apt-get or dnf)
+  any other distro:             the tar.gz, copied into the prefix
 
   --build        build this checkout
-  --prefix DIR   install prefix (default: $DEFAULT_PREFIX)
+  --prefix DIR   install the tar.gz into DIR (default: $DEFAULT_PREFIX);
+                 on Arch, Debian, Ubuntu and Fedora this selects the tar.gz
   -h, --help     show this help
 EOF
 }
@@ -146,6 +157,16 @@ find_asset_url() {
     json_strings browser_download_url | grep -E -- "/$1\$" | head -n 1 || true
 }
 
+# Release mode: the file name pattern of the native package for DISTRO. Fails for distros with none.
+native_asset_pattern() {
+    case "$DISTRO" in
+        arch) printf '%s' "$ARCH_PACKAGE_PATTERN" ;;
+        debian) printf '%s' "$DEBIAN_PACKAGE_PATTERN" ;;
+        fedora) printf '%s' "$FEDORA_PACKAGE_PATTERN" ;;
+        *) return 1 ;;
+    esac
+}
+
 # Release mode: nothing is copied into a local directory until every check passed.
 needs_sudo() {
     local dir="$1"
@@ -181,6 +202,7 @@ parse_args() {
             --prefix)
                 (($# >= 2)) || die "--prefix needs a directory"
                 PREFIX="$2"
+                PREFIX_GIVEN=1
                 shift 2
                 ;;
             -h | --help)
@@ -262,8 +284,12 @@ install_project() {
     xmake install -P "$REPO_DIR" --admin -o "$PREFIX"
 }
 
-print_next_steps() {
+print_run_hint() {
     printf 'Installed. Run:  linux-wallpaperengine "/path/to/wallpaper"\n'
+}
+
+print_next_steps() {
+    print_run_hint
     case ":$PATH:" in
         *":$PREFIX/bin:"*) ;;
         *) printf 'Warning: %s is not on PATH. Add it to your shell profile.\n' "$PREFIX/bin" >&2 ;;
@@ -339,15 +365,71 @@ check_main_libraries() {
 }
 
 note_web_helper_libraries() {
-    local missing
-    missing="$(list_missing_libraries "$PREFIX/bin/linux-wallpaperengine-webrender")"
+    local bin_dir="$1" missing
+    missing="$(list_missing_libraries "$bin_dir/linux-wallpaperengine-webrender")"
     if [[ -n "$missing" ]]; then
         printf 'Web wallpapers need Qt6 WebEngine. Install it to play web wallpapers.\n'
     fi
 }
 
-print_installed_version() {
-    "$PREFIX/bin/linux-wallpaperengine" --version
+print_version() {
+    "$1" --version
+}
+
+# Release mode: sets NATIVE_URL to the release's native package for this distro. Leaves it empty for the tar.gz.
+find_native_url() {
+    local pattern
+    NATIVE_URL=""
+    detect_distro || DISTRO=other
+    pattern="$(native_asset_pattern)" || return 0
+    if [[ -n "$PREFIX_GIVEN" ]]; then
+        announce "--prefix was given, so the tar.gz is installed to $PREFIX"
+        return 0
+    fi
+    NATIVE_URL="$(find_asset_url "$pattern")"
+    if [[ -z "$NATIVE_URL" ]]; then
+        announce "The release has no native package for $DISTRO, so the tar.gz is installed instead"
+    fi
+}
+
+# Release mode: installs $PACKAGE_FILE from the temp folder with the distro's package manager.
+run_package_manager() {
+    local tool="$1"
+    shift
+    announce "Installing $PACKAGE_FILE with $tool"
+    sudo -- "$tool" "$@" || die "Installing $PACKAGE_FILE with $tool failed. The output above shows why."
+}
+
+install_native_package() {
+    cd "$TMP_DIR"
+    case "$DISTRO" in
+        arch) run_package_manager pacman -U --noconfirm "./$PACKAGE_FILE" ;;
+        debian) run_package_manager apt-get install -y "./$PACKAGE_FILE" ;;
+        fedora) run_package_manager dnf install -y "./$PACKAGE_FILE" ;;
+    esac
+}
+
+install_native_release() {
+    PACKAGE_FILE="$(basename -- "$NATIVE_URL")"
+    download_asset "$NATIVE_URL"
+    download_asset "$SUMS_URL"
+    verify_checksums
+    install_native_package
+    note_web_helper_libraries /usr/bin
+    print_version linux-wallpaperengine
+    print_run_hint
+}
+
+install_tarball_release() {
+    download_asset "$TARBALL_URL"
+    download_asset "$SUMS_URL"
+    verify_checksums
+    extract_release
+    install_release_files
+    check_main_libraries
+    note_web_helper_libraries "$PREFIX/bin"
+    print_version "$PREFIX/bin/linux-wallpaperengine"
+    print_next_steps
 }
 
 install_release() {
@@ -358,15 +440,12 @@ install_release() {
     done
     find_release_urls
     make_temp_dir
-    download_asset "$TARBALL_URL"
-    download_asset "$SUMS_URL"
-    verify_checksums
-    extract_release
-    install_release_files
-    check_main_libraries
-    note_web_helper_libraries
-    print_installed_version
-    print_next_steps
+    find_native_url
+    if [[ -n "$NATIVE_URL" ]]; then
+        install_native_release
+    else
+        install_tarball_release
+    fi
 }
 
 install_from_checkout() {

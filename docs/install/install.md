@@ -11,7 +11,7 @@ There is no release yet, so you build the program from source. Pick one of the t
 
 With `--build`, the script finds your distro, installs the libraries, builds the program from this checkout and installs it to `/usr/local`.
 
-Without `--build`, the script downloads the latest release instead and installs that. There is no release yet, so use `--build` for now.
+Without `--build`, the script downloads the latest release instead and installs that. There is no release yet, so use `--build` for now. See [Install a release](#install-a-release) for what it installs.
 
 - Arch, Debian, Ubuntu, Fedora, openSUSE and distros based on them: the script installs everything.
 - Any other distro: the script checks your libraries. If some are missing, it prints their names and stops. See [Other distros](#other-distros).
@@ -357,6 +357,44 @@ xmake install --admin -o /usr/local
 
 ```bash
 linux-wallpaperengine "/path/to/wallpaper"
+```
+
+## Install a release
+
+Use this once a release is published. There is no release yet, so for now build from source. The script asks for your password when it needs `sudo`. Run it as your normal user:
+
+```bash
+./install/install.sh
+```
+
+The script picks what to install by your distro:
+
+| Distro | What it installs | How to remove it |
+| --- | --- | --- |
+| Arch and distros based on it | The release's native package, with `pacman` | `sudo pacman -R linux-wallpaper-engine` |
+| Debian, Ubuntu and distros based on them | The release's native package, with `apt-get` | `sudo apt remove linux-wallpaperengine` |
+| Fedora | The release's native package, with `dnf` | `sudo dnf remove linux-wallpaperengine` |
+| openSUSE and other distros | The release's `.tar.gz`, copied into `<prefix>` | Delete the files, see below |
+
+The native package also brings in its libraries. The package manager installs them for you.
+
+To install the `.tar.gz` on Arch, Debian, Ubuntu or Fedora too, add `--prefix`:
+
+```bash
+./install/install.sh --prefix ~/.local
+```
+
+The `.tar.gz` copies these files into `<prefix>`. `<prefix>` is `/usr/local` unless you pick another one:
+
+| File | Where |
+| --- | --- |
+| `linux-wallpaperengine`, `linux-wallpaperengine-webrender` | `<prefix>/bin/` |
+| Feature files (`libwayland.so`, `libx11.so`, `libmpris.so`) | `<prefix>/lib/linux-wallpaperengine/` |
+
+To remove a `.tar.gz` install, delete those files. For the default `/usr/local` prefix:
+
+```bash
+sudo rm -r /usr/local/bin/linux-wallpaperengine /usr/local/bin/linux-wallpaperengine-webrender /usr/local/lib/linux-wallpaperengine
 ```
 
 ## Tested on
