@@ -1,5 +1,15 @@
 add_rules("mode.debug", "mode.release", "mode.asan", "mode.ubsan")
 set_languages("cxx20")
+-- Release links with lld (ThinLTO); other modes link with mold, which is much faster for rebuilds.
+set_toolchains("clang")
+if is_mode("release") then
+    add_ldflags("-fuse-ld=lld")
+    add_shflags("-fuse-ld=lld")
+else
+    add_ldflags("-fuse-ld=mold")
+    add_shflags("-fuse-ld=mold")
+end
+add_moduledirs("xmake/modules")
 set_policy("check.auto_ignore_flags", false)
 add_rules("plugin.compile_commands.autoupdate", {outputdir = "."})
 
@@ -152,8 +162,10 @@ local plugin_exclude = "|app/platform/wayland_layer/**.cpp" ..
 -- "unknown" when git or the repository is unavailable (source tarball, no .git).
 -- A rule keeps its own on_load sandbox (where os.iorunv exists) without
 -- clobbering the target's on_load used for Wayland protocol generation.
+-- The version goes into one generated header, so a new commit recompiles only the files that include it.
 rule("lwe.version")
     on_load(function (target)
+        local writeIfChanged = import("lwe.write_if_changed")
         local version = "unknown"
         try {
             function ()
@@ -167,7 +179,10 @@ rule("lwe.version")
                 end
             }
         }
-        target:add("defines", "LWE_VERSION=\"" .. version .. "\"")
+        local outdir = target:autogendir()
+        os.mkdir(outdir)
+        writeIfChanged(path.join(outdir, "lwe_version.h"), "#define LWE_VERSION \"" .. version .. "\"\n")
+        target:add("includedirs", outdir)
     end)
 rule_end()
 
@@ -210,13 +225,14 @@ target("linux-wallpaperengine")
     add_rules("lwe.version")
     -- Vendored shader sources (third_party/) are embedded as C strings, so the binary needs no file at runtime.
     on_load(function (target)
+        local writeIfChanged = import("lwe.write_if_changed")
         local outdir = target:autogendir()
         os.mkdir(outdir)
         local function embed(source, include_name, variable, delimiter, patch)
             local text = io.readfile(path.join(os.projectdir(), source), {encoding = "binary"})
             if patch then text = patch(text) end
-            io.writefile(path.join(outdir, include_name),
-                         "const char " .. variable .. "[] = R\"" .. delimiter .. "(" .. text .. ")" .. delimiter .. "\";\n")
+            writeIfChanged(path.join(outdir, include_name),
+                           "const char " .. variable .. "[] = R\"" .. delimiter .. "(" .. text .. ")" .. delimiter .. "\";\n")
         end
         -- Documented patches (third_party/README.md): samplers arrive as LweCombinedSampler2D, and offsets are
         -- applied in UV space because the shader compiler needs constant texture offsets.
@@ -267,7 +283,8 @@ target("linux-wallpaperengine")
         set_symbols("hidden")
         set_optimize("fastest")
         set_strip("all")
-        set_policy("build.optimization.lto", true)
+        add_cxflags("-flto=thin")
+        add_ldflags("-flto=thin", "-Wl,--thinlto-cache-dir=$(builddir)/.thinlto-cache")
     end
 
 -- ---------------------------------------------------------------------------
@@ -555,6 +572,7 @@ add_test("wallpaper_instance_tests", {"tests/wallpaper_instance_test.cpp", "src/
 add_test("prepared_load_tests", {"tests/prepared_load_test.cpp"})
 
 add_test("audio_engine_tests", {"tests/audio_engine_test.cpp", "src/shared/audio/audio_engine.cpp",
+                                "src/shared/audio/miniaudio_impl.cpp",
                                 "src/shared/audio/audio_engine_stream.cpp", "src/shared/audio/audio_engine_spectrum.cpp",
                                 "src/shared/audio/ogg_decoder.cpp", "src/shared/core/vfs.cpp",
                                 "src/shared/core/logger.cpp"},
@@ -664,6 +682,36 @@ task("format")
         print("--> Formatting files...")
         os.execv("sh", {"-c", "find src -name '*.[ch]*' | xargs clang-format -i"})
         print("Done!")
+    end)
+
+task("dev")
+    set_menu {
+        usage = "xmake dev [args...]",
+        description = "Build the debug binaries and run linux-wallpaperengine",
+        options = {
+            {nil, "args", "vs", nil, "Arguments passed to linux-wallpaperengine"}
+        }
+    }
+    on_run(function ()
+        import("core.base.option")
+        print("--> Configuring debug build...")
+        os.exec("xmake f -m debug")
+        print("--> Building debug binaries...")
+        os.exec("xmake build")
+        local args = option.get("args") or {}
+        os.execv(path.join(os.projectdir(), "bin/debug/linux-wallpaperengine"), args)
+    end)
+
+task("release")
+    set_menu {
+        usage = "xmake release",
+        description = "Build the release binaries"
+    }
+    on_run(function ()
+        print("--> Configuring release build...")
+        os.exec("xmake f -m release")
+        print("--> Building release binaries...")
+        os.exec("xmake build")
     end)
 
 task("sandbox")

@@ -42,7 +42,8 @@ optdepends=(
 
 makedepends=(
     'xmake'
-    'gcc'
+    'clang'
+    'lld'
     'pkgconf'
     'git'
     'wayland'

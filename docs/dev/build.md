@@ -6,30 +6,42 @@ Building turns the source code into a program. Run every command below in the pr
 
 First install the libraries for your distro. See [Install](../install/install.md).
 
+The debug build links with **mold**, a fast linker. Install it once:
+
+```bash
+sudo pacman -S --needed mold      # Arch
+sudo apt install mold             # Debian, Ubuntu
+sudo dnf install mold             # Fedora
+sudo zypper install mold          # openSUSE
+```
+
 ## Build modes
 
 There are two modes:
 
-| Mode | Use it for | Program is in |
+| Mode | Use it for | Command | Program is in |
+| --- | --- | --- | --- |
+| Release | Everyday use. Fastest, smallest, no debug tools | `xmake release` | `bin/release/` |
+| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox | `xmake dev` | `bin/debug/` |
+
+Both modes compile with Clang:
+
+| Mode | Optimisation | Linker |
 | --- | --- | --- |
-| Release | Everyday use. Fastest, smallest, no debug tools | `bin/release/` |
-| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox | `bin/debug/` |
+| Release | `-O3` with ThinLTO (link-time optimisation that runs on every core) | LLD, with a ThinLTO cache in `build/.thinlto-cache` |
+| Debug | Debug info, no link-time optimisation | mold |
+
+Each mode keeps its own compiled files, so switching between `xmake dev` and `xmake release` does not compile everything again.
 
 ## Release build
 
-1. Save the mode. This does not compile anything yet:
+1. Compile:
 
    ```bash
-   xmake f -m release
+   xmake release
    ```
 
-2. Compile:
-
-   ```bash
-   xmake
-   ```
-
-3. Run the program on a wallpaper:
+2. Run the program on a wallpaper:
 
    ```bash
    ./bin/release/linux-wallpaperengine "/path/to/wallpaper"
@@ -37,36 +49,28 @@ There are two modes:
 
 ## Debug build
 
-1. Save the mode:
+Compile and start the program in one step:
 
-   ```bash
-   xmake f -m debug
-   ```
+```bash
+xmake dev "/path/to/wallpaper"
+```
 
-2. Compile:
+Everything after `xmake dev` is passed to the program. Program options that start with `-` go after `--`, so xmake does not read them as its own:
 
-   ```bash
-   xmake
-   ```
-
-3. Run the program on a wallpaper:
-
-   ```bash
-   ./bin/debug/linux-wallpaperengine "/path/to/wallpaper"
-   ```
+```bash
+xmake dev -- --version
+```
 
 ## Rebuild after a change
 
-The mode is saved, so you only need to compile again:
+Run the same command again. Only the files you changed are compiled:
 
 ```bash
-xmake
+xmake dev "/path/to/wallpaper"
 ```
 
-To switch modes, run step 1 of the other mode, then compile again:
-
 ```bash
-xmake
+xmake release
 ```
 
 ## Build options
@@ -81,7 +85,7 @@ xmake turns each option on by itself when its library is found. You only set one
 | `xkbcommon` | Typing into the debug UI on a Wayland layer surface | libxkbcommon is installed |
 | `mpris` | Current song info for wallpapers | libsystemd is installed |
 
-To turn an option off, add `--<option>=n` when you save the mode. For example, to build Slang yourself even when it is installed:
+To turn an option off, save it with `xmake f` before you build. For example, to build Slang yourself even when it is installed:
 
 ```bash
 xmake f -m release --system_slang=n
@@ -90,7 +94,7 @@ xmake f -m release --system_slang=n
 Then compile:
 
 ```bash
-xmake
+xmake release
 ```
 
 To list every option:

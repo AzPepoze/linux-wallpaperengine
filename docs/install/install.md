@@ -64,7 +64,7 @@ Open the part for your distro.
 
 ```bash
 sudo pacman -S --needed \
-    xmake gcc pkgconf git cmake \
+    xmake clang lld pkgconf git cmake \
     vulkan-icd-loader shader-slang \
     libx11 libxcursor libxi \
     ffmpeg libva libdrm \
@@ -121,7 +121,7 @@ sudo pacman -S --needed libpulse            # sound output
    ```
 
    ```bash
-   sudo apt install build-essential pkg-config git cmake curl \
+   sudo apt install build-essential clang lld pkg-config git cmake curl \
        libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
        libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
        libva-dev libdrm-dev \
@@ -187,7 +187,7 @@ You don't install Slang yourself. xmake builds it in Step 3.
 2. Install the build tools, the other libraries and xmake:
 
    ```bash
-   sudo dnf install gcc-c++ git pkgconf-pkg-config cmake curl xmake \
+   sudo dnf install gcc-c++ clang lld git pkgconf-pkg-config cmake curl xmake \
        vulkan-loader-devel \
        libX11-devel libXcursor-devel libXi-devel \
        libva-devel libdrm-devel \
@@ -205,7 +205,7 @@ You don't install Slang yourself. xmake builds it in Step 3.
 1. Install the build tools and libraries:
 
    ```bash
-   sudo zypper install gcc-c++ git pkgconf-pkg-config cmake curl \
+   sudo zypper install gcc-c++ clang lld git pkgconf-pkg-config cmake curl \
        vulkan-devel \
        libX11-devel libXcursor-devel libXi-devel \
        libva-devel libdrm-devel \
@@ -254,7 +254,9 @@ Commands:
 
 | Command | What it is |
 | --- | --- |
-| `c++` | A C++20 compiler (GCC or Clang) |
+| `clang++` | The C++20 compiler (Clang) the build uses |
+| `ld.lld` | The linker (LLD) the release build uses |
+| `g++` | GCC. Clang uses its C++ standard library (libstdc++) |
 | `pkg-config` | Finds libraries (pkg-config or pkgconf) |
 | `git` | Gets the source code |
 | `cmake` | Builds Slang if your distro has no Slang package |
