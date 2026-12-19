@@ -6,6 +6,9 @@
 package("lwe-ffmpeg")
     set_base("ffmpeg")
     add_configs("vulkan", {description = "Enable the Vulkan hwcontext.", default = false, type = "boolean"})
+    -- The engine only decodes, so the encoders and muxers stay out of the static build by default.
+    add_configs("encoders", {description = "Enable all encoders.", default = false, type = "boolean"})
+    add_configs("muxers", {description = "Enable all muxers.", default = false, type = "boolean"})
     -- set_base does not carry the base add_deps, so the FFmpeg configure build tools are declared here too.
     add_deps("nasm", "pkg-config")
     -- The static VA-API code in libavcodec calls libva at link time; the base package adds only dl and pthread.

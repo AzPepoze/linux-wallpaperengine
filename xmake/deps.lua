@@ -26,7 +26,8 @@ option_end()
 if has_config("portable") then
     -- No GPL and no programs: LGPL FFmpeg libraries with VA-API and libdrm, the same set the engine calls.
     add_requires("lwe-ffmpeg", {system = false, configs = {gpl = false, ffmpeg = false, ffprobe = false, ffplay = false,
-                                                             vaapi = true, libdrm = true, vulkan = false, shared = false}})
+                                                             vaapi = true, libdrm = true, vulkan = false, shared = false,
+                                                             encoders = false, muxers = false}})
     add_requires("cjson", {system = false})
     add_requires("lz4", {system = false})
 else
