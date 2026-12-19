@@ -13,5 +13,9 @@ task("dev")
         print("--> Building debug binaries...")
         os.execv("xmake", {"build", "-P", os.projectdir()})
         local args = option.get("args") or {}
-        os.execv(path.join(os.projectdir(), "bin/debug/linux-wallpaperengine"), args)
+        local program = path.join(os.projectdir(), "bin/debug/linux-wallpaperengine")
+        -- `try` returns the program's exit code instead of raising, so xmake adds no error line for a failed run.
+        local code, reason = os.execv(program, args, {try = true})
+        if not code then os.raise("cannot start " .. program .. ": " .. (reason or "unknown reason")) end
+        os.exit(code)
     end)
