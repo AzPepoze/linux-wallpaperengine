@@ -19,10 +19,6 @@ readonly RELEASE_TOOLS=(curl tar sha256sum)
 readonly RELEASE_ARCH=x86_64
 # For testing: LWE_RELEASE_API points the release lookup at a fake API.
 readonly RELEASE_API="${LWE_RELEASE_API:-https://api.github.com/repos/AzPepoze/linux-wallpaperengine/releases/latest}"
-# For testing: LWE_GIT_URL points --git at a local repository.
-readonly GIT_URL="${LWE_GIT_URL:-https://github.com/AzPepoze/linux-wallpaperengine.git}"
-readonly CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/linux-wallpaperengine"
-readonly SOURCE_DIR="$CACHE_ROOT/source"
 
 # ============================
 # State
@@ -54,13 +50,12 @@ die() {
 
 print_usage() {
     cat <<EOF
-Usage: install/install.sh [--git | --build] [--prefix DIR]
+Usage: install/install.sh [--build] [--prefix DIR]
 
 Installs Linux Wallpaper Engine. Run it as a normal user;
 the script uses sudo when it needs root. With no mode flag it
 installs the latest release.
 
-  --git          clone the latest source and build it
   --build        build this checkout
   --prefix DIR   install prefix (default: $DEFAULT_PREFIX)
   -h, --help     show this help
@@ -179,12 +174,8 @@ run_for_dir() {
 parse_args() {
     while (($# > 0)); do
         case "$1" in
-            --git)
-                set_mode git
-                shift
-                ;;
             --build)
-                set_mode build
+                MODE=build
                 shift
                 ;;
             --prefix)
@@ -201,13 +192,6 @@ parse_args() {
                 ;;
         esac
     done
-}
-
-set_mode() {
-    if [[ -n "$MODE" && "$MODE" != "$1" ]]; then
-        die "--git and --build cannot be used together (see --help)"
-    fi
-    MODE="$1"
 }
 
 require_normal_user() {
@@ -234,7 +218,7 @@ enter_repo() {
 }
 
 require_checkout() {
-    [[ -f "$REPO_DIR/xmake.lua" ]] || die "--build must run inside a linux-wallpaperengine checkout. Use --git to build the latest source instead."
+    [[ -f "$REPO_DIR/xmake.lua" ]] || die "--build must run inside a linux-wallpaperengine checkout."
 }
 
 install_system_packages() {
@@ -295,7 +279,7 @@ find_release_urls() {
     RELEASE_JSON="$(fetch_release_json)"
     TARBALL_URL="$(find_asset_url "linux-wallpaperengine-[^/]*-${RELEASE_ARCH}[.]tar[.]gz")"
     SUMS_URL="$(find_asset_url SHA256SUMS)"
-    [[ -n "$TARBALL_URL" && -n "$SUMS_URL" ]] || die "No release is published yet. Run with --git to build the latest source, or --build to build this checkout."
+    [[ -n "$TARBALL_URL" && -n "$SUMS_URL" ]] || die "No release is published yet. Run with --build inside a linux-wallpaperengine checkout to build it from source."
 }
 
 make_temp_dir() {
@@ -385,25 +369,6 @@ install_release() {
     print_next_steps
 }
 
-clone_source() {
-    announce "Cloning the latest source into $SOURCE_DIR"
-    rm -rf -- "$SOURCE_DIR"
-    mkdir -p -- "$CACHE_ROOT"
-    git clone --depth 1 --recurse-submodules --shallow-submodules "$GIT_URL" "$SOURCE_DIR"
-}
-
-install_from_git() {
-    require_command git
-    clone_source
-    REPO_DIR="$SOURCE_DIR"
-    select_distro
-    install_system_packages
-    ensure_xmake
-    build_project
-    install_project
-    print_next_steps
-}
-
 install_from_checkout() {
     require_checkout
     select_distro
@@ -426,7 +391,6 @@ main() {
     require_normal_user
     case "$MODE" in
         "" | release) install_release ;;
-        git) install_from_git ;;
         build) install_from_checkout ;;
     esac
     printf 'Total time: %ss\n' "$SECONDS"
