@@ -71,4 +71,4 @@ packaging/
 
 - FFmpeg is built as LGPL: no `--enable-gpl` and no `--enable-nonfree`. `packaging/shared/licenses/check-ffmpeg-license.sh` checks this.
 - `LICENSE` ships in every package.
-- `THIRD_PARTY_NOTICES/` (an index plus one folder of license files per bundled library, written by `packaging/shared/licenses/collect-licenses.sh`) ships in the `.deb`, `.rpm`, `.AppImage`, `.tar.gz` and the `linux-wallpaperengine-azpepoze-bin` AUR package.
+- `LICENSES/` (an index plus one folder of license files per bundled library, written by `packaging/shared/licenses/collect-licenses.sh`) ships in the `.deb`, `.rpm`, `.AppImage`, `.tar.gz` and the `linux-wallpaperengine-azpepoze-bin` AUR package.
