@@ -5,7 +5,7 @@ Back to the [README](../../README.md).
 This page is for people who want to install a release of the program, update it, or remove it. You need a terminal and `curl`.
 
 > [!IMPORTANT]
-> The program also needs a Wallpaper Engine install for its **assets** folder. Assets are the files that wallpapers use, such as fonts and images. You can point the program to that folder later (see [Options](../usage/options.md)).
+> The program also needs a Wallpaper Engine install for its **assets** folder. Assets are the files that wallpapers use, such as fonts and images. You can point the program to that folder later (see [Usage](../usage/usage.md)).
 
 ## Install with the script
 
@@ -101,5 +101,5 @@ sudo rm -r /usr/local/bin/linux-wallpaperengine /usr/local/bin/linux-wallpaperen
 | --- | --- |
 | Let wallpapers follow the mouse everywhere (KDE, GNOME on Wayland) | [Mouse access](mouse-access.md) |
 | Use it as the desktop background on GNOME | [GNOME](../desktops/gnome.md) |
-| See every option | [Options](../usage/options.md) |
+| See every option | [Usage](../usage/usage.md) |
 | Build it from source by hand | [Build](../dev/build.md) |

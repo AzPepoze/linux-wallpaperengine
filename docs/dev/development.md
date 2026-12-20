@@ -121,7 +121,7 @@ To save a diagnostics folder for each shot, use a debug build with `--capture-du
 ./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
 ```
 
-All debug-only options are listed in [Options](../usage/options.md#debug-builds-only).
+All debug-only options are listed in [Usage](../usage/usage.md#debug-builds-only).
 
 ## Add a distro to the install script
 

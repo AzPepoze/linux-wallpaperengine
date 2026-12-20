@@ -221,7 +221,7 @@ xmake f --help
 
 These only work in a debug build.
 
-- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Options](../usage/options.md#debug-builds-only).
+- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Usage](../usage/usage.md#debug-builds-only).
 - **Diagnostics:** `--capture-dump` saves output to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
 - **Effect sandbox:** this builds the debug build and starts the sandbox:
 
@@ -234,5 +234,5 @@ These only work in a debug build.
 | I want to... | Read |
 | --- | --- |
 | Install the libraries | [Install](../install/install.md) |
-| See every option | [Options](../usage/options.md) |
+| See every option | [Usage](../usage/usage.md) |
 | Run the tests and the checks | [Development](development.md) |

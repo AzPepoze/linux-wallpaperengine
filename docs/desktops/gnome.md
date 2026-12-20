@@ -72,7 +72,7 @@ Or set it in `config.json`:
 }
 ```
 
-See [Options](../usage/options.md) for all backends.
+See [Usage](../usage/usage.md) for all backends.
 
 ## Turn it off
 
@@ -122,4 +122,4 @@ gnome-extensions disable lwe-gnome@azpepoze
 
 - [Platforms](platforms.md): every compositor and window manager, by tier
 - [Features](../dev/features.md): what works, per feature
-- [Options](../usage/options.md): `--backend` and the other options
+- [Usage](../usage/usage.md): `--backend` and the other options

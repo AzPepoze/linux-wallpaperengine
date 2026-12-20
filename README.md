@@ -114,7 +114,7 @@ linux-wallpaperengine --list-outputs
 Stop the wallpaper with Ctrl+C in the terminal.
 
 > [!TIP]
-> For a window instead of the background, mute, settings, switching wallpapers and the mouse, read [Usage](docs/usage/usage.md).
+> For a window instead of the background, mute, settings, switching wallpapers, the mouse and every option, read [Usage](docs/usage/usage.md).
 
 ## Optional features
 
@@ -150,8 +150,7 @@ Some references come from these projects:
 | Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
 | Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
 | Cut a release and see what CI builds | [docs/dev/release.md](docs/dev/release.md) |
-| Show, change and switch wallpapers, and set up the mouse | [docs/usage/usage.md](docs/usage/usage.md) |
-| See every option | [docs/usage/options.md](docs/usage/options.md) |
+| Show wallpapers, and every option and config key | [docs/usage/usage.md](docs/usage/usage.md) |
 | Build, test and debug the program | [docs/dev/development.md](docs/dev/development.md) |
 | Take screenshots without a window | [docs/usage/capture.md](docs/usage/capture.md) |
 | See what works and what does not | [docs/dev/features.md](docs/dev/features.md) |
