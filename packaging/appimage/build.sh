@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Usage: packaging/appimage/build.sh <version> <stagedir> <outdir>
-# Writes linux-wallpaperengine-<version>-x86_64.AppImage from the staged tree of packaging/shared/stage.sh.
+# Writes linux-wallpaperengine-<version>-x86_64.AppImage from the staged tree of packaging/lib/stage.sh.
 # Qt and the other system libraries are not bundled.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/../shared/lib.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/../shared/portable.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/portable.sh"
 
 readonly APPIMAGETOOL_VERSION="1.9.1"
 readonly APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
@@ -37,8 +37,8 @@ build_appimage() {
     mkdir -p "$appdir/usr"
     cp -a "$stage/usr/bin" "$stage/usr/lib" "$stage/usr/share" "$appdir/usr/"
     ln -sf "$APP_ID.metainfo.xml" "$appdir/usr/share/metainfo/$APP_ID.appdata.xml"
-    cp "$SHARED_DIR/$APP_ID.desktop" "$appdir/$APP_ID.desktop"
-    cp "$SHARED_DIR/$APP_ID.png" "$appdir/$APP_ID.png"
+    cp "$ASSETS_DIR/$APP_ID.desktop" "$appdir/$APP_ID.desktop"
+    cp "$ASSETS_DIR/$APP_ID.png" "$appdir/$APP_ID.png"
     ln -sf "$APP_ID.png" "$appdir/.DirIcon"
     write_app_run "$appdir"
     timed env ARCH=x86_64 "$tool" --appimage-extract-and-run "$appdir" "$outdir/$name.AppImage"

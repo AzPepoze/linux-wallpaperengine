@@ -125,5 +125,5 @@ package() {
     xmake install -P . --root -o "$pkgdir/usr" linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
 
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-    install -Dm644 packaging/shared/THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.md"
+    install -Dm644 THIRD_PARTY_NOTICES.md "$pkgdir/usr/share/licenses/$pkgname/THIRD_PARTY_NOTICES.md"
 }

@@ -55,7 +55,9 @@ Publish runs only for a `v*` tag. The tag must be `v` plus the `VERSION` file, a
 
 ```
 packaging/
-├── shared/     scripts and files used by every package
+├── lib/       scripts used by every package
+├── assets/    desktop file, icon and metainfo installed with the app
+├── licenses/  dependency list, license checks and the notices generator
 ├── deb/        nfpm.yaml for the .deb
 ├── rpm/        nfpm.yaml for the .rpm
 ├── arch/       PKGBUILD for the local Arch package
@@ -66,6 +68,6 @@ packaging/
 
 ## Licenses
 
-- FFmpeg is built as LGPL: no `--enable-gpl` and no `--enable-nonfree`. `packaging/shared/check-ffmpeg-license.sh` checks this.
+- FFmpeg is built as LGPL: no `--enable-gpl` and no `--enable-nonfree`. `packaging/licenses/check-ffmpeg-license.sh` checks this.
 - `LICENSE` ships in every package.
 - `THIRD_PARTY_NOTICES.md` ships in the `.deb`, `.rpm`, `.AppImage`, `.tar.gz` and the `linux-wallpaperengine-azpepoze-bin` AUR package.

@@ -57,12 +57,12 @@ jobs:
       - name: Unit tests
         run: xmake test -P .
       - name: Stage
-        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/lib/stage.sh "$RUNNER_TEMP/stage"
       - name: Package deb
         run: |
-          VERSION="$(packaging/shared/version.sh)"
+          VERSION="$(packaging/lib/version.sh)"
           mkdir -p dist
-          packaging/shared/nfpm.sh deb "$VERSION" "$RUNNER_TEMP/stage" dist
+          packaging/lib/nfpm.sh deb "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
         with:
           name: release-deb
@@ -102,12 +102,12 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Stage
-        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/lib/stage.sh "$RUNNER_TEMP/stage"
       - name: Package rpm
         run: |
-          VERSION="$(packaging/shared/version.sh)"
+          VERSION="$(packaging/lib/version.sh)"
           mkdir -p dist
-          packaging/shared/nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist
+          packaging/lib/nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
         with:
           name: release-rpm
@@ -148,12 +148,12 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Check FFmpeg license
-        run: packaging/shared/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
+        run: packaging/licenses/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
       - name: Stage
-        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/lib/stage.sh "$RUNNER_TEMP/stage"
       - name: Package AppImage
         run: |
-          VERSION="$(packaging/shared/version.sh)"
+          VERSION="$(packaging/lib/version.sh)"
           mkdir -p dist
           packaging/appimage/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
@@ -196,12 +196,12 @@ jobs:
       - name: Build
         run: xmake build -P .
       - name: Check FFmpeg license
-        run: packaging/shared/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
+        run: packaging/licenses/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
       - name: Stage
-        run: packaging/shared/stage.sh "$RUNNER_TEMP/stage"
+        run: packaging/lib/stage.sh "$RUNNER_TEMP/stage"
       - name: Package tar.gz
         run: |
-          VERSION="$(packaging/shared/version.sh)"
+          VERSION="$(packaging/lib/version.sh)"
           mkdir -p dist
           packaging/tarball/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
       - uses: actions/upload-artifact@v7
@@ -383,7 +383,7 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/dist
       - name: Build source tarball
-        run: packaging/shared/source-tarball.sh "$VERSION" "$RUNNER_TEMP/dist"
+        run: packaging/lib/source-tarball.sh "$VERSION" "$RUNNER_TEMP/dist"
       - name: Write SHA256SUMS
         run: |
           cd "$RUNNER_TEMP/dist"
@@ -403,7 +403,7 @@ jobs:
           import sys
 
           version, date = sys.argv[1], sys.argv[2]
-          path = pathlib.Path("packaging/shared/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml")
+          path = pathlib.Path("packaging/assets/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml")
           text = path.read_text(encoding="utf-8")
           if f'version="{version}"' in text:
               sys.exit(0)
@@ -420,7 +420,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packaging/shared/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml
+          git add packaging/assets/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml
           if git diff --cached --quiet; then
             echo "AppStream file unchanged"
             exit 0

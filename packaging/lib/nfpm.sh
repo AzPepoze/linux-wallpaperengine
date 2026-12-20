@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: packaging/shared/nfpm.sh <deb|rpm> <version> <stagedir> <outdir>
+# Usage: packaging/lib/nfpm.sh <deb|rpm> <version> <stagedir> <outdir>
 # Packs the staged install tree into a .deb or .rpm with nfpm, using packaging/<format>/nfpm.yaml.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"

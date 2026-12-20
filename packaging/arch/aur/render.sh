@@ -2,7 +2,7 @@
 # Usage: packaging/arch/aur/render.sh <name> <version> <sha256> <outdir>
 # Fills @VERSION@ and @SHA256@ in packaging/arch/aur/<name>/PKGBUILD, copies it to <outdir>, and writes .SRCINFO.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/../../shared/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/lib.sh"
 
 main() {
     [[ $# -eq 4 ]] || die "usage: packaging/arch/aur/render.sh <name> <version> <sha256> <outdir>"
