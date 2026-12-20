@@ -5,16 +5,17 @@ set -euo pipefail
 # Config
 # ============================
 
-INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly INSTALL_DIR
-REPO_DIR="$(dirname "$INSTALL_DIR")"
 readonly OS_RELEASE_FILE="${LWE_OS_RELEASE:-/etc/os-release}"
 readonly DEFAULT_PREFIX=/usr/local
 readonly LOCAL_BIN="$HOME/.local/bin"
 readonly XMAKE_INSTALLER_URL=https://xmake.io/shget.text
-# Checked on distros with no install/<distro> folder. pkg-config names are the same on every distro.
-readonly REQUIRED_TOOLS=(c++ pkg-config git cmake curl)
-readonly REQUIRED_PKGCONFIG=(vulkan x11 xcursor xi libavformat libavcodec libavutil libswscale libswresample libva libva-drm libdrm)
+# Distro name -> the os-release IDs that mean it. Matched against ID first, then ID_LIKE.
+readonly -A DISTRO_IDS=(
+    [arch]="arch"
+    [debian]="debian ubuntu"
+    [fedora]="fedora"
+    [opensuse]="opensuse opensuse-tumbleweed opensuse-leap suse"
+)
 readonly RELEASE_TOOLS=(curl tar sha256sum)
 readonly RELEASE_ARCH=x86_64
 # File names of the release's native packages (made by packaging/arch/PKGBUILD and packaging/shared/nfpm.sh).
@@ -23,6 +24,9 @@ readonly DEBIAN_PACKAGE_PATTERN='[^/]*_amd64[.]deb'
 readonly FEDORA_PACKAGE_PATTERN='[^/]*[.]x86_64[.]rpm'
 # For testing: LWE_RELEASE_API points the release lookup at a fake API.
 readonly RELEASE_API="${LWE_RELEASE_API:-https://api.github.com/repos/AzPepoze/linux-wallpaperengine/releases/latest}"
+# For testing: LWE_GIT_URL and LWE_GIT_REF point the --git clone at another repo or branch.
+readonly GIT_REPO_URL="${LWE_GIT_URL:-https://github.com/AzPepoze/linux-wallpaperengine.git}"
+readonly GIT_REF="${LWE_GIT_REF:-main}"
 
 # ============================
 # State
@@ -31,9 +35,11 @@ readonly RELEASE_API="${LWE_RELEASE_API:-https://api.github.com/repos/AzPepoze/l
 PREFIX="$DEFAULT_PREFIX"
 PREFIX_GIVEN=""
 MODE=""
+ASSUME_YES=""
 DISTRO=""
 OS_ID=""
 TMP_DIR=""
+CLONE_DIR=""
 RELEASE_JSON=""
 TARBALL_URL=""
 SUMS_URL=""
@@ -57,7 +63,7 @@ die() {
 
 print_usage() {
     cat <<EOF
-Usage: install/install.sh [--build] [--prefix DIR]
+Usage: install.sh [--git] [--yes] [--prefix DIR]
 
 Installs Linux Wallpaper Engine. Run it as a normal user;
 the script uses sudo when it needs root. With no mode flag it
@@ -66,51 +72,16 @@ installs the latest release:
                                 (pacman, apt-get or dnf)
   any other distro:             the tar.gz, copied into the prefix
 
-  --build        build this checkout
-  --prefix DIR   install the tar.gz into DIR (default: $DEFAULT_PREFIX);
-                 on Arch, Debian, Ubuntu and Fedora this selects the tar.gz
+  --git          build the latest main from source (installs git and xmake if missing)
+  --yes          with --git, install missing libraries without asking
+  --prefix DIR   install into DIR (default: $DEFAULT_PREFIX); with no
+                 --git, this selects the tar.gz on Arch, Debian, Ubuntu and Fedora
   -h, --help     show this help
 EOF
 }
 
 require_command() {
     command -v "$1" >/dev/null || die "Install $1, then run this again."
-}
-
-find_missing_requirements() {
-    local tool module
-    for tool in "${REQUIRED_TOOLS[@]}"; do
-        command -v "$tool" >/dev/null || printf 'command: %s\n' "$tool"
-    done
-    command -v pkg-config >/dev/null || return 0
-    for module in "${REQUIRED_PKGCONFIG[@]}"; do
-        pkg-config --exists "$module" || printf 'pkg-config: %s\n' "$module"
-    done
-}
-
-# Used when no install/<distro> folder matches: nothing to install, only check.
-install_packages() {
-    local missing
-    missing="$(find_missing_requirements)"
-    [[ -z "$missing" ]] && return 0
-    printf 'Missing:\n%s\n' "$missing" >&2
-    printf 'Install the packages that provide these with your package manager, then run this again.\n' >&2
-    printf 'See "Other distros" in docs/install/install.md\n' >&2
-    exit 1
-}
-
-# Used when no install/<distro> folder matches: falls through to the official installer.
-install_xmake() {
-    return 1
-}
-
-ask_yes_no() {
-    local prompt="$1" answer
-    if [[ ! -t 0 ]]; then
-        return 1
-    fi
-    read -r -p "$prompt" answer
-    [[ "$answer" =~ ^[Yy]$ ]]
 }
 
 read_os_release_field() {
@@ -122,12 +93,13 @@ read_os_release_field() {
     )
 }
 
+# Prints the distro name whose ID list contains the word $1.
 find_distro_for_word() {
-    local word="$1" ids_file
+    local word="$1" distro
     [[ -n "$word" ]] || return 1
-    for ids_file in "$INSTALL_DIR"/*/ids; do
-        if grep -qxF "$word" "$ids_file"; then
-            basename "$(dirname "$ids_file")"
+    for distro in "${!DISTRO_IDS[@]}"; do
+        if [[ " ${DISTRO_IDS[$distro]} " == *" $word "* ]]; then
+            printf '%s' "$distro"
             return 0
         fi
     done
@@ -195,8 +167,12 @@ run_for_dir() {
 parse_args() {
     while (($# > 0)); do
         case "$1" in
-            --build)
-                MODE=build
+            --git)
+                MODE=git
+                shift
+                ;;
+            -y | --yes)
+                ASSUME_YES=1
                 shift
                 ;;
             --prefix)
@@ -225,27 +201,32 @@ require_normal_user() {
 }
 
 select_distro() {
-    if ! detect_distro; then
-        DISTRO=other
-        announce "Distro: $OS_ID (no install/ folder, checking libraries)"
-        return 0
+    detect_distro || DISTRO=other
+    announce "Distro: $OS_ID ($DISTRO)"
+}
+
+enter_clone() {
+    cd "$CLONE_DIR"
+}
+
+install_debian_git_and_xmake() {
+    sudo apt-get install -y git || return 1
+    if [[ "$OS_ID" == ubuntu ]]; then
+        sudo apt-get install -y software-properties-common || return 1
+        sudo add-apt-repository -y ppa:xmake-io/xmake || return 1
     fi
-    announce "Distro: $OS_ID (install/$DISTRO)"
-    # shellcheck source=/dev/null
-    source "$INSTALL_DIR/$DISTRO/packages.sh"
+    sudo apt-get install -y xmake
 }
 
-enter_repo() {
-    cd "$REPO_DIR"
-}
-
-require_checkout() {
-    [[ -f "$REPO_DIR/xmake.lua" ]] || die "--build must run inside a linux-wallpaperengine checkout."
-}
-
-install_system_packages() {
-    announce "Installing packages ($DISTRO)"
-    install_packages
+# Installs git and xmake with the package manager of DISTRO. Fails for distros with no list here.
+install_git_and_xmake_packages() {
+    case "$DISTRO" in
+        arch) sudo pacman -S --needed --noconfirm git xmake ;;
+        debian) install_debian_git_and_xmake ;;
+        fedora) sudo dnf install -y git xmake ;;
+        opensuse) sudo zypper --non-interactive install git xmake ;;
+        *) return 1 ;;
+    esac
 }
 
 install_xmake_official() {
@@ -254,34 +235,42 @@ install_xmake_official() {
     export PATH="$LOCAL_BIN:$PATH"
 }
 
-ensure_xmake() {
-    announce "Checking xmake"
-    if command -v xmake >/dev/null; then
-        return 0
+ensure_git_and_xmake() {
+    announce "Checking git and xmake"
+    if ! command -v git >/dev/null || ! command -v xmake >/dev/null; then
+        install_git_and_xmake_packages || printf 'Could not install git and xmake with the %s package manager.\n' "$DISTRO" >&2
     fi
-    if ! install_xmake; then
-        printf 'Could not install xmake from the %s repositories.\n' "$DISTRO"
-    fi
+    command -v git >/dev/null || die "git is not installed. Install git, then run this again."
     if ! command -v xmake >/dev/null; then
         install_xmake_official
     fi
     command -v xmake >/dev/null || die "xmake is still not on PATH"
 }
 
-update_submodules() {
-    announce "Fetching submodules"
-    git submodule update --init
+clone_repo() {
+    CLONE_DIR="$TMP_DIR/linux-wallpaperengine"
+    announce "Cloning $GIT_REPO_URL ($GIT_REF)"
+    git clone --depth 1 --branch "$GIT_REF" --recurse-submodules --shallow-submodules "$GIT_REPO_URL" "$CLONE_DIR" || die "Could not clone $GIT_REPO_URL"
+}
+
+install_deps() {
+    local deps_args=()
+    if [[ -n "$ASSUME_YES" ]]; then
+        deps_args+=(--yes)
+    fi
+    announce "Checking libraries"
+    xmake deps -P "$CLONE_DIR" "${deps_args[@]}" || die "Missing libraries were not installed. See the list above."
 }
 
 build_project() {
     announce "Building (release)"
-    xmake f -P "$REPO_DIR" -m release -y
-    xmake build -P "$REPO_DIR"
+    xmake f -P "$CLONE_DIR" -m release -y
+    xmake build -P "$CLONE_DIR"
 }
 
 install_project() {
     announce "Installing to $PREFIX"
-    xmake install -P "$REPO_DIR" --admin -o "$PREFIX"
+    xmake install -P "$CLONE_DIR" --admin -o "$PREFIX"
 }
 
 print_run_hint() {
@@ -305,7 +294,7 @@ find_release_urls() {
     RELEASE_JSON="$(fetch_release_json)"
     TARBALL_URL="$(find_asset_url "linux-wallpaperengine-[^/]*-${RELEASE_ARCH}[.]tar[.]gz")"
     SUMS_URL="$(find_asset_url SHA256SUMS)"
-    [[ -n "$TARBALL_URL" && -n "$SUMS_URL" ]] || die "No release is published yet. Run with --build inside a linux-wallpaperengine checkout to build it from source."
+    [[ -n "$TARBALL_URL" && -n "$SUMS_URL" ]] || die "No release is published yet. Run with --git to build it from source."
 }
 
 make_temp_dir() {
@@ -452,13 +441,13 @@ install_release() {
     fi
 }
 
-install_from_checkout() {
-    require_checkout
+install_from_git() {
     select_distro
-    enter_repo
-    install_system_packages
-    ensure_xmake
-    update_submodules
+    ensure_git_and_xmake
+    make_temp_dir
+    clone_repo
+    enter_clone
+    install_deps
     build_project
     install_project
     print_next_steps
@@ -474,11 +463,9 @@ main() {
     require_normal_user
     case "$MODE" in
         "" | release) install_release ;;
-        build) install_from_checkout ;;
+        git) install_from_git ;;
     esac
     printf 'Total time: %ss\n' "$SECONDS"
 }
 
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-    main "$@"
-fi
+main "$@"
