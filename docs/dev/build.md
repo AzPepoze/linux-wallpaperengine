@@ -80,9 +80,6 @@ To check one library, put its name after `--exists`:
 pkg-config --exists vulkan && echo found
 ```
 
-
-
-
 If your distro has a Slang package that puts `slang-com-ptr.h` in the usual include folders, xmake uses it. If not, xmake builds Slang in step 4.
 
    </details>

@@ -59,8 +59,6 @@ local PACKAGES = {
 local FFMPEG_LIBS = {"libavcodec", "libavformat", "libavutil", "libswscale", "libswresample"}
 local FEDORA_FFMPEG = "ffmpeg-devel"
 local FEDORA_FFMPEG_FREE = "ffmpeg-free-devel"
-local FEDORA_FFMPEG_PREVIEW = FEDORA_FFMPEG .. "|" .. FEDORA_FFMPEG_FREE
-local FFMPEG_MAJOR_PLACEHOLDER = "<N>"
 local RPM_FUSION_URLS = {
     "https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-%s.noarch.rpm",
     "https://mirrors.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-%s.noarch.rpm",
@@ -269,13 +267,16 @@ local function printMissing(missing)
     print("Missing: " .. table.concat(missing, " "))
 end
 
--- The ffmpeg package shown before the prompt; openSUSE and Fedora pick the real one during install.
+-- The ffmpeg package shown before the prompt. Fedora may still switch to ffmpeg-devel if RPM Fusion gets enabled.
 local function previewFfmpeg(distro)
     if distro == "fedora" then
-        return FEDORA_FFMPEG_PREVIEW
+        if rpmFusionEnabled() then
+            return FEDORA_FFMPEG
+        end
+        return FEDORA_FFMPEG_FREE
     end
     if distro == "opensuse" then
-        return ffmpegPackages(FFMPEG_MAJOR_PLACEHOLDER)
+        return ffmpegPackages(latestFfmpegMajor())
     end
     return nil
 end

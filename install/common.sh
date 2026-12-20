@@ -54,19 +54,11 @@ require_command() {
 
 # Runs "$@" with the terminal as stdin when the script arrived on a pipe (curl | bash), so prompts reach the user.
 run_with_terminal_input() {
-    if [[ ! -t 0 && -r /dev/tty ]]; then
+    if [[ ! -t 0 ]] && { : </dev/tty; } 2>/dev/null; then
         "$@" </dev/tty
     else
         "$@"
     fi
-}
-
-# Asks a yes/no question on the terminal, so it also works under curl | bash. No answer counts as no.
-ask_yes_no() {
-    local answer=""
-    printf '%s' "$1" >&2
-    read -r answer </dev/tty || answer=""
-    [[ "$answer" == y || "$answer" == Y ]]
 }
 
 # True when the session is GNOME: XDG_CURRENT_DESKTOP lists a GNOME token, or GNOME_DESKTOP_SESSION_ID is set.
@@ -223,6 +215,8 @@ install_release_files() {
     copy_files "$bin_dir" "$RELEASE_ROOT"/bin/*
     run_for_dir "$bin_dir" chmod 755 "$bin_dir/linux-wallpaperengine" "$bin_dir/linux-wallpaperengine-webrender"
     copy_files "$lib_dir" "$RELEASE_ROOT"/lib/linux-wallpaperengine/*
+    copy_files "$PREFIX/share/linux-wallpaperengine/compositors/gnome/lwe-gnome@azpepoze" \
+        "$RELEASE_ROOT"/share/linux-wallpaperengine/compositors/gnome/lwe-gnome@azpepoze/*
 }
 
 check_main_libraries() {
