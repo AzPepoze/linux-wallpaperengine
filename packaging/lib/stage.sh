@@ -34,12 +34,12 @@ install_binaries() {
 
 install_desktop_files() {
     local stage="$1"
-    local notices="$NOTICES_FILE"
     install -Dm644 "$ASSETS_DIR/$APP_ID.desktop" "$stage/usr/share/applications/$APP_ID.desktop"
     install -Dm644 "$ASSETS_DIR/$APP_ID.png" "$stage/usr/share/icons/hicolor/512x512/apps/$APP_ID.png"
     install -Dm644 "$ASSETS_DIR/$APP_ID.metainfo.xml" "$stage/usr/share/metainfo/$APP_ID.metainfo.xml"
     install -Dm644 "$PROJECT_DIR/LICENSE" "$stage/usr/share/licenses/$PACKAGE_NAME/LICENSE"
-    install -Dm644 "$notices" "$stage/usr/share/licenses/$PACKAGE_NAME/THIRD_PARTY_NOTICES.md"
+    rm -rf "$stage/usr/share/licenses/$PACKAGE_NAME/THIRD_PARTY_NOTICES"
+    cp -r --no-preserve=mode,ownership "$NOTICES_DIR" "$stage/usr/share/licenses/$PACKAGE_NAME/"
 }
 
 main() {
@@ -47,7 +47,7 @@ main() {
     local stage
     mkdir -p "$1"
     stage="$(cd "$1" && pwd)"
-    [[ -f "$NOTICES_FILE" ]] || die "missing THIRD_PARTY_NOTICES.md (run packaging/licenses/collect-licenses.sh $NOTICES_FILE first)"
+    [[ -f "$NOTICES_DIR/README.md" ]] || die "missing THIRD_PARTY_NOTICES/ (run packaging/licenses/collect-licenses.sh $NOTICES_DIR first)"
     install_binaries "$stage"
     install_desktop_files "$stage"
     log "staged $stage/usr"

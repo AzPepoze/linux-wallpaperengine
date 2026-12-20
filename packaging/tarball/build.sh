@@ -7,7 +7,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../lib/lib.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/portable.sh"
 
 # Copies the portable tree: bin/, lib/linux-wallpaperengine/ (plugins), share/linux-wallpaperengine/ (GNOME extension),
-# LICENSE and THIRD_PARTY_NOTICES.md.
+# LICENSE and THIRD_PARTY_NOTICES/.
 build_tarball() {
     local version="$1" stage="$2" outdir="$3" work="$4"
     local top
