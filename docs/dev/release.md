@@ -6,7 +6,7 @@ For maintainers: what CI builds, what a release publishes, and how to cut one.
 
 ## What CI builds
 
-CI runs on every push to `dev` and on every pull request.
+Release builds run only when a `v*` tag is pushed. `release.yml` calls one workflow per package, `release-<job>.yml`.
 
 | Job | Container | Output |
 | --- | --- | --- |
@@ -16,17 +16,17 @@ CI runs on every push to `dev` and on every pull request.
 | `tarball` | Ubuntu 26.04 | `.tar.gz` (portable) |
 | `arch` | `archlinux:latest` | `.pkg.tar.zst` |
 
-Each build job is followed by a `verify-*` job. It installs the package in a clean container and runs `--version`.
+Each package workflow has a `build` job and a `verify` job. The `verify` job installs the package in a clean container and runs `--version`.
 
 ## Publish
 
-Publish runs only for a `v*` tag. The tag must be `v` plus the `VERSION` file, and its commit must be on `main`.
+Publish runs after every package workflow passes. The tag must be `v` plus the `VERSION` file, and its commit must be on `main`.
 
 | Step | What it does |
 | --- | --- |
 | Upload | Adds every package, the source tarball and `SHA256SUMS` to the GitHub release |
 | AppStream | Adds the release entry to the AppStream file on `dev` |
-| AUR | Pushes `linux-wallpaperengine-azpepoze-bin` and `linux-wallpaperengine-azpepoze-git` (needs the `AUR_SSH_PRIVATE_KEY` secret) |
+| AUR | Runs after publish, in `release-aur.yml`. Pushes `linux-wallpaperengine-azpepoze-bin` and `linux-wallpaperengine-azpepoze-git` (needs the `AUR_SSH_PRIVATE_KEY` secret) |
 
 ## How to cut a release
 

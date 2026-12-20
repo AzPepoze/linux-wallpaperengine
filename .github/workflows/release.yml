@@ -2,358 +2,34 @@ name: release
 
 on:
   push:
-    branches: [dev]
     tags: ['v*']
-  pull_request:
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: release-${{ github.ref }}
-  # A tag run is never cancelled: cancelling publish could leave a half-made release.
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
-
-env:
-  # Container jobs run as root, and xmake refuses to run as root without this.
-  XMAKE_ROOT: y
+  # Never cancelled: cancelling publish could leave a half-made release.
+  cancel-in-progress: false
 
 jobs:
   deb:
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    timeout-minutes: 90
-    steps:
-      - name: Install git
-        run: |
-          apt-get update
-          apt-get install -y git
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-          fetch-depth: 0
-      - name: Trust the checkout for git
-        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y \
-            build-essential pkg-config git cmake curl \
-            libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
-            libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev \
-            libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
-            libsystemd-dev libxrandr-dev qt6-webengine-dev \
-            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates fonts-dejavu-core
-      - uses: actions/cache@v6
-        with:
-          path: ~/.xmake/packages
-          key: xmake-packages-deb-ubuntu-26.04-${{ hashFiles('xmake/deps.lua') }}
-      - name: Configure
-        run: xmake f -P . -m release -y
-      - name: Build
-        run: xmake build -P .
-      - name: Unit tests
-        run: xmake test -P .
-      - name: Stage
-        run: packaging/shared/lib/stage.sh "$RUNNER_TEMP/stage"
-      - name: Package deb
-        run: |
-          VERSION="$(packaging/shared/lib/version.sh)"
-          mkdir -p dist
-          packaging/shared/lib/nfpm.sh deb "$VERSION" "$RUNNER_TEMP/stage" dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-deb
-          path: dist/
-          if-no-files-found: error
+    uses: ./.github/workflows/release-deb.yml
 
   rpm:
-    runs-on: ubuntu-latest
-    container: fedora:latest
-    timeout-minutes: 90
-    steps:
-      - name: Install git
-        run: dnf install -y git
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-          fetch-depth: 0
-      - name: Trust the checkout for git
-        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install build dependencies
-        run: |
-          dnf install -y \
-            gcc-c++ git pkgconf-pkg-config cmake curl \
-            vulkan-loader-devel libX11-devel libXcursor-devel libXi-devel \
-            libva-devel libdrm-devel wayland-devel wayland-protocols-devel libxkbcommon-devel \
-            systemd-devel libXrandr-devel qt6-qtwebengine-devel \
-            libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswscale-free-devel libswresample-free-devel \
-            cjson-devel lz4-devel \
-            xmake clang lld nasm unzip file desktop-file-utils appstream
-      - uses: actions/cache@v6
-        with:
-          path: ~/.xmake/packages
-          key: xmake-packages-rpm-fedora-latest-${{ hashFiles('xmake/deps.lua') }}
-      - name: Configure
-        run: xmake f -P . -m release -y
-      - name: Build
-        run: xmake build -P .
-      - name: Stage
-        run: packaging/shared/lib/stage.sh "$RUNNER_TEMP/stage"
-      - name: Package rpm
-        run: |
-          VERSION="$(packaging/shared/lib/version.sh)"
-          mkdir -p dist
-          packaging/shared/lib/nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-rpm
-          path: dist/
-          if-no-files-found: error
+    uses: ./.github/workflows/release-rpm.yml
 
   appimage:
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    timeout-minutes: 90
-    steps:
-      - name: Install git
-        run: |
-          apt-get update
-          apt-get install -y git
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-          fetch-depth: 0
-      - name: Trust the checkout for git
-        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y \
-            build-essential pkg-config git cmake curl \
-            libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
-            libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
-            libsystemd-dev libxrandr-dev qt6-webengine-dev \
-            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates
-      - uses: actions/cache@v6
-        with:
-          path: ~/.xmake/packages
-          key: xmake-packages-appimage-ubuntu-26.04-${{ hashFiles('xmake/deps.lua') }}
-      - name: Configure
-        run: xmake f -P . -m release --portable=y -y
-      - name: Build
-        run: xmake build -P .
-      - name: Check FFmpeg license
-        run: packaging/shared/licenses/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
-      - name: Stage
-        run: packaging/shared/lib/stage.sh "$RUNNER_TEMP/stage"
-      - name: Package AppImage
-        run: |
-          VERSION="$(packaging/shared/lib/version.sh)"
-          mkdir -p dist
-          packaging/appimage/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-appimage
-          path: dist/
-          if-no-files-found: error
+    uses: ./.github/workflows/release-appimage.yml
 
   tarball:
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    timeout-minutes: 90
-    steps:
-      - name: Install git
-        run: |
-          apt-get update
-          apt-get install -y git
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-          fetch-depth: 0
-      - name: Trust the checkout for git
-        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y \
-            build-essential pkg-config git cmake curl \
-            libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
-            libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
-            libsystemd-dev libxrandr-dev qt6-webengine-dev \
-            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates
-      - uses: actions/cache@v6
-        with:
-          path: ~/.xmake/packages
-          key: xmake-packages-tarball-ubuntu-26.04-${{ hashFiles('xmake/deps.lua') }}
-      - name: Configure
-        run: xmake f -P . -m release --portable=y -y
-      - name: Build
-        run: xmake build -P .
-      - name: Check FFmpeg license
-        run: packaging/shared/licenses/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
-      - name: Stage
-        run: packaging/shared/lib/stage.sh "$RUNNER_TEMP/stage"
-      - name: Package tar.gz
-        run: |
-          VERSION="$(packaging/shared/lib/version.sh)"
-          mkdir -p dist
-          packaging/tarball/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-tarball
-          path: dist/
-          if-no-files-found: error
+    uses: ./.github/workflows/release-tarball.yml
 
   arch:
-    runs-on: ubuntu-latest
-    container: archlinux:latest
-    timeout-minutes: 90
-    steps:
-      - name: Install git
-        run: pacman -Sy --noconfirm git
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-          fetch-depth: 0
-      - name: Install build dependencies
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --needed --noconfirm \
-            base-devel xmake gcc pkgconf git cmake \
-            vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
-            wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
-            clang lld nasm unzip file desktop-file-utils appstream
-      - name: Create build user
-        # makepkg refuses to run as root.
-        run: |
-          useradd -m builder
-          chown -R builder "$GITHUB_WORKSPACE"
-      - uses: actions/cache@v6
-        with:
-          path: /home/builder/.xmake/packages
-          key: xmake-packages-arch-archlinux-latest-${{ hashFiles('xmake/deps.lua') }}
-      - name: Give the build user its xmake cache
-        # The cache step creates nothing on a cache miss, so the directory is made here first.
-        run: |
-          install -d -o builder -g builder /home/builder/.xmake
-          chown -R builder /home/builder/.xmake
-      - name: Build package with makepkg
-        run: runuser -u builder -- bash -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --noconfirm --force"
-      - name: Collect package
-        run: |
-          mkdir -p dist
-          mv packaging/arch/*.pkg.tar.zst dist/
-      - uses: actions/upload-artifact@v7
-        with:
-          name: release-arch
-          path: dist/
-          if-no-files-found: error
-
-  verify-deb:
-    needs: deb
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    env:
-      DEBIAN_FRONTEND: noninteractive
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-deb
-          path: dist
-      - name: Install the deb
-        run: |
-          apt-get update
-          apt-get install -y ./dist/*.deb
-      - name: Run --version
-        run: linux-wallpaperengine --version
-
-  verify-rpm:
-    needs: rpm
-    runs-on: ubuntu-latest
-    container: fedora:latest
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-rpm
-          path: dist
-      - name: Install the rpm
-        run: dnf install -y ./dist/*.rpm
-      - name: Run --version
-        run: linux-wallpaperengine --version
-
-  verify-arch:
-    needs: arch
-    runs-on: ubuntu-latest
-    container: archlinux:latest
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-arch
-          path: dist
-      - name: Install the package
-        run: |
-          pacman -Syu --noconfirm
-          pacman -U --noconfirm ./dist/*.pkg.tar.zst
-      - name: Run --version
-        run: linux-wallpaperengine --version
-
-  verify-appimage:
-    needs: appimage
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    env:
-      DEBIAN_FRONTEND: noninteractive
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-appimage
-          path: dist
-      - name: Install the runtime libraries
-        # The portable build has FFmpeg, cJSON and lz4 inside, so only the system libraries are needed.
-        run: |
-          apt-get update
-          apt-get install -y \
-            libvulkan1 libx11-6 libxcursor1 libxi6 libxrandr2 \
-            libva2 libva-drm2 libva-x11-2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
-      - name: Run the AppImage
-        run: |
-          chmod +x dist/*.AppImage
-          dist/*.AppImage --appimage-extract-and-run --version
-
-  verify-tarball:
-    needs: tarball
-    runs-on: ubuntu-latest
-    container: ubuntu:26.04
-    env:
-      DEBIAN_FRONTEND: noninteractive
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: release-tarball
-          path: dist
-      - name: Install the runtime libraries
-        # The portable build has FFmpeg, cJSON and lz4 inside, so only the system libraries are needed.
-        run: |
-          apt-get update
-          apt-get install -y \
-            libvulkan1 libx11-6 libxcursor1 libxi6 libxrandr2 \
-            libva2 libva-drm2 libva-x11-2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
-      - name: Run the tar.gz
-        run: |
-          mkdir -p "$RUNNER_TEMP/tarball"
-          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/tarball"
-          "$RUNNER_TEMP"/tarball/*/bin/linux-wallpaperengine --version
-
+    uses: ./.github/workflows/release-arch.yml
 
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [deb, rpm, appimage, tarball, arch, verify-deb, verify-rpm, verify-arch, verify-appimage, verify-tarball]
+    needs: [deb, rpm, appimage, tarball, arch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -427,26 +103,8 @@ jobs:
           fi
           git commit -m "chore: add appstream release $VERSION"
           git push origin HEAD:dev
-      - name: Render AUR packages
-        run: |
-          sha="$(sha256sum "$RUNNER_TEMP/dist/linux-wallpaperengine-$VERSION-x86_64.tar.gz" | cut -d' ' -f1)"
-          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-bin "$VERSION" "$sha" "$RUNNER_TEMP/aur/bin"
-          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-git "$VERSION" "$sha" "$RUNNER_TEMP/aur/git"
-      - name: Publish linux-wallpaperengine-azpepoze-bin to AUR
-        uses: KSXGitHub/github-actions-deploy-aur@v4
-        with:
-          pkgname: linux-wallpaperengine-azpepoze-bin
-          asset_dir: ${{ runner.temp }}/aur/bin
-          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-          commit_username: "github-actions[bot]"
-          commit_email: "41898282+github-actions[bot]@users.noreply.github.com"
-          commit_message: "Update to ${{ env.VERSION }}"
-      - name: Publish linux-wallpaperengine-azpepoze-git to AUR
-        uses: KSXGitHub/github-actions-deploy-aur@v4
-        with:
-          pkgname: linux-wallpaperengine-azpepoze-git
-          asset_dir: ${{ runner.temp }}/aur/git
-          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
-          commit_username: "github-actions[bot]"
-          commit_email: "41898282+github-actions[bot]@users.noreply.github.com"
-          commit_message: "Update to ${{ env.VERSION }}"
+
+  aur:
+    needs: publish
+    uses: ./.github/workflows/release-aur.yml
+    secrets: inherit
