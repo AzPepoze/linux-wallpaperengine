@@ -4,21 +4,17 @@ For anyone who has installed Linux Wallpaper Engine and wants to show wallpapers
 
 Back to the [README](../../README.md).
 
-## Start a wallpaper
+## Start and stop
 
 ```bash
 linux-wallpaperengine /path/to/wallpaper [OPTIONS]
 ```
 
-Stop the wallpaper with Ctrl+C in the terminal.
+- The wallpaper path can come before or after the options.
+- Stop the wallpaper with Ctrl+C in the terminal.
+- `-h` / `--help` prints every option.
 
-### In a normal window
-
-```bash
-linux-wallpaperengine /path/to/wallpaper
-```
-
-### As the desktop background
+### On the desktop background
 
 `-r` picks the screen. This example uses the screen `DP-4`:
 
@@ -32,7 +28,28 @@ Replace `DP-4` with the name of your screen. To list the names:
 linux-wallpaperengine --list-outputs
 ```
 
-### Without sound
+How `-r` draws depends on your desktop:
+
+| Desktop | How it draws |
+| --- | --- |
+| Wayland | The layer-shell feature |
+| X11 | The X11 desktop feature |
+| GNOME | The GNOME Shell extension window (see [GNOME](../desktops/gnome.md)) |
+| None of these works | A normal window |
+
+See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
+
+### In a window
+
+Leave out `-r`:
+
+```bash
+linux-wallpaperengine /path/to/wallpaper
+```
+
+## Everyday tasks
+
+### Mute the sound
 
 Add `-s`:
 
@@ -40,304 +57,217 @@ Add `-s`:
 linux-wallpaperengine /path/to/wallpaper -s
 ```
 
-### Change a setting
+> [!TIP]
+> Set `audio_device` in `config.json` to pick an output every time.
 
-Add `--set-property`:
+### Change a wallpaper setting
 
-```bash
-linux-wallpaperengine /path/to/wallpaper --set-property light=0
-```
+1. List the wallpaper's settings and their values:
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper -l
+   ```
+
+2. Set one with `--set-property`. Repeat it for more settings:
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper --set-property light=0
+   ```
+
+If the wallpaper is already running, most changes update it live. These reload it instead:
+
+- Turning bloom on or off
+- Turning the clear color on or off
+- Script source or animation changes
+- Combos, textures or settings added or removed
+
+For the full list of live settings, see [Features](../dev/features-detail.md).
 
 ### Switch to another wallpaper
 
-Run the new one. It uses the transition from `--transition` (default `fade`). See [Hand-off to a running wallpaper](#hand-off-to-a-running-wallpaper):
+Run the new one on the same screen:
 
 ```bash
-linux-wallpaperengine /path/to/other-wallpaper
+linux-wallpaperengine /path/to/other-wallpaper -r DP-4
 ```
 
-## Mouse position
+The running wallpaper takes over the change, and the new command exits.
 
-Some wallpapers react to the mouse. The `--pointer` option sets where the program reads the mouse position from.
+| What changes | What happens |
+| --- | --- |
+| Wallpaper | Plays the `--transition` effect |
+| Setting values | Update live when possible, otherwise the scene reloads |
+| Audio, frame cap, visualizer | Update live |
+| Audio output device | Reloads, so sounds play on the new output |
 
-`auto` (the default) tries these sources in order. It uses the first one that works:
+`--transition` picks the effect:
 
-| Order | Source | Accuracy | When it is used |
+| Value | Effect |
+| --- | --- |
+| `fade` (default) | Crossfade |
+| `none` | Cuts straight over |
+| `random` | Picks one effect per switch |
+| a name | One effect; `--list-transitions` prints the names |
+
+> [!NOTE]
+> Effects use the original transition shaders from your Wallpaper Engine install. If they are missing, the built-in fade is used.
+
+To start a second, separate wallpaper instead, add `--no-control`.
+
+### Follow the mouse
+
+Some wallpapers react to the mouse. `--pointer` sets where the mouse position comes from. `auto` (the default) tries these in order and uses the first that works:
+
+| Order | Value | Accuracy | When it works |
 | --- | --- | --- | --- |
-| 1 | X11 (`x11`) | Exact | On an X11 session. Reads the real cursor, anywhere on the desktop |
-| 2 | Hyprland (`hyprland`) | Exact | On Hyprland. Reads the real cursor, anywhere on the desktop |
-| 3 | Wallpaper surface (`surface`) | Exact | Only when the cursor is over the wallpaper, and no source above works |
-| 4 | Mouse motion (`evdev`) | Estimate | Last resort. Follows mouse movement from `/dev/input`, and can drift |
-
-To pick one source, give its name (`x11`, `hyprland`, `surface` or `evdev`) to `--pointer`. If that source does not work, the program moves down the list and logs a warning.
+| 1 | `x11` | Exact | On an X11 session, anywhere on the desktop |
+| 2 | `hyprland` | Exact | On Hyprland, anywhere on the desktop |
+| 3 | `surface` | Exact | Only while the mouse is over the wallpaper |
+| 4 | `evdev` | Estimate | Reads mouse movement from `/dev/input`, and can drift |
 
 ```bash
 linux-wallpaperengine /path/to/wallpaper --pointer hyprland
 ```
 
-To let the program read the mouse movement (source 4 and the `auto` fallback), follow [Mouse access](../install/mouse-access.md).
+- If the value you pick does not work, the program moves down the list and logs a warning.
+- An invalid value warns and uses `auto`.
+- `evdev` needs [Mouse access](../install/mouse-access.md).
 
-## Options
+## All options
 
-Command-line flags override `config.json`. The wallpaper path can come first or last. `-h` / `--help` prints the same list from the binary.
+Options on the command line win over `config.json`. The **Config key** column names the same setting in `config.json`.
 
-### Command-line options
+### Screen and window
 
-#### Wallpaper
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `-r`, `--screen-root` | `<output>` | — | `screen_root` | Draw on this screen as the desktop background |
+| `--list-outputs` | | | | Print the screen names, then exit |
+| `--backend` | `auto\|layer-shell\|gnome\|window` | auto | `backend` | Pick how the background is drawn. `--gnome` is the same as `--backend gnome` |
+| `--layer` | `background\|bottom\|top\|overlay` | background | `layer` | Which layer to draw on. An invalid value warns and uses `background` |
+| `--window` | `<XxYxWxH>` | 1280x720 | | Window size. The X,Y position is not applied. Ignored with `-r` or `--layer` |
+| `--install-gnome-support` | | | | Install or update the GNOME Shell extension even when GNOME is not detected. Log out and back in afterwards. See [GNOME](../desktops/gnome.md) |
 
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--assets-dir` | `<path>` | auto | Wallpaper Engine install root or its `assets/` folder |
-| `--pkg` | `<path>` | — | Treat the path as a package |
-| `--extract-only` | | off | Extract the package and exit |
-| `--extract-dir` | `<path>` | — | Where to extract, with `--extract-only` |
-| `--set-property` | `<name=value>` | — | Set a wallpaper property; repeatable |
-| `-l`, `--list-properties` | | off | Print the wallpaper's properties and their values, then exit |
+### Picture
 
-#### Graphics
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `-f`, `--fps` | `<n>` | 0 | `fps_limit` | Frame-rate cap. `0` follows the display |
+| `--scaling` | `default\|fit\|fill\|stretch` | fit | `scaling_mode` | `fit` letterboxes, `fill` crops, `stretch` ignores the aspect ratio |
+| `--cover` | | off | | Force cover scaling |
+| `--antialias` | `off\|fxaa\|smaa\|msaa2\|msaa4\|msaa8` | off | `antialias` | Edge smoothing. `fxaa` and `smaa` are filters after drawing. `msaa*` falls back to off if the GPU does not support the count |
+| `--resolution` | `auto\|native\|WxH` | auto | `resolution` | Render size of effects, puppets and models. `auto` follows the screen, `native` uses the size the artist made, `WxH` acts as if the screen were that size (`--effect-resolution` also works) |
+| `--downscale` | see below | auto | `downscale` | How textures are drawn when shown smaller than their size |
+| `--intro-zoom` | `<factor>` | 1.0 | | Start zoomed in and ease to 1.0. `1.0` is off |
+| `--intro-duration` | `<seconds>` | 4 | | Length of the start zoom |
+| `--gpu` | `<id>` | auto | | Pick a GPU by index or name |
+| `--list-gpus` | | | | List GPUs, then exit |
+| `--video-ram` | | off | | Load videos into RAM instead of streaming them |
 
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--gpu` | `<id>` | auto | Pick a GPU by index or name |
-| `--list-gpus` | | off | List GPUs and exit |
-| `-f`, `--fps` | `<n>` | display rate | Frame-rate cap; `0` follows the display |
-| `--scaling` | `default\|fit\|fill\|stretch` | fit | `fill` crops, `fit` letterboxes, `stretch` ignores aspect ratio |
-| `--intro-zoom` | `<factor>` | 1.0 | Startup zoom. The view eases from this zoom to 1.0. `1.0` is off |
-| `--intro-duration` | `<seconds>` | 4 | Length of the startup zoom |
-| `--cover` | | off | Force cover scaling |
-| `--clamp`, `--clamping` | `<mode>` | ignored | Accepted, does nothing |
-| `--video-ram` | | off | Load video into RAM instead of streaming |
-| `--performance-profile` | | off | Log frame timing after a 5-second warmup |
-| `--resolution` | `auto\|native\|WxH` | auto | Render size of effect chains, puppets and models. `auto` follows the output size. `native` uses the authored size. `WxH` sizes them as if the output were that size (for example `3840x2160`). `--effect-resolution` still works |
-| `--downscale` | `off\|auto\|mipmap\|aniso\|box\|lanczos` | auto | How textures are sampled when drawn smaller than their size. See the table below |
-| `--antialias` | `off\|fxaa\|smaa\|msaa2\|msaa4\|msaa8` | off | Edge smoothing. `fxaa` and `smaa` are post filters. `msaa2`, `msaa4` and `msaa8` multisample the scene, and fall back to off if the GPU does not support the count |
-| `--script-profile` | | off | Log the slowest scripts every 10 seconds |
-
-#### Downscale
+`--downscale` values:
 
 | Value | What it does | Memory |
 | --- | --- | --- |
-| `off` | Draws the full-size texture with no mip levels, so shrunk art shows stair-steps | Full size |
-| `auto` (default) | Uses the mip levels for textures larger than the output, and skips the rest | Full size, plus the smaller levels for large textures |
-| `mipmap` | Uses smaller levels stored in the file, or makes them, to reduce shimmer | Full size, plus the smaller levels |
-| `aniso` | Same as `mipmap`, with 8x anisotropic filtering at angles | Same as `mipmap` |
-| `box` | Shrinks RGBA8 textures once to fit the output, with a box filter | Smaller |
-| `lanczos` | Same as `box`, with a sharper Lanczos filter | Smaller |
+| `off` | Full-size texture; shrunk art shows stair-steps | Full size |
+| `auto` (default) | `mipmap` for textures larger than the screen, nothing for the rest | Full size, plus smaller levels for large textures |
+| `mipmap` | Uses smaller copies of each texture to reduce shimmer | Full size, plus smaller levels |
+| `aniso` | `mipmap` plus 8x anisotropic filtering at angles | Same as `mipmap` |
+| `box` | Shrinks textures once to fit the screen | Smaller |
+| `lanczos` | `box` with a sharper filter | Smaller |
 
 > [!NOTE]
-> `box` and `lanczos` only shrink RGBA8 textures. Other formats stay full size.
+> `box` and `lanczos` only shrink RGBA8 textures; other formats stay full size. When the screen size changes, the wallpaper reloads so the shrunk textures match.
+
+### Sound
+
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `-s`, `--silent`, `--mute`, `--no-audio` | | off | | Mute. The visualizer keeps working |
+| `--volume` | `0`-`100` | 100 | `volume` | Volume |
+| `--audio-device` | `<name>` | system output | `audio_device` | Output to play on. Part of the name is enough. `default` means the system output |
+| `--list-audio-devices` | | | | List outputs, then exit |
+| `--no-audio-processing` | | off | | Stop reading the sound for the visualizer. The visualizer stays at zero and uses less CPU. Sound still plays |
+
+### Mouse
+
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `--pointer` | `auto\|x11\|hyprland\|surface\|evdev` | auto | `pointer` | Where the mouse position comes from (see [Follow the mouse](#follow-the-mouse)) |
+| `--disable-mouse` | | off | | Ignore the mouse. Parallax rests at the centre |
+| `--disable-parallax` | | off | | Turn off camera parallax |
+
+### Switching
+
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `--transition` | `<name>\|none\|random` | fade | `transition` | Switch effect. The config key also takes a number `0`-`26` |
+| `--transition-duration` | `<ms>` | 1000 | `transition_duration_ms` | Length of the switch |
+| `--transition-mode` | `freeze\|continue` | freeze | `transition_mode` | Whether the old wallpaper stops or keeps playing during the switch |
+| `--list-transitions` | | | | Print the effect names, then exit |
+| `--no-control` | | off | | Start a separate wallpaper instead of handing off to the running one |
+
+### Wallpaper files
+
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `--assets-dir` | `<path>` | auto | | Wallpaper Engine install folder, or its `assets/` folder |
+| `-l`, `--list-properties` | | | | Print the wallpaper's settings and values, then exit |
+| `--set-property` | `<name=value>` | — | | Set a wallpaper setting. Repeatable |
+| `--pkg` | `<path>` | — | | Treat the path as a package |
+| `--extract-only` | | off | | Extract the package, then exit |
+| `--extract-dir` | `<path>` | — | | Where `--extract-only` extracts to |
+
+### Web wallpapers
+
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `--web-transport` | `auto\|dma-buf\|off-screen\|snapshot` | auto | `web_transport` | How frames get from the web page to the screen |
+| `--no-web-devtools` | | off | | Turn off the local debug server |
+| `--web-devtools-port` | `<port>` | 9222 | `web_devtools_port` | DevTools port |
+| `--web-devtools-browser` | `<cmd>` | xdg-open | `web_devtools_browser` | Browser that opens DevTools |
+
+### Info and logs
+
+| Option | Value | Default | Config key | What it does |
+| --- | --- | --- | --- | --- |
+| `-V`, `--version` | | | | Print the version, then exit |
+| `--whoareyou` | | | | Print the engine identity as one JSON line, then exit |
+| `--config` | `<path>` | — | | Read this `config.json` instead of searching for one |
+| `--log-level` | `debug\|info\|warn\|error` | info (debug in debug builds) | `log_level` | Lowest log level to print |
+| `-q`, `--quiet` | | off | | Print only errors. Wins over `--log-level` |
 
 > [!NOTE]
-> When the output size changes, the wallpaper reloads so the shrunk textures match it.
+> The options that print and exit (`--version`, `--whoareyou`, `--list-*`) print only their result. Logs are limited to errors while they run.
 
-#### Display
+## Config file
 
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `-r`, `--screen-root` | `<output>` | — | Draw on this output (for example `DP-4`) |
-| `--window` | `<XxYxWxH>` | 1280x720 | Windowed mode at this size. The X,Y position is not applied. Ignored with `-r` or `--layer` |
-| `--layer` | `background\|bottom\|top\|overlay` | background | Which layer to draw on. An invalid value warns and uses `background` |
-| `--backend` | `auto\|layer-shell\|gnome\|window` | auto | Pick the desktop backend. `gnome` opens a fullscreen window for the GNOME Shell extension (needs the GNOME Shell extension, which the program installs by itself; see [GNOME](../desktops/gnome.md)). `--gnome` is the same as `--backend gnome` |
-| `--install-gnome-support` | | off | Install or update the GNOME Shell extension even when GNOME is not detected. On GNOME the program does this by itself. Log out and log back in afterwards. See [GNOME](../desktops/gnome.md) |
-| `--list-outputs` | | off | Print the output names that `-r` accepts, then exit |
+- The program reads `config.json` from the folder you run it in, or from one of its parents.
+- `--config` names a file to read instead.
+- `config.example.json` is a template. Every key is optional.
+- With `--log-level debug`, each option is logged at start, with where it came from: `OPTIONS backend=gnome (cli)`. The source is `cli`, `config` or `default`.
 
-On Wayland, `-r` uses the layer-shell feature. On X11, it uses the X11 desktop feature. On GNOME, `-r` falls back to the GNOME extension window. If none of these works, the wallpaper runs in a normal window. See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
-
-#### Pointer
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--pointer` | `auto\|x11\|hyprland\|surface\|evdev` | auto | Where the mouse position comes from |
-| `--disable-mouse` | | off | The wallpaper ignores the mouse. Parallax then rests at the centre |
-| `--disable-parallax` | | off | Turn off camera parallax |
-
-- `auto` (default): tries these in order and uses the first that works: `x11`, `hyprland`, `surface`, `evdev`.
-- `x11`: the real cursor position on an X11 session.
-- `hyprland`: the real cursor position on Hyprland.
-- `surface`: the real position while the mouse is over the wallpaper.
-- `evdev`: mouse movement from `/dev/input`. An estimate, and it can drift.
-
-If the source you pick does not work, the program moves down the same list and logs a warning. An invalid `--pointer` value warns and uses `auto`.
-
-#### Transition
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--transition` | `<name\|none\|random>` | fade | Transition shader |
-| `--transition-duration` | `<ms>` | 1000 | Transition length |
-| `--transition-mode` | `freeze\|continue` | freeze | What the old wallpaper does during the transition |
-| `--list-transitions` | | off | Print the transition names, then exit |
-
-#### Control
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--no-control` | | off | Don't hand off to a running wallpaper, and don't open a control socket |
-
-#### Audio
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--no-audio` | | off | Mute the output. The visualizer keeps working |
-| `-s`, `--silent`, `--mute` | | off | Same as `--no-audio` |
-| `--volume` | `<n>` | 100 | Volume, 0-100 |
-| `--audio-device` | `<name>` | system output | Output to play on. Part of the name is enough. `default` means system output |
-| `--no-audio-processing` | | off | Stop the spectrum capture. The visualizer stays at zero and uses less CPU |
-| `--list-audio-devices` | | | List output devices and exit |
-
-> [!NOTE]
-> `--no-audio-processing` only affects the visualizer. Sound still plays.
-
-> [!TIP]
-> Set `audio_device` in `config.json` to pick an output every time.
-
-#### Web
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--web-transport` | `auto\|dma-buf\|off-screen\|snapshot` | auto | Frame transport |
-| `--no-web-devtools` | | off | Turn off the local debug server |
-| `--web-devtools-port` | `<port>` | 9222 | DevTools port |
-| `--web-devtools-browser` | `<cmd>` | xdg-open | Browser for DevTools |
-
-#### Info
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `-V`, `--version` | | — | Print the version, then exit |
-| `--whoareyou` | | — | Print the engine identity as one JSON line, then exit |
-| `--config` | `<path>` | — | Read this `config.json` instead of searching for one |
-| `--log-level` | `debug\|info\|warn\|error` | debug in debug builds, else info | Lowest level to print |
-| `-q`, `--quiet` | | off | Print only errors. Same as `--log-level error` and wins over it |
-
-> [!NOTE]
-> `--version`, `--whoareyou`, `--list-outputs`, `--list-transitions` and `--list-properties` print only their result on stdout. Logs are limited to errors while they run.
-
-#### Particles
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--particle-debug`, `--particle-debug-bounds` | | off | Draw particle bounds |
-| `--particle-debug-velocity` | | off | Draw particle velocity |
-| `--particle-debug-velocity-scale` | `<f>` | 0.05 | Velocity arrow length |
-| `--particle-debug-max-particles` | `<n>` | 128 | Max particles drawn |
-
-#### Capture
-
-Take pictures of a wallpaper at chosen times, without a window. See [Capture](capture.md) for examples and the output files.
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--capture` | `<times>` | | Shots at these scene times in seconds, e.g. `0.2,1,3` |
-| `--capture-every` | `<s\|frame>` | | Repeat a shot every `s` seconds, or every frame |
-| `--capture-from` | `<s>` | 0 | Start of the repeat |
-| `--capture-until` | `<s>` | | Stop the repeat at this scene time |
-| `--capture-limit` | `<n>` | 100 | Most shots. The run exits when reached |
-| `--capture-dir` | `<dir>` | `./captures/<wallpaper>` | Output folder |
-| `--capture-size` | `<WxH>` | 1920x1080 | Picture size |
-| `--capture-fps` | `<n>` | 60 | Fixed time step of the scene |
-| `--capture-dump` | | off | Also save a diagnostics folder for each shot. Debug builds only |
-| `--screenshot` | `<path>` | | Take one shot and write it to this exact file |
-| `--screenshot-delay` | `<s>` | 0 | Scene time of the `--screenshot` shot |
-
-> [!NOTE]
-> Any `--capture` option makes the run headless. It has no window, no audio, no UI and no control socket.
-
-#### Debug builds only
-
-| Option | Value | Default | What it does |
-| --- | --- | --- | --- |
-| `--layer-size` | `<WxH>` | — | Small test rectangle, e.g. `320x180` |
-| `--layer-anchor` | `<edges>` | — | Where the small rectangle sits, e.g. `top-left` |
-| `--toggle-debug-ui` | | off | Show or hide the debug panel of the running wallpaper on this output |
-| `--disable-effects` | `<pattern>` | — | Turn off effects matching a name (`*/all` = all) |
-| `--disable-particles` | | off | Turn off particles |
-| `--disable-bloom` | | off | Turn off bloom |
-| `--sandbox` | | off | Run the effect sandbox |
-| `--no-ui` | | off | Start without the debug UI |
-
-### Config file
-
-The engine reads `config.json` from the working directory or one of its parents. `--config` names a file to read instead. `config.example.json` is a template. Every key is optional. With `--log-level debug`, each resolved option is logged at startup as `OPTIONS <key>=<value> (<source>)`, where the source is `cli`, `config` or `default` (for example `OPTIONS backend=gnome (cli)`).
+Most keys match an option; see the **Config key** column above. These keys have no option:
 
 | Key | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `engine_path` | `<path>` | auto | Wallpaper Engine install root |
+| `engine_path` | `<path>` | auto | Wallpaper Engine install folder |
 | `default_wallpaper` | `<path>` | — | Wallpaper to open when none is given (`wallpaper_path` also works) |
-| `scaling_mode` | `default\|fit\|fill\|stretch` | fit | Same as `--scaling` |
-| `parallax_smoothing` | `<seconds>` | 0.1 | Parallax response time |
-| `parallax_scale` | `<factor>` | 50.0 | Particle parallax multiplier |
-| `transition` | `<name\|none\|random>` | fade | Transition shader (also `0`-`26`) |
-| `transition_duration_ms` | `<ms>` | 1000 | Transition length |
-| `transition_mode` | `freeze\|continue` | freeze | What the old wallpaper does during the transition |
-| `web_transport` | `auto\|dma-buf\|off-screen\|snapshot` | auto | Web frame transport |
-| `web_devtools_port` | `<port>` | 9222 | DevTools port |
-| `web_devtools_browser` | `<cmd>` | xdg-open | Browser for DevTools |
-| `audio_device` | `<name>` | system output | Same as `--audio-device` |
-| `volume` | `<n>` | 100 | Same as `--volume` (0-100) |
-| `log_level` | `debug\|info\|warn\|error` | debug in debug builds, else info | Same as `--log-level` |
-| `pointer` | `auto\|x11\|hyprland\|surface\|evdev` | auto | Same as `--pointer` |
-| `backend` | `auto\|layer-shell\|gnome\|window` | auto | Same as `--backend` |
-| `screen_root` | `<output>` | — | Same as `-r` / `--screen-root` |
-| `layer` | `background\|bottom\|top\|overlay` | background | Same as `--layer` |
-| `fps_limit` | `<n>` | 0 | Same as `-f` / `--fps`; `0` follows the display |
-| `resolution` | `auto\|native\|WxH` | auto | Same as `--resolution` |
-| `downscale` | `off\|auto\|mipmap\|aniso\|box\|lanczos` | auto | Same as `--downscale` |
-| `antialias` | `off\|fxaa\|smaa\|msaa2\|msaa4\|msaa8` | off | Same as `--antialias` |
+| `parallax_smoothing` | `<seconds>` | 0.1 | How fast parallax follows the mouse |
+| `parallax_scale` | `<factor>` | 50.0 | Particle parallax strength |
 
 ### Environment variables
 
 | Variable | What it does |
 | --- | --- |
-| `WALLPAPER_ENGINE_PATH` | Wallpaper Engine install root |
+| `WALLPAPER_ENGINE_PATH` | Wallpaper Engine install folder |
 | `DEFAULT_WALLPAPER_PATH` or `WALLPAPER_PATH` | Wallpaper to open when none is given |
 | `LWE_PLUGIN_DIR` | Extra folder to look for optional feature files in |
-
-## Ignored launcher options
-
-Options from the upstream launcher that this build does not support are accepted and logged as `ignoring unsupported option`. They never become the wallpaper path. The full list with status is in [Compatibility](compatibility.md).
-
-## Hand-off to a running wallpaper
-
-If a wallpaper is already running on the same output, a new launch hands the change to that running instance and exits.
-
-| Step | What happens |
-|---|---|
-| Switch wallpaper | Uses the `--transition` effect (default `fade`) |
-| Property values | Updates live when possible, otherwise reloads the scene |
-| Audio, frame cap, visualizer | Updates live |
-| Output device change | Reloads, so sounds play on the new output |
-
-### Transition modes
-
-| `--transition` | Effect |
-|---|---|
-| `fade` (default) | Crossfade |
-| `none` | Cuts straight over |
-| `random` | Picks one effect per switch |
-
-> [!NOTE]
-> Effects use the original transition shaders from your install. If they are missing, the built-in fade is used.
-
-### Property changes
-
-Most `--set-property` changes update the running scene. These reload it:
-
-| Change | Reloads the scene? |
-|---|---|
-| Turning bloom on or off | Yes |
-| Turning the clear color on or off | Yes |
-| Script source or animation changes | Yes |
-| Combos, textures, or settings added or removed | Yes |
-| Any other value change in the list above | No |
-
-For the full list of live settings, see [Features](../dev/features-detail.md).
-
-Pass `--no-control` to start a separate instance instead.
 
 ## More
 
 | I want to... | Read |
 | --- | --- |
+| Take screenshots without a window (`--capture`, `--screenshot`) | [Capture](capture.md) |
+| Debug and profiling options | [Development](../dev/development.md#debug-and-profiling-options) |
+| Options from the upstream launcher; they are accepted and ignored | [Compatibility](compatibility.md) |
 | Let wallpapers follow the mouse everywhere | [Mouse access](../install/mouse-access.md) |
-| Take screenshots without a window | [Capture](capture.md) |
