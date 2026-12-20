@@ -84,6 +84,15 @@ require_command() {
     command -v "$1" >/dev/null || die "Install $1, then run this again."
 }
 
+# Runs "$@" with the terminal as stdin when the script arrived on a pipe (curl | bash), so prompts reach the user.
+run_with_terminal_input() {
+    if [[ ! -t 0 && -r /dev/tty ]]; then
+        "$@" </dev/tty
+    else
+        "$@"
+    fi
+}
+
 read_os_release_field() {
     local field="$1"
     (
@@ -210,6 +219,7 @@ enter_clone() {
 }
 
 install_debian_git_and_xmake() {
+    sudo apt-get update || return 1
     sudo apt-get install -y git || return 1
     if [[ "$OS_ID" == ubuntu ]]; then
         sudo apt-get install -y software-properties-common || return 1
@@ -259,12 +269,12 @@ install_deps() {
         deps_args+=(--yes)
     fi
     announce "Checking libraries"
-    xmake deps -P "$CLONE_DIR" "${deps_args[@]}" || die "Missing libraries were not installed. See the list above."
+    run_with_terminal_input xmake deps -P "$CLONE_DIR" "${deps_args[@]}" || die "Missing libraries were not installed. See the list above."
 }
 
 build_project() {
     announce "Building (release)"
-    xmake f -P "$CLONE_DIR" -m release -y
+    run_with_terminal_input xmake f -P "$CLONE_DIR" -m release -y
     xmake build -P "$CLONE_DIR"
 }
 
