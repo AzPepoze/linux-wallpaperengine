@@ -31,6 +31,9 @@ target("linux-wallpaperengine")
     add_defines("LWE_LAYER_SHELL=" .. (has_config("layer_shell") and "1" or "0"))
     -- Plugins call back into the binary, so its host API symbols must be in the dynamic symbol table.
     add_ldflags("-rdynamic", {force = true})
+    -- The GNOME Shell extension is copied into the user's extensions folder at run time (gnome_extension.cpp).
+    add_installfiles("$(projectdir)/compositors/gnome/lwe-gnome@azpepoze/*",
+                     {prefixdir = "share/linux-wallpaperengine/compositors/gnome/lwe-gnome@azpepoze"})
 
     local web_helper_sources =
         "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp|wallpaper/web/web_local_server.cpp"
