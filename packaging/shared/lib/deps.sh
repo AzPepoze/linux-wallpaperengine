@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetches the bundled dependency sources listed in packaging/licenses/dependencies.tsv. Sourced after lib.sh.
+# Fetches the bundled dependency sources listed in packaging/shared/licenses/dependencies.tsv. Sourced after lib.sh.
 
 readonly DEPENDENCIES_FILE="$LICENSES_DIR/dependencies.tsv"
 readonly REPO_URL_PREFIX="repo:"

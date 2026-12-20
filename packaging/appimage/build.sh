@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Usage: packaging/appimage/build.sh <version> <stagedir> <outdir>
-# Writes linux-wallpaperengine-<version>-x86_64.AppImage from the staged tree of packaging/lib/stage.sh.
+# Writes linux-wallpaperengine-<version>-x86_64.AppImage from the staged tree of packaging/shared/lib/stage.sh.
 # Qt and the other system libraries are not bundled.
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/lib.sh"
-source "$(dirname "${BASH_SOURCE[0]}")/../lib/portable.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/lib/lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../shared/lib/portable.sh"
 
 readonly APPIMAGETOOL_VERSION="1.9.1"
 readonly APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"

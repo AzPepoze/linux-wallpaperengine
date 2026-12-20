@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: packaging/lib/stage.sh <stagedir>
+# Usage: packaging/shared/lib/stage.sh <stagedir>
 # Installs the built targets of the current xmake configuration into <stagedir>/usr, then adds the desktop
 # entry, icon, AppStream metadata and license files. Configure first (e.g. `xmake f -m release --portable=y -y`).
 set -euo pipefail
@@ -43,11 +43,11 @@ install_desktop_files() {
 }
 
 main() {
-    [[ $# -eq 1 ]] || die "usage: packaging/lib/stage.sh <stagedir>"
+    [[ $# -eq 1 ]] || die "usage: packaging/shared/lib/stage.sh <stagedir>"
     local stage
     mkdir -p "$1"
     stage="$(cd "$1" && pwd)"
-    [[ -f "$NOTICES_DIR/README.md" ]] || die "missing THIRD_PARTY_NOTICES/ (run packaging/licenses/collect-licenses.sh $NOTICES_DIR first)"
+    [[ -f "$NOTICES_DIR/README.md" ]] || die "missing THIRD_PARTY_NOTICES/ (run packaging/shared/licenses/collect-licenses.sh $NOTICES_DIR first)"
     install_binaries "$stage"
     install_desktop_files "$stage"
     log "staged $stage/usr"

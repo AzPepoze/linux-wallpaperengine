@@ -2,10 +2,11 @@
 # Shared helpers for the packaging scripts. Sourced, never run directly.
 
 readonly LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly PACKAGING_DIR="$(cd "$LIB_DIR/.." && pwd)"
+readonly SHARED_DIR="$(cd "$LIB_DIR/.." && pwd)"
+readonly PACKAGING_DIR="$(cd "$SHARED_DIR/.." && pwd)"
 readonly PROJECT_DIR="$(cd "$PACKAGING_DIR/.." && pwd)"
-readonly ASSETS_DIR="$PACKAGING_DIR/assets"
-readonly LICENSES_DIR="$PACKAGING_DIR/licenses"
+readonly ASSETS_DIR="$SHARED_DIR/assets"
+readonly LICENSES_DIR="$SHARED_DIR/licenses"
 readonly NOTICES_DIR="$PROJECT_DIR/THIRD_PARTY_NOTICES"
 readonly PACKAGE_NAME="linux-wallpaperengine"
 readonly APP_ID="io.github.AzPepoze.linux-wallpaperengine"

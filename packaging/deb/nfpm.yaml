@@ -1,4 +1,4 @@
-# Read by packaging/lib/nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy.
+# Read by packaging/shared/lib/nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy.
 name: linux-wallpaperengine
 arch: amd64
 platform: linux
