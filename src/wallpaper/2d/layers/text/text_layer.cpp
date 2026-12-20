@@ -229,7 +229,8 @@ void TextLayer::update(float, EngineContext& ctx) {
         needs_rebuild_ = false;
         beginPreparation(ctx);
     }
-    tint[3] = std::clamp(config_.alpha, 0.0f, 1.0f) * evaluateImageAlpha(alpha_document, ctx.time);
+    if (!alpha_from_script)
+        tint[3] = std::clamp(config_.alpha, 0.0f, 1.0f) * evaluateImageAlpha(alpha_document, ctx.time);
     if (!is_fullscreen && render_active) renderEffectChain(ctx);
 }
 

@@ -86,11 +86,14 @@ class ImageLayer : public Layer {
     void setAlpha(float alpha) {
         tint[3] = alpha;
         alpha_script_value = alpha;
+        alpha_from_script = true;
     }
     // Changes the scene's base alpha; update() copies it into tint each frame unless a timeline or script drives alpha.
     void setBaseAlpha(float alpha) {
         alpha_document.alpha = alpha;
-        setAlpha(alpha);
+        tint[3] = alpha;
+        alpha_script_value = alpha;
+        alpha_from_script = false;
     }
     bool alpha_from_timeline = false;  // SceneAnimations writes tint[3]; the per-layer alpha curve is not evaluated
     bool cursor_solid = false;         // scene `solid`: receives cursor events (not the plain-colour solid layer)
@@ -337,6 +340,7 @@ class ImageLayer : public Layer {
     std::unique_ptr<SceneScript> alpha_script;
     double alpha_script_value = 1.0;
     bool alpha_script_started = false;  // init() runs on the first update, once the whole scene exists
+    bool alpha_from_script = false;     // Direct thisLayer.alpha writes persist across image updates.
 
    private:
     wallpaper_engine::MdlModel puppet;

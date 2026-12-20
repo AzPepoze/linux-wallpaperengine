@@ -59,7 +59,7 @@ void ImageLayer::update(float dt, EngineContext& ctx) {
         ScriptValue alpha = ScriptValue::makeNumber(input);
         if (alpha_script->updateValue(alpha)) alpha_script_value = alpha.number;
         tint[3] = std::clamp((float)alpha_script_value, 0.0f, 1.0f);
-    } else if (!alpha_from_timeline) {
+    } else if (!alpha_from_timeline && !alpha_from_script) {
         tint[3] = evaluateImageAlpha(alpha_document, ctx.time);
     }
     if (is_fullscreen || is_compose_region) return;
