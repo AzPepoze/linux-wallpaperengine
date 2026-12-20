@@ -341,6 +341,8 @@ class ImageLayer : public Layer {
     double alpha_script_value = 1.0;
     bool alpha_script_started = false;  // init() runs on the first update, once the whole scene exists
     bool alpha_from_script = false;     // Direct thisLayer.alpha writes persist across image updates.
+    void updateAlpha(EngineContext& ctx);
+    virtual float baseAlphaScale() const { return 1.0f; }
 
    private:
     wallpaper_engine::MdlModel puppet;

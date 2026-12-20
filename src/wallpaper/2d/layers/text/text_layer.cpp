@@ -140,8 +140,6 @@ bool TextLayer::propertyGetNumber(const std::string& name, double& out) const {
         out = config_.maxwidth;
     else if (name == "maxrows")
         out = config_.max_rows;
-    else if (name == "alpha")
-        out = config_.alpha;
     else if (name == "brightness")
         out = config_.brightness;
     else if (name == "backgroundbrightness")
@@ -229,8 +227,7 @@ void TextLayer::update(float, EngineContext& ctx) {
         needs_rebuild_ = false;
         beginPreparation(ctx);
     }
-    if (!alpha_from_script)
-        tint[3] = std::clamp(config_.alpha, 0.0f, 1.0f) * evaluateImageAlpha(alpha_document, ctx.time);
+    updateAlpha(ctx);
     if (!is_fullscreen && render_active) renderEffectChain(ctx);
 }
 
