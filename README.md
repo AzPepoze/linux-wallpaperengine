@@ -113,7 +113,8 @@ linux-wallpaperengine --list-outputs
 
 Stop the wallpaper with Ctrl+C in the terminal.
 
-For a window instead of the background, mute, settings, switching wallpapers and the mouse, read [Usage](docs/usage/usage.md).
+> [!TIP]
+> For a window instead of the background, mute, settings, switching wallpapers and the mouse, read [Usage](docs/usage/usage.md).
 
 ## Optional features
 
