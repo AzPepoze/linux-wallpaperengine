@@ -31,7 +31,7 @@ jobs:
       - name: Static analysis
         run: xmake check
 
-  # Same Arch package set as install/arch/packages.sh, plus the toolchain.
+  # Same Arch package set as xmake/tasks/deps.lua, plus the toolchain.
   tests:
     runs-on: ubuntu-latest
     container: archlinux:latest
