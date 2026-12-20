@@ -543,15 +543,15 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
 
 void CliOptions::logResolvedOptions() const {
     const std::string config_path = flag_config::loadedPath();
-    LOG_TAG_I("OPTIONS", "Config: %s; precedence: CLI > config > default",
+    LOG_TAG_D("OPTIONS", "Config: %s; precedence: CLI > config > default",
               config_path.empty() ? "<none>" : config_path.c_str());
     for (const ResolvedOption& option : resolved)
-        LOG_TAG_I("OPTIONS", "%s=%s (%s)", option.key.c_str(),
+        LOG_TAG_D("OPTIONS", "%s=%s (%s)", option.key.c_str(),
                   option.value.empty() ? "<unset>" : option.value.c_str(), sourceName(option.source));
     const char* effective_scaling = graphics.cover || graphics.scaling == Scaling::Default ||
                                             graphics.scaling == Scaling::Fill
                                         ? "cover"
                                         : (graphics.scaling == Scaling::Stretch ? "stretch" : "fit");
-    LOG_TAG_I("OPTIONS", "Effective scaling: %s%s", effective_scaling,
+    LOG_TAG_D("OPTIONS", "Effective scaling: %s%s", effective_scaling,
               graphics.cover ? " (--cover override)" : "");
 }

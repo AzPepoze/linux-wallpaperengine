@@ -6,7 +6,7 @@ Command-line flags override `config.json`. The wallpaper path can come first or 
 
 ## Config file
 
-The engine reads `config.json` from the working directory or one of its parents. `--config` names a file to read instead. `config.example.json` is a template. Every key is optional. At startup, each resolved option is logged as `OPTIONS <key>=<value> (<source>)`, where the source is `cli`, `config` or `default` (for example `OPTIONS backend=gnome (cli)`).
+The engine reads `config.json` from the working directory or one of its parents. `--config` names a file to read instead. `config.example.json` is a template. Every key is optional. With `--log-level debug`, each resolved option is logged at startup as `OPTIONS <key>=<value> (<source>)`, where the source is `cli`, `config` or `default` (for example `OPTIONS backend=gnome (cli)`).
 
 | Key | Value | Default | What it does |
 | --- | --- | --- | --- |
