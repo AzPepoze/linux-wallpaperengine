@@ -8,7 +8,7 @@ This guide shows a wallpaper as the desktop background on GNOME. For other deskt
 
 Mutter is the GNOME compositor. It has no layer-shell support, and upstream has decided that shell extensions are the way to add a background like this.
 
-So this project ships a small GNOME Shell extension in `install/gnome/`. The extension finds this program's fullscreen window and clones it into the background, behind your windows and below the desktop icons.
+So this project ships a small GNOME Shell extension. The packages install it to `<prefix>/share/linux-wallpaperengine/compositors/gnome/`. The extension finds this program's fullscreen window and clones it into the background, behind your windows and below the desktop icons.
 
 ## Requirements
 
@@ -18,27 +18,29 @@ So this project ships a small GNOME Shell extension in `install/gnome/`. The ext
 
 ## Step 1: Install the extension
 
-Run these in the project folder.
+The program does this by itself.
 
-1. Make the extensions folder, if it is not there yet:
-
-   ```bash
-   mkdir -p ~/.local/share/gnome-shell/extensions
-   ```
-
-2. Copy the extension into it:
+1. Run the program once on a wallpaper:
 
    ```bash
-   cp -r install/gnome/lwe-gnome@azpepoze ~/.local/share/gnome-shell/extensions/
+   linux-wallpaperengine /path/to/wallpaper
    ```
 
-3. Log out and log back in. GNOME Shell loads new extensions at login.
+   On GNOME it copies the extension to `~/.local/share/gnome-shell/extensions/lwe-gnome@azpepoze` and turns it on. It prints:
 
-4. Turn the extension on:
-
-   ```bash
-   gnome-extensions enable lwe-gnome@azpepoze
    ```
+   [GNOME] Installed the GNOME Shell extension (version 1). Log out and log back in, then run linux-wallpaperengine again.
+   ```
+
+2. Log out and log back in. GNOME Shell loads new extensions only at login.
+
+After an update of the program, it checks the extension again. If the new version has a newer extension, it updates it and prints `Updated the GNOME Shell extension`. Log out and log back in again.
+
+If the program does not detect GNOME (for example, a custom session), force the install with `--install-gnome-support`, then log out and log back in:
+
+```bash
+linux-wallpaperengine /path/to/wallpaper --install-gnome-support
+```
 
 ## Step 2: Run it
 
@@ -88,7 +90,11 @@ gnome-extensions disable lwe-gnome@azpepoze
    gnome-extensions show lwe-gnome@azpepoze
    ```
 
-   If it is off, run the enable command from Step 1, then log in again.
+   If it is off, turn it on, then log out and log back in:
+
+   ```bash
+   gnome-extensions enable lwe-gnome@azpepoze
+   ```
 
 2. Is this a GNOME session? Check it:
 

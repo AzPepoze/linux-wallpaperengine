@@ -125,34 +125,38 @@ All debug-only options are listed in [Options](../usage/options.md#debug-builds-
 
 ## Add a distro to the install script
 
-`install/install.sh` holds no distro names. It reads one folder per distro under `install/`. To add a distro, add a folder:
+The installer is split into small scripts:
 
 ```
-install/<distro>/
-├── ids           names that pick this folder, one per line
-└── packages.sh   package list and install commands
+install/
+├── install.sh          entry: finds the distro, gets the scripts below, runs them
+├── common.sh           shared: logging, prompts, release download, tarball install, --git build
+└── <distro>/install.sh one per distro: installs the release package and the build tools
 ```
 
-- `ids`: the script matches `ID` from `/etc/os-release` first, then each word of `ID_LIKE`, against these lines. For example `install/opensuse/ids` holds `opensuse`, `opensuse-tumbleweed`, `opensuse-leap` and `suse`.
-- `packages.sh`: sourced by `install.sh`. It only defines these, and runs nothing by itself:
+`install/install.sh` reads `ID` from `/etc/os-release`, then each word of `ID_LIKE`, and picks the matching `install/<distro>/install.sh`. Run from `curl | bash`, it downloads `common.sh` and that script from the raw `main` branch. Run from a checkout, it uses the local files. An unknown distro gets the `.tar.gz`.
+
+To add a distro:
+
+1. Add its names to the distro table at the top of `install/install.sh`.
+2. Add `install/<distro>/install.sh`. It is sourced after `common.sh`, runs nothing by itself, and defines:
 
 | Name | What it is |
 | --- | --- |
-| `PACKAGES` | Array of the build and library packages for this distro |
-| `install_packages` | Function that installs `PACKAGES` with `sudo` and no prompts |
-| `install_xmake` | Function that installs xmake from the distro. Returns non-zero if it can't, and the script then uses the official installer |
+| `PACKAGE_ENDING` | File ending of the release package for this distro, for example `_amd64.deb`. Empty means the `.tar.gz` |
+| `install_release_package` | Function that installs the downloaded package file with `sudo` |
+| `install_build_tools` | Function that installs git and xmake, for `--git` |
 
-`install.sh` also gives `packages.sh` the `ask_yes_no` helper and the `OS_ID` variable (the `ID` from `/etc/os-release`).
+3. Add the distro's build packages to `xmake/tasks/deps.lua`, so `xmake deps` knows them.
 
-Test the detection with a fake os-release file. `LWE_OS_RELEASE` points the script at it:
+To test without a real distro or release, point the script at fakes:
 
-```bash
-printf 'ID=mydistro\n' > /tmp/os-release
-```
-
-```bash
-LWE_OS_RELEASE=/tmp/os-release bash -c 'source install/install.sh; select_distro'
-```
+| Variable | Points the script at |
+| --- | --- |
+| `LWE_OS_RELEASE` | A fake `/etc/os-release` file |
+| `LWE_RELEASE_API` | A fake GitHub release JSON (a `file://` URL works) |
+| `LWE_RAW_BASE` | Where to get `common.sh` and the distro script, for example `file://$PWD` |
+| `LWE_GIT_URL`, `LWE_GIT_REF` | The repo and branch that `--git` clones |
 
 Also update the distro list in [Install](../install/install.md) in the same change.
 

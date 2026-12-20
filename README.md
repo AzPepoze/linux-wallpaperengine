@@ -2,7 +2,7 @@
 
 Shows animated wallpapers from Wallpaper Engine on Linux.
 
-> **Beta.** There is no release yet. Install it by building from source.
+> **Beta.** Expect rough edges. Please report problems in the issues.
 
 > [!TIP]
 > For a GUI, consider using [linux-wallpaperengine-gui](https://github.com/AzPepoze/linux-wallpaperengine-gui). It is my GUI for this project.
@@ -33,7 +33,6 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 | Wayland, X11 | The two main display systems on Linux |
 | Optional feature | A part you can leave out. If you leave it out, only that feature is off |
 | Pointer | Your mouse position |
-| xmake | The tool that turns the source code into a program |
 
 To check which display system you use, run:
 
@@ -43,31 +42,60 @@ echo $XDG_SESSION_TYPE
 
 It prints `wayland` or `x11`.
 
-## Quick start
+## Install
 
-1. Get the source code:
-
-   ```bash
-   git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
-   ```
+1. Run the install script as your normal user, not as root. It downloads the latest release and installs it. It asks for your password when it needs `sudo`:
 
    ```bash
-   cd linux-wallpaperengine
+   curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash
    ```
 
-2. Run the install script. With `--build` it finds your distro, installs the libraries, builds the program and installs it:
+   It picks the right file for your distro:
+
+   | Distro | What it installs |
+   | --- | --- |
+   | Arch and distros based on it | The `.pkg.tar.zst` package, with `pacman` |
+   | Debian, Ubuntu and distros based on them | The `.deb` package, with `apt-get` |
+   | Fedora | The `.rpm` package, with `dnf` |
+   | openSUSE and other distros | The `.tar.gz`, copied into `/usr/local` |
+
+2. Check that it worked:
 
    ```bash
-   ./install/install.sh --build
+   linux-wallpaperengine --version
    ```
 
-   To do it by hand instead, or if the script stops, follow the [install guide](docs/install/install.md).
+   It prints the version, for example `0.1.1`.
 
 3. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 
    ```bash
    linux-wallpaperengine "/path/to/wallpaper"
    ```
+
+4. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
+
+### Install without the script
+
+Download a file from the [Releases page](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest), then install it:
+
+| File | Distro | Install it with |
+| --- | --- | --- |
+| `.pkg.tar.zst` | Arch and distros based on it | `sudo pacman -U <file>` |
+| `.deb` | Debian, Ubuntu and distros based on them | `sudo apt install ./<file>` |
+| `.rpm` | Fedora | `sudo dnf install ./<file>` |
+| `.AppImage` | Any distro | Make it runnable with `chmod +x <file>`, then run it |
+| `.tar.gz` | Any distro | See [Install](docs/install/install.md) |
+
+`<file>` is the name of the file you downloaded.
+
+### Build the newest code
+
+To build the latest code from `main` instead of the release, add `--git`. The script downloads the code to a temporary folder, installs the libraries it needs (it asks first), builds and installs the program, then deletes the folder:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
+```
 
 ## Show a wallpaper
 
@@ -171,7 +199,8 @@ Some references come from these projects:
 
 | I want to... | Read |
 | --- | --- |
-| Install the libraries and build it | [docs/install/install.md](docs/install/install.md) |
+| Install options, update and remove | [docs/install/install.md](docs/install/install.md) |
+| Build from source | [docs/dev/build.md](docs/dev/build.md) |
 | Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
 | Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
 | Cut a release and see what CI builds | [docs/dev/release.md](docs/dev/release.md) |

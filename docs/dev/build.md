@@ -4,7 +4,114 @@ Back to the [README](../../README.md).
 
 Building turns the source code into a program. Run every command below in the project folder.
 
-First install the libraries for your distro. See [Install](../install/install.md).
+New here? Start with [Build from source](#build-from-source).
+
+## Build from source
+
+1. Install xmake and git. On Arch:
+
+   ```bash
+   sudo pacman -S --needed xmake git
+   ```
+
+   On other distros, use your package manager, or the official xmake installer, then open a new terminal:
+
+   ```bash
+   curl -fsSL https://xmake.io/shget.text | bash
+   ```
+
+2. Get the source code. The `--recurse-submodules` part also downloads a small folder the Wayland feature needs:
+
+   ```bash
+   git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
+   ```
+
+   ```bash
+   cd linux-wallpaperengine
+   ```
+
+3. Install the libraries. `xmake deps` lists what is missing, shows the command for your distro, and asks before it runs it:
+
+   ```bash
+   xmake deps
+   ```
+
+   It knows Arch, Debian, Ubuntu, Fedora, openSUSE and distros based on them. Add `--yes` to skip the question. On other distros it prints the missing names and stops: see the list below.
+
+   <details>
+   <summary><b>Other distros</b> (Void, Alpine, Gentoo, NixOS, ...)</summary>
+
+Install packages that give you these commands and libraries. Library names below are **pkg-config names**, which are the same on every distro. Most package managers can search by them, or by the file `<name>.pc`.
+
+Commands:
+
+| Command | What it is |
+| --- | --- |
+| `clang++` | The C++20 compiler (Clang) the build uses |
+| `ld.lld` | The linker (LLD) the release build uses |
+| `g++` | GCC. Clang uses its C++ standard library (libstdc++) |
+| `pkg-config` | Finds libraries (pkg-config or pkgconf) |
+| `git` | Gets the source code |
+| `cmake` | Builds Slang if your distro has no Slang package |
+| `curl` | Downloads xmake |
+
+Libraries (needed):
+
+| pkg-config name | What it is |
+| --- | --- |
+| `vulkan` | Vulkan loader |
+| `x11`, `xcursor`, `xi` | X11 window, cursor and input |
+| `libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample` | FFmpeg |
+| `libva`, `libva-drm` | VA-API video decoding |
+| `libdrm` | Direct Rendering Manager |
+
+Libraries (optional, one feature each):
+
+| pkg-config name | Feature |
+| --- | --- |
+| `wayland-client`, `wayland-protocols`, `xkbcommon` | Desktop background on Wayland |
+| `xrandr` | Desktop window on X11 |
+| `libsystemd` | Current song info |
+| `Qt6WebEngineWidgets`, `Qt6WebEngineQuick` | Web wallpapers |
+
+To check one library, put its name after `--exists`:
+
+```bash
+pkg-config --exists vulkan && echo found
+```
+
+
+
+
+If your distro has a Slang package that puts `slang-com-ptr.h` in the usual include folders, xmake uses it. If not, xmake builds Slang in step 4.
+
+   </details>
+
+   You also need a Vulkan driver for your graphics card. Most desktop installs already have one.
+
+4. Pick the release mode, then compile. xmake may ask to download a few small libraries. Answer `y`:
+
+   ```bash
+   xmake f -m release
+   ```
+
+   ```bash
+   xmake
+   ```
+
+   The program is now in `bin/release/`.
+
+5. Try it. Stop it with Ctrl+C:
+
+   ```bash
+   ./bin/release/linux-wallpaperengine "/path/to/wallpaper"
+   ```
+
+6. Install it to `/usr/local`, so you can run it from anywhere. xmake asks for your password:
+
+   ```bash
+   xmake install --admin -o /usr/local
+   ```
 
 ## Build modes
 
