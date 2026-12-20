@@ -22,6 +22,7 @@
 #include "app/identity.h"
 #include "app/package_extractor.h"
 #include "app/platform/backend_select.h"
+#include "app/platform/gnome_extension.h"
 #include "app/platform/headless/headless_runner.h"
 #include "app/platform/headless/headless_surface.h"
 #include "app/platform/layer_backend.h"
@@ -579,6 +580,8 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             LOG_W("[CONTROL] another instance owns %s; running without runtime control", key.c_str());
         }
     }
+
+    ensureGnomeExtension(cli.display.install_gnome_support);
 
     if (wantsX11Desktop()) {
         LOG_D("[APP] drawing on an X11 desktop window");

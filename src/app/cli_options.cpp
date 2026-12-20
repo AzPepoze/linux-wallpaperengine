@@ -383,6 +383,7 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
                     invalidValueMessage("Invalid --window '" + window_text + "'; ignoring.", "--window").c_str());
     }
     opts.display.list_outputs = flag("list_outputs");
+    opts.display.install_gnome_support = flag("install_gnome_support");
 #if DEBUG_BUILD
     opts.display.layer_size = text("layer_size");
     opts.display.layer_anchor = text("layer_anchor");

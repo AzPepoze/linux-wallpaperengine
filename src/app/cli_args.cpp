@@ -80,6 +80,7 @@ constexpr CliOption kDisplay[] = {
     {{"--layer", nullptr}, "<background|bottom|top|overlay>", CliBuild::All, "Layer-shell layer (default background)", false, "layer", OptionKind::Enum, "background", "background|bottom|top|overlay"},
     {{"--backend", nullptr}, "<auto|layer-shell|gnome|window>", CliBuild::All, "Desktop backend (default auto)", false, "backend", OptionKind::Enum, "auto", "auto|layer-shell|gnome|window"},
     {{"--gnome", nullptr}, nullptr, CliBuild::All, "Use the GNOME extension window backend (same as --backend gnome)", false, "gnome", OptionKind::Flag, ""},
+    {{"--install-gnome-support", nullptr}, nullptr, CliBuild::All, "Install or update the GNOME Shell extension even when GNOME is not detected", false, "install_gnome_support", OptionKind::Flag, ""},
     {{"--layer-size", nullptr}, "<WxH>", CliBuild::Debug, "Use a small anchored rectangle (for example 320x180)", false, "layer_size", OptionKind::String, ""},
     {{"--layer-anchor", nullptr}, "<edges>", CliBuild::Debug, "Anchor edges for --layer-size (for example top-left)", false, "layer_anchor", OptionKind::String, ""},
     {{"--window", nullptr}, "<XxYxWxH>", CliBuild::All, "Windowed mode at this size; the X,Y position is not applied", false, "window", OptionKind::String, ""},
