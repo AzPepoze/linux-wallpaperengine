@@ -97,78 +97,23 @@ To build the latest code from `main` instead of the release, add `--git`. The sc
 curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
 ```
 
-## Show a wallpaper
+## Usage
 
-```bash
-linux-wallpaperengine /path/to/wallpaper [OPTIONS]
-```
-
-Stop the wallpaper with Ctrl+C in the terminal.
-
-### In a normal window
-
-```bash
-linux-wallpaperengine /path/to/wallpaper
-```
-
-### As the desktop background
-
-`-r` picks the screen. This example uses the screen `DP-4`:
+Show a wallpaper as the desktop background on the screen `DP-4`:
 
 ```bash
 linux-wallpaperengine /path/to/wallpaper -r DP-4
 ```
 
-Replace `DP-4` with the name of your screen. To list the names:
+Replace `/path/to/wallpaper` with your wallpaper project, and `DP-4` with the name of your screen. To list the screen names:
 
 ```bash
 linux-wallpaperengine --list-outputs
 ```
 
-### Without sound
+Stop the wallpaper with Ctrl+C in the terminal.
 
-Add `-s`:
-
-```bash
-linux-wallpaperengine /path/to/wallpaper -s
-```
-
-### Change a setting
-
-Add `--set-property`:
-
-```bash
-linux-wallpaperengine /path/to/wallpaper --set-property light=0
-```
-
-### Switch to another wallpaper
-
-Run the new one. It uses the transition from `--transition` (default `fade`):
-
-```bash
-linux-wallpaperengine /path/to/other-wallpaper
-```
-
-## Mouse position
-
-Some wallpapers react to the mouse. The `--pointer` option sets where the program reads the mouse position from.
-
-`auto` (the default) tries these sources in order. It uses the first one that works:
-
-| Order | Source | Accuracy | When it is used |
-| --- | --- | --- | --- |
-| 1 | X11 (`x11`) | Exact | On an X11 session. Reads the real cursor, anywhere on the desktop |
-| 2 | Hyprland (`hyprland`) | Exact | On Hyprland. Reads the real cursor, anywhere on the desktop |
-| 3 | Wallpaper surface (`surface`) | Exact | Only when the cursor is over the wallpaper, and no source above works |
-| 4 | Mouse motion (`evdev`) | Estimate | Last resort. Follows mouse movement from `/dev/input`, and can drift |
-
-To pick one source, give its name (`x11`, `hyprland`, `surface` or `evdev`) to `--pointer`. If that source does not work, the program moves down the list and logs a warning.
-
-```bash
-linux-wallpaperengine /path/to/wallpaper --pointer hyprland
-```
-
-To let the program read the mouse movement (source 4 and the `auto` fallback), follow [Mouse access](docs/install/mouse-access.md).
+For a window instead of the background, mute, settings, switching wallpapers and the mouse, read [Usage](docs/usage/usage.md).
 
 ## Optional features
 
@@ -204,6 +149,7 @@ Some references come from these projects:
 | Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
 | Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
 | Cut a release and see what CI builds | [docs/dev/release.md](docs/dev/release.md) |
+| Show, change and switch wallpapers, and set up the mouse | [docs/usage/usage.md](docs/usage/usage.md) |
 | See every option | [docs/usage/options.md](docs/usage/options.md) |
 | Build, test and debug the program | [docs/dev/development.md](docs/dev/development.md) |
 | Take screenshots without a window | [docs/usage/capture.md](docs/usage/capture.md) |
