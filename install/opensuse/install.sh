@@ -35,5 +35,7 @@ install_runtime_libs() {
 }
 
 install_build_tools() {
-    sudo zypper --non-interactive install git xmake
+    sudo zypper --non-interactive install git || return 1
+    # openSUSE has no xmake package. When this fails, the official xmake installer runs next.
+    sudo zypper --non-interactive install xmake
 }
