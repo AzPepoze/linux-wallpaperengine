@@ -193,7 +193,17 @@ To test without a real distro or release, point the script at fakes:
 | `LWE_RAW_BASE` | Where to get `common.sh` and the distro script, for example `file://$PWD` |
 | `LWE_GIT_URL`, `LWE_GIT_REF` | The repo and branch that `--git` clones |
 
-Also update the distro list in [Install](../install/install.md) in the same change.
+Also update the distro list in [Install](../install/install.md) and the `image` list in `.github/workflows/test-installer.yml` in the same change.
+
+### Test the installer on every distro
+
+The `test-installer` workflow runs `install.sh --git` in a clean Arch, Ubuntu, Fedora and openSUSE container, then starts the installed program with `--version`. It never runs by itself:
+
+1. Push your branch.
+2. On GitHub, open **Actions** > **test-installer**.
+3. Click **Run workflow**, pick your branch and click **Run workflow**.
+
+It tests the scripts and the source of the branch you pick. A distro takes 3 to 11 minutes.
 
 ## Feature status
 
