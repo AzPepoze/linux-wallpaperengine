@@ -104,6 +104,7 @@ class AudioEngine {
     void stopWatcher();
     void watchDevices();
     void pollDevices();
+    void connectToServer();
     void reconcileDevices();
     void resolveSink();
     void reportPreferredState(bool found);

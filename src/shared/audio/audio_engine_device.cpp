@@ -295,9 +295,26 @@ void AudioEngine::reconcileDevices() {
     if (impl->capture_wanted) syncCapture();
 }
 
+// Without a server at startup miniaudio settles on ALSA or its null backend and never leaves it.
+void AudioEngine::connectToServer() {
+    if (!impl->context_ok || impl->context.backend == ma_backend_pulseaudio) return;
+    const ma_backend server = ma_backend_pulseaudio;
+    ma_context probe = {};
+    if (ma_context_init(&server, 1, nullptr, &probe) != MA_SUCCESS) return;
+    ma_context_uninit(&probe);
+
+    closeCapture();
+    closePlayback();
+    ma_context_uninit(&impl->context);
+    impl->context_ok = ma_context_init(&server, 1, nullptr, &impl->context) == MA_SUCCESS;
+    if (impl->context_ok) LOG_TAG_I("AUDIO", "Audio server is up; switching to it");
+}
+
 // One watcher pass: reopens silent devices, then follows any change of target. device_mutex is taken here.
 void AudioEngine::pollDevices() {
     std::lock_guard<std::mutex> lock(impl->device_mutex);
+    connectToServer();
+    if (!ensureContext()) return;
     if (impl->playback_ok &&
         countStall(impl->playback_callbacks.load(), impl->playback_seen, impl->playback_stalls)) {
         LOG_TAG_I("AUDIO", "Playback device stopped responding; reopening it");
