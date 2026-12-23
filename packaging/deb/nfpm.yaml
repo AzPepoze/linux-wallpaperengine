@@ -23,7 +23,8 @@ contents:
     file_info:
       mode: 0755
   - src: @STAGE@/usr/share/
-    dst: /usr/share/
+    dst: /usr/share
+    type: tree
 depends:
   - libvulkan1
   - libx11-6

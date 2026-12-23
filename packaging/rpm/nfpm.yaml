@@ -24,7 +24,8 @@ contents:
     file_info:
       mode: 0755
   - src: @STAGE@/usr/share/
-    dst: /usr/share/
+    dst: /usr/share
+    type: tree
 depends:
   - vulkan-loader
   - libX11
