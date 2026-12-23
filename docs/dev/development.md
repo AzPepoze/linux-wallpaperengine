@@ -197,7 +197,7 @@ Also update the distro list in [Install](../install/install.md) and the `image` 
 
 ### Test the installer on every distro
 
-The `test-installer` workflow runs `install.sh --git` in a clean Arch, Ubuntu, Fedora and openSUSE container, then starts the installed program with `--version`. It never runs by itself:
+The `test-installer` workflow runs `utils/test-installer.sh <image>` for each of the Arch, Ubuntu, Fedora and openSUSE images. The script runs `install.sh --git` in a clean container of that image, then starts the installed program with `--version`. It never runs by itself:
 
 1. Push your branch.
 2. On GitHub, open **Actions** > **test-installer**.

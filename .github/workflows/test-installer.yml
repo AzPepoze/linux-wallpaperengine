@@ -24,41 +24,11 @@ jobs:
           - ubuntu:26.04
           - fedora:latest
           - opensuse/tumbleweed:latest
-    container: ${{ matrix.image }}
     steps:
-      # The installer must run as a normal user that can use sudo.
-      - name: Prepare a normal user
-        run: |
-          if command -v pacman; then
-            pacman -Syu --noconfirm --needed sudo curl
-          elif command -v dnf; then
-            dnf install -y sudo curl util-linux
-          elif command -v zypper; then
-            # The image ships busybox-gawk, which conflicts with the build tools. Real systems have gawk.
-            zypper --non-interactive install --force-resolution sudo curl shadow tar gzip gawk
-          else
-            apt-get update
-            apt-get install -y sudo curl ca-certificates
-          fi
-          useradd -m tester
-          echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
-      - name: Run the installer
+      - uses: actions/checkout@v7
+      - name: Run the installer test
         shell: bash
         env:
           LWE_RAW_BASE: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
           LWE_GIT_REF: ${{ github.ref_name }}
-        run: |
-          set -o pipefail
-          cd /home/tester
-          curl -fsSL "$LWE_RAW_BASE/install/install.sh" |
-            sudo -u tester -H LWE_RAW_BASE="$LWE_RAW_BASE" LWE_GIT_REF="$LWE_GIT_REF" bash -s -- --git --yes
-      - name: Check the installed program
-        shell: bash
-        run: |
-          cd /home/tester
-          program="$(command -v linux-wallpaperengine)"
-          if ldd "$program" | grep 'not found'; then
-            echo "::error::$program misses libraries"
-            exit 1
-          fi
-          sudo -u tester -H "$program" --version
+        run: utils/test-installer.sh "${{ matrix.image }}"
