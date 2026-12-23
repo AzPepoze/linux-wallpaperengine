@@ -169,6 +169,8 @@ void AudioEngine::closeCapture() {
         impl->capture_ok = false;
     }
     impl->pending_valid = false;
+    std::fill(std::begin(impl->band_power_left), std::end(impl->band_power_left), 0.0f);
+    std::fill(std::begin(impl->band_power_right), std::end(impl->band_power_right), 0.0f);
     impl->spectrum = Spectrum{};
 }
 

@@ -2,6 +2,7 @@
 #define SHARED_AUDIO_AUDIO_ENGINE_INTERNAL_H
 
 #include <stdint.h>
+#include <string.h>
 
 #include <atomic>
 #include <memory>
@@ -21,8 +22,12 @@ namespace audio_engine_internal {
 constexpr uint32_t kFftSize = 1024;
 constexpr uint32_t kBandCount = 64;
 
-// Reduce one channel of `kFftSize` samples into `kBandCount` log-spaced, decibel-mapped bands.
+// Reduce one channel of `kFftSize` samples into `kBandCount` log-spaced linear peak magnitudes.
 void computeBands(const float* samples, uint32_t sample_rate, float* out_bands);
+
+// Advance one channel's bands by `dt` seconds (1/60 s when dt <= 0): `band_power` is the averaged
+// power of each band and `smoothed` the displayed level, both kept between frames.
+void smoothBands(const float* peaks, float dt, float* band_power, float* smoothed);
 }  // namespace audio_engine_internal
 
 using audio_engine_internal::kBandCount;
@@ -107,6 +112,8 @@ struct AudioEngine::Impl {
     float pending_left[kBandCount] = {};
     float pending_right[kBandCount] = {};
     bool pending_valid = false;
+    float band_power_left[kBandCount] = {};
+    float band_power_right[kBandCount] = {};
 
     Spectrum spectrum;
     bool capture_logged_signal = false;

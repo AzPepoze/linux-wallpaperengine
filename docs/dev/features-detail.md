@@ -361,6 +361,7 @@ Effects load from the install (see [wallpaper-engine-assets.md](wallpaper-engine
   - Works
     - Captures the monitor of the chosen output (default: system output) at 48 kHz stereo
     - Smoothed 16, 32 and 64-band spectra per channel
+    - Band levels average the last 50 ms, rise over about 30 ms and fall over 0.14 s
     - Spectrum uniforms for shaders and `engine.registerAudioBuffers` for scripts
     - Output device and spectrum on/off can change on a running wallpaper (`--audio-device`, `--no-audio-processing`)
   - Missing

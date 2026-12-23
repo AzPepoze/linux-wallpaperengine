@@ -1,10 +1,58 @@
 #include "shared/audio/audio_engine.h"
 
+#include <math.h>
+
 #include <vector>
 
+#include "shared/audio/audio_engine_internal.h"
 #include "test_util.h"
 
+namespace {
+constexpr float kFrameSeconds = 1.0f / 60.0f;
+constexpr float kReleaseSeconds = 0.14f;
+
+// Peak 256 is a full-scale band: its displayed level settles near 0.8.
+void testSpectrumRiseIsEased() {
+    using audio_engine_internal::kBandCount;
+    const std::vector<float> loud(kBandCount, 256.0f);
+    std::vector<float> power(kBandCount, 0.0f);
+    std::vector<float> level(kBandCount, 0.0f);
+
+    audio_engine_internal::smoothBands(loud.data(), kFrameSeconds, power.data(), level.data());
+    const float after_one_frame = level[0];
+    for (int frame = 1; frame < 30; ++frame) {
+        audio_engine_internal::smoothBands(loud.data(), kFrameSeconds, power.data(), level.data());
+    }
+    const float after_half_second = level[0];
+    CHECK(after_one_frame < 0.9f * after_half_second);
+    CHECK(after_half_second > 0.79f);
+}
+
+// A drop to silence never falls faster than the release time constant.
+void testSpectrumFallFollowsRelease() {
+    using audio_engine_internal::kBandCount;
+    const std::vector<float> loud(kBandCount, 256.0f);
+    const std::vector<float> silence(kBandCount, 0.0f);
+    std::vector<float> power(kBandCount, 0.0f);
+    std::vector<float> level(kBandCount, 0.0f);
+    for (int frame = 0; frame < 60; ++frame) {
+        audio_engine_internal::smoothBands(loud.data(), kFrameSeconds, power.data(), level.data());
+    }
+    const float peak_level = level[0];
+
+    const int frames = 6;
+    for (int frame = 0; frame < frames; ++frame) {
+        audio_engine_internal::smoothBands(silence.data(), kFrameSeconds, power.data(), level.data());
+    }
+    const float expected_floor = peak_level * expf(-frames * kFrameSeconds / kReleaseSeconds);
+    CHECK(level[0] >= expected_floor - 1e-4f);
+}
+}  // namespace
+
 int main() {
+    testSpectrumRiseIsEased();
+    testSpectrumFallFollowsRelease();
+
     AudioEngine& audio = AudioEngine::instance();
 
     CHECK(audio.groupVolume(AudioEngine::kDefaultGroup) == 1.0f);
