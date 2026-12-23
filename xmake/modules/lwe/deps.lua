@@ -116,7 +116,8 @@ local function distroForId(id)
 end
 
 local function commandExists(name)
-    return find_program(name) ~= nil
+    -- Without force, xmake repeats its first "not found" after the tool was installed.
+    return find_program(name, {force = true}) ~= nil
 end
 
 local function moduleExists(name)
