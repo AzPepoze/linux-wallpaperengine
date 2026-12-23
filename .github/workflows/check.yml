@@ -16,18 +16,15 @@ jobs:
   # Static analysis needs no graphics dependencies, so it runs on a stock runner.
   # Building and the unit tests need Slang and the Vulkan/FFmpeg/Wayland development packages.
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cppcheck
-      - uses: xmake-io/github-action-setup-xmake@v1
-        with:
-          xmake-version: latest
+          sudo apt-get install -y cppcheck xmake
       - name: Static analysis
         run: xmake check
 
@@ -52,6 +49,15 @@ jobs:
             vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
             wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
             clang lld nasm unzip file ttf-dejavu
+      # Every run saves its compiled output under its own commit and starts from the newest earlier one.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.xmake/packages
+            build/.build_cache
+            build/.thinlto-cache
+          key: xmake-tests-archlinux-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-${{ github.sha }}
+          restore-keys: xmake-tests-archlinux-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-
       - name: Build and run unit tests
         run: |
           xmake f -P . -m debug -y
