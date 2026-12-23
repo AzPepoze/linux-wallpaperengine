@@ -61,4 +61,4 @@ jobs:
             echo "::error::$program misses libraries"
             exit 1
           fi
-          sudo -u tester -H linux-wallpaperengine --version
+          sudo -u tester -H "$program" --version
