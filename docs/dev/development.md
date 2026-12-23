@@ -169,6 +169,8 @@ install/
 
 `install/install.sh` reads `ID` from `/etc/os-release`, then each word of `ID_LIKE`, and picks the matching `install/<distro>/install.sh`. Run from `curl | bash`, it downloads `common.sh` and that script from the raw `main` branch. Run from a checkout, it uses the local files. An unknown distro gets the `.tar.gz`.
 
+Each main step calls `start_step`, which prints a progress bar in a terminal and a plain heading in a log. When you add or remove a step, change `RELEASE_STEPS` or `GIT_STEPS` in `common.sh`.
+
 To add a distro:
 
 1. Add its names to the distro table at the top of `install/install.sh`.

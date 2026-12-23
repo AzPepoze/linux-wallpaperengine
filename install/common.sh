@@ -11,6 +11,9 @@ readonly RELEASE_TOOLS=(curl tar sha256sum)
 readonly RELEASE_ARCH=x86_64
 readonly TARBALL_ENDING="-${RELEASE_ARCH}.tar.gz"
 readonly SUMS_ENDING=SHA256SUMS
+readonly RELEASE_STEPS=4
+readonly GIT_STEPS=5
+readonly BAR_WIDTH=20
 readonly GNOME_DESKTOP_TOKENS=(GNOME Ubuntu)
 readonly MSG_GNOME_NOTE="GNOME detected: the first run installs the GNOME Shell extension. When it says so, log out and log back in."
 readonly MSG_NO_RELEASE="No release is published yet. Run with --git to build it from source."
@@ -34,6 +37,8 @@ SUMS_URL=""
 ASSET_NAME=""
 RELEASE_ROOT=""
 CLONE_DIR=""
+STEP_TOTAL=0
+STEP_NOW=0
 
 # ============================
 # Helpers
@@ -41,6 +46,34 @@ CLONE_DIR=""
 
 announce() {
     printf '==> %s\n' "$1"
+}
+
+format_elapsed() {
+    printf '%d:%02d' "$(($1 / 60))" "$(($1 % 60))"
+}
+
+# Prints the bar for $1 finished steps of STEP_TOTAL, for example [########------------].
+progress_bar() {
+    local filled=$(($1 * BAR_WIDTH / STEP_TOTAL)) full empty
+    printf -v full '%*s' "$filled" ''
+    printf -v empty '%*s' "$((BAR_WIDTH - filled))" ''
+    printf '[%s%s]' "${full// /#}" "${empty// /-}"
+}
+
+# Starts the next step: a progress bar in a terminal, a plain heading in a log file.
+start_step() {
+    STEP_NOW=$((STEP_NOW + 1))
+    if [[ -t 1 ]]; then
+        printf '\n%s step %d of %d, %s  %s\n' "$(progress_bar "$((STEP_NOW - 1))")" "$STEP_NOW" "$STEP_TOTAL" "$(format_elapsed "$SECONDS")" "$1"
+    else
+        announce "Step $STEP_NOW of $STEP_TOTAL: $1"
+    fi
+}
+
+finish_steps() {
+    if [[ -t 1 ]]; then
+        printf '\n%s done in %s\n' "$(progress_bar "$STEP_TOTAL")" "$(format_elapsed "$SECONDS")"
+    fi
 }
 
 die() {
@@ -158,11 +191,11 @@ install_runtime_libs() {
 # ============================
 
 fetch_release_json() {
-    announce "Finding the latest release"
     curl -sSL "$RELEASE_API" || die "Could not reach $RELEASE_API"
 }
 
 find_release_urls() {
+    start_step "Finding the latest release"
     RELEASE_JSON="$(fetch_release_json)"
     TARBALL_URL="$(find_asset_url "$TARBALL_ENDING")"
     SUMS_URL="$(find_asset_url "$SUMS_ENDING")"
@@ -189,13 +222,17 @@ download_asset() {
     local url="$1" path
     path="$TMP_DIR/$(basename -- "$url")"
     announce "Downloading $(basename -- "$url")"
-    curl -fsSL -o "$path" "$url" || die "Could not download $url"
+    local progress=--silent
+    if [[ -t 2 ]]; then
+        progress=--progress-bar
+    fi
+    curl -fSL "$progress" -o "$path" "$url" || die "Could not download $url"
 }
 
 # Checks the downloaded file $1 against its own SHA256SUMS line; a file with no line fails.
 verify_checksums() {
     local file="$1" line
-    announce "Verifying checksums"
+    start_step "Verifying checksums"
     line="$(grep -E "^[0-9a-f]{64}  [*]?${file//./[.]}\$" "$TMP_DIR/SHA256SUMS" || true)"
     [[ -n "$line" ]] || die "SHA256SUMS has no line for $file. Nothing was installed."
     (cd "$TMP_DIR" && sha256sum -c - <<<"$line") || die "Checksum check failed. Nothing was installed."
@@ -211,7 +248,6 @@ extract_release() {
 
 install_release_files() {
     local bin_dir="$PREFIX/bin" lib_dir="$PREFIX/lib/linux-wallpaperengine"
-    announce "Installing to $PREFIX"
     copy_files "$bin_dir" "$RELEASE_ROOT"/bin/*
     run_for_dir "$bin_dir" chmod 755 "$bin_dir/linux-wallpaperengine" "$bin_dir/linux-wallpaperengine-webrender"
     copy_files "$lib_dir" "$RELEASE_ROOT"/lib/linux-wallpaperengine/*
@@ -240,33 +276,39 @@ note_web_helper_libraries() {
 # Installs $PACKAGE_FILE (a file in TMP_DIR) with the distro's package manager.
 install_native_release() {
     PACKAGE_FILE="$(basename -- "$NATIVE_URL")"
+    start_step "Downloading the release"
     download_asset "$NATIVE_URL"
     download_asset "$SUMS_URL"
     verify_checksums "$PACKAGE_FILE"
-    announce "Installing $PACKAGE_FILE"
+    start_step "Installing $PACKAGE_FILE"
     cd "$TMP_DIR"
     install_release_package "./$PACKAGE_FILE" || die "Installing $PACKAGE_FILE failed. The output above shows why."
     note_web_helper_libraries /usr/bin
+    finish_steps
     print_version linux-wallpaperengine
     print_run_hint
     note_gnome_session
 }
 
 install_tarball_release() {
+    start_step "Downloading the release"
     download_asset "$TARBALL_URL"
     download_asset "$SUMS_URL"
     verify_checksums "$(basename -- "$TARBALL_URL")"
+    start_step "Installing to $PREFIX"
     extract_release
     install_runtime_libs
     install_release_files
     check_main_libraries
     note_web_helper_libraries "$PREFIX/bin"
+    finish_steps
     print_version "$PREFIX/bin/linux-wallpaperengine"
     print_next_steps
     note_gnome_session
 }
 
 install_release() {
+    STEP_TOTAL="$RELEASE_STEPS"
     announce "Checking release tools"
     local tool
     for tool in "${RELEASE_TOOLS[@]}"; do
@@ -292,7 +334,7 @@ install_xmake_official() {
 }
 
 ensure_git_and_xmake() {
-    announce "Checking git and xmake"
+    start_step "Checking git and xmake"
     if ! command -v git >/dev/null || ! command -v xmake >/dev/null; then
         install_build_tools || printf 'Could not install git and xmake with the %s package manager.\n' "$DISTRO" >&2
     fi
@@ -305,7 +347,7 @@ ensure_git_and_xmake() {
 
 clone_repo() {
     CLONE_DIR="$TMP_DIR/linux-wallpaperengine"
-    announce "Cloning $GIT_REPO_URL ($GIT_REF)"
+    start_step "Cloning $GIT_REPO_URL ($GIT_REF)"
     git clone --depth 1 --branch "$GIT_REF" --recurse-submodules --shallow-submodules "$GIT_REPO_URL" "$CLONE_DIR" || die "Could not clone $GIT_REPO_URL"
 }
 
@@ -314,27 +356,29 @@ install_deps() {
     if [[ -n "$ASSUME_YES" ]]; then
         deps_args+=(--yes)
     fi
-    announce "Checking libraries"
+    start_step "Checking libraries"
     run_with_terminal_input xmake deps -P "$CLONE_DIR" "${deps_args[@]}" || die "Missing libraries were not installed. See the list above."
 }
 
 build_project() {
-    announce "Building (release)"
+    start_step "Building (release)"
     run_with_terminal_input xmake f -P "$CLONE_DIR" -m release -y
     xmake build -P "$CLONE_DIR"
 }
 
 install_project() {
-    announce "Installing to $PREFIX"
+    start_step "Installing to $PREFIX"
     xmake install -P "$CLONE_DIR" --admin -o "$PREFIX"
 }
 
 install_from_git() {
+    STEP_TOTAL="$GIT_STEPS"
     ensure_git_and_xmake
     clone_repo
     install_deps
     build_project
     install_project
+    finish_steps
     print_next_steps
     note_gnome_session
 }
