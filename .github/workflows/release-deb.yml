@@ -37,15 +37,9 @@ jobs:
             libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
             libsystemd-dev libxrandr-dev qt6-webengine-dev \
             xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates fonts-dejavu-core
-      # Every run saves its compiled output under its own commit and starts from the newest earlier one.
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/xmake-cache
         with:
-          path: |
-            ~/.xmake/packages
-            build/.build_cache
-            build/.thinlto-cache
-          key: xmake-deb-ubuntu-26.04-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-${{ github.sha }}
-          restore-keys: xmake-deb-ubuntu-26.04-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-
+          name: deb-ubuntu-26.04
       - name: Configure
         run: xmake f -P . -m release -y
       - name: Build

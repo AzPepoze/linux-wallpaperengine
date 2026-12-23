@@ -49,15 +49,9 @@ jobs:
             vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
             wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
             clang lld nasm unzip file ttf-dejavu
-      # Every run saves its compiled output under its own commit and starts from the newest earlier one.
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/xmake-cache
         with:
-          path: |
-            ~/.xmake/packages
-            build/.build_cache
-            build/.thinlto-cache
-          key: xmake-tests-archlinux-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-${{ github.sha }}
-          restore-keys: xmake-tests-archlinux-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-
+          name: tests-archlinux
       - name: Build and run unit tests
         run: |
           xmake f -P . -m debug -y

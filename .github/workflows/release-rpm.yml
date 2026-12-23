@@ -35,15 +35,9 @@ jobs:
             libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswscale-free-devel libswresample-free-devel \
             cjson-devel lz4-devel \
             xmake clang lld nasm unzip file desktop-file-utils appstream
-      # Every run saves its compiled output under its own commit and starts from the newest earlier one.
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/xmake-cache
         with:
-          path: |
-            ~/.xmake/packages
-            build/.build_cache
-            build/.thinlto-cache
-          key: xmake-rpm-fedora-latest-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-${{ github.sha }}
-          restore-keys: xmake-rpm-fedora-latest-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-
+          name: rpm-fedora-latest
       - name: Configure
         run: xmake f -P . -m release -y
       - name: Build
