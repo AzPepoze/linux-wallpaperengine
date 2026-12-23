@@ -23,7 +23,7 @@ depends=(
     'shader-slang'
 )
 optdepends=('qt6-webengine: web wallpapers')
-makedepends=('xmake' 'clang' 'lld' 'pkgconf' 'git' 'wayland-protocols')
+makedepends=('xmake' 'clang' 'lld' 'pkgconf' 'git' 'wayland-protocols' 'qt6-webengine')
 provides=('linux-wallpaperengine')
 conflicts=('linux-wallpaperengine')
 source=("$pkgname::git+$url.git")
