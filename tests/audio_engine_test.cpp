@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include <string>
 #include <vector>
 
 #include "shared/audio/audio_engine_internal.h"
@@ -47,11 +48,29 @@ void testSpectrumFallFollowsRelease() {
     const float expected_floor = peak_level * expf(-frames * kFrameSeconds / kReleaseSeconds);
     CHECK(level[0] >= expected_floor - 1e-4f);
 }
+
+// A named output is picked when present, the system default otherwise, and again once it returns.
+void testPreferredOutputSelection() {
+    using audio_engine_internal::findPreferredOutput;
+    const std::vector<std::string> outputs = {"Built-in Audio", "USB Headset"};
+    CHECK(findPreferredOutput("usb", outputs) == 1);
+    CHECK(findPreferredOutput("USB HEADSET", outputs) == 1);
+
+    const std::vector<std::string> unplugged = {"Built-in Audio"};
+    CHECK(findPreferredOutput("usb", unplugged) == -1);
+
+    const std::vector<std::string> back_again = {"Built-in Audio", "Monitor Sink", "USB Headset"};
+    CHECK(findPreferredOutput("usb", back_again) == 2);
+
+    CHECK(findPreferredOutput("", outputs) == -1);
+    CHECK(findPreferredOutput("default", outputs) == -1);
+}
 }  // namespace
 
 int main() {
     testSpectrumRiseIsEased();
     testSpectrumFallFollowsRelease();
+    testPreferredOutputSelection();
 
     AudioEngine& audio = AudioEngine::instance();
 

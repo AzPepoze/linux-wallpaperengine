@@ -98,7 +98,7 @@ The running wallpaper takes over the change, and the new command exits.
 | Wallpaper | Plays the `--transition` effect |
 | Setting values | Update live when possible, otherwise the scene reloads |
 | Audio, frame cap, visualizer | Update live |
-| Audio output device | Reloads, so sounds play on the new output |
+| Audio output device | Switches the output. Sounds keep playing and do not reload |
 
 `--transition` picks the effect:
 
@@ -184,7 +184,7 @@ Options on the command line win over `config.json`. The **Config key** column na
 | --- | --- | --- | --- | --- |
 | `-s`, `--silent`, `--mute`, `--no-audio` | | off | | Mute. The visualizer keeps working |
 | `--volume` | `0`-`100` | 100 | `volume` | Volume |
-| `--audio-device` | `<name>` | system output | `audio_device` | Output to play on. Part of the name is enough. `default` means the system output |
+| `--audio-device` | `<name>` | system output | `audio_device` | Output to play on. Part of the name is enough. `default` means the system output. While the named output is missing, sound plays on the system output; it returns to the named output when that comes back |
 | `--list-audio-devices` | | | | List outputs, then exit |
 | `--no-audio-processing` | | off | | Stop reading the sound for the visualizer. The visualizer stays at zero and uses less CPU. Sound still plays |
 

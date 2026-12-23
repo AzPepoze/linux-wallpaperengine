@@ -1,6 +1,3 @@
-#include <ctype.h>
-#include <string.h>
-
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -13,38 +10,6 @@
 #include "shared/core/user_message.h"
 #include "shared/core/vfs.h"
 
-namespace {
-bool nameContains(const char* name, const char* needle) {
-    if (!name || !needle) return false;
-    const size_t needle_len = strlen(needle);
-    if (needle_len == 0) return false;
-    for (const char* p = name; *p; ++p) {
-        size_t i = 0;
-        while (i < needle_len && p[i] && tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i])) ++i;
-        if (i == needle_len) return true;
-    }
-    return false;
-}
-
-bool isDefaultDevice(const std::string& name) {
-    return name.empty() || name == "default";
-}
-
-bool findPlaybackId(ma_context& context, const std::string& name, ma_device_id& out) {
-    ma_device_info* playback_devices = nullptr;
-    ma_uint32 playback_count = 0;
-    ma_device_info* capture_devices = nullptr;
-    ma_uint32 capture_count = 0;
-    ma_context_get_devices(&context, &playback_devices, &playback_count, &capture_devices, &capture_count);
-    for (ma_uint32 i = 0; i < playback_count; ++i) {
-        if (!nameContains(playback_devices[i].name, name.c_str())) continue;
-        out = playback_devices[i].id;
-        return true;
-    }
-    return false;
-}
-}  // namespace
-
 AudioEngine::AudioEngine() : impl(std::make_unique<Impl>()) {}
 
 AudioEngine::~AudioEngine() {
@@ -56,122 +21,42 @@ AudioEngine& AudioEngine::instance() {
     return engine;
 }
 
-bool AudioEngine::ensureContext() {
-    if (impl->context_ok) return true;
-    if (ma_context_init(nullptr, 0, nullptr, &impl->context) != MA_SUCCESS) return false;
-    impl->context_ok = true;
+// ============================
+// Main logic
+// ============================
+
+bool AudioEngine::openEngine() {
+    if (!ensureContext()) {
+        LOG_TAG_W("AUDIO", "Audio context unavailable; file and video audio will be silent");
+        return false;
+    }
+
+    // The engine has no device of its own: openPlayback() pulls its mix from the data callback.
+    ma_engine_config engine_config = ma_engine_config_init();
+    engine_config.noDevice = MA_TRUE;
+    engine_config.channels = audio_engine_internal::kOutputChannels;
+    engine_config.sampleRate = audio_engine_internal::kOutputSampleRate;
+    engine_config.pContext = &impl->context;
+    if (ma_engine_init(&engine_config, &impl->engine) != MA_SUCCESS) {
+        LOG_TAG_W("AUDIO", "%s",
+                  userMessage("Audio engine failed to start; file and video audio will be silent.",
+                              "Run with --no-audio to skip audio.", {}, "", {})
+                      .c_str());
+        return false;
+    }
+    impl->engine_ok = true;
+    ma_engine_set_volume(&impl->engine, impl->master_volume);
     return true;
 }
 
 void AudioEngine::init(const Options& options) {
     if (impl->disabled || impl->engine_ok) return;
+    std::lock_guard<std::mutex> lock(impl->device_mutex);
     impl->device_name = options.device;
     impl->capture_wanted = options.capture;
-    openPlayback();
-    openCapture();
-}
-
-void AudioEngine::openPlayback() {
-    impl->has_playback_id = false;
-    if (!ensureContext()) {
-        LOG_TAG_W("AUDIO", "Audio context unavailable; file and video audio will be silent");
-        return;
-    }
-
-    ma_engine_config engine_config = ma_engine_config_init();
-    engine_config.channels = 2;
-    engine_config.sampleRate = 48000;
-    engine_config.pContext = &impl->context;
-    if (!isDefaultDevice(impl->device_name)) {
-        impl->has_playback_id = findPlaybackId(impl->context, impl->device_name, impl->playback_id);
-        if (!impl->has_playback_id)
-            LOG_TAG_W("AUDIO", "%s",
-                      userMessage("No playback device matches '" + impl->device_name + "'; using the default.",
-                                  "Pass a device name from --list-audio-devices to --audio-device.", {}, "", {})
-                          .c_str());
-    }
-    if (impl->has_playback_id) engine_config.pPlaybackDeviceID = &impl->playback_id;
-
-    if (ma_engine_init(&engine_config, &impl->engine) != MA_SUCCESS) {
-        LOG_TAG_W("AUDIO", "%s",
-                  userMessage("No playback device available; file and video audio will be silent.",
-                              "Run with --no-audio to skip audio.", {}, "", {})
-                      .c_str());
-        return;
-    }
-    impl->engine_ok = true;
-    ma_engine_set_volume(&impl->engine, impl->master_volume);
-    LOG_TAG_I("AUDIO", "Playback device opened (%u Hz, %u channels)", ma_engine_get_sample_rate(&impl->engine),
-              ma_engine_get_channels(&impl->engine));
-}
-
-void AudioEngine::closePlayback() {
-    if (!impl->engine_ok) return;
-    ma_engine_uninit(&impl->engine);
-    impl->engine_ok = false;
-}
-
-void AudioEngine::openCapture() {
-    if (impl->capture_ok || !impl->capture_wanted || !ensureContext()) return;
-
-    ma_device_info* playback_devices = nullptr;
-    ma_uint32 playback_count = 0;
-    ma_device_info* capture_devices = nullptr;
-    ma_uint32 capture_count = 0;
-    ma_context_get_devices(&impl->context, &playback_devices, &playback_count, &capture_devices, &capture_count);
-
-    // The monitor of the output we play on, falling back to the system default output.
-    const ma_device_id* output_id = impl->has_playback_id ? &impl->playback_id : nullptr;
-    ma_device_info output = {};
-    const bool has_output =
-        ma_context_get_device_info(&impl->context, ma_device_type_playback, output_id, &output) == MA_SUCCESS;
-
-    const ma_device_info* monitor = nullptr;
-    for (ma_uint32 i = 0; i < capture_count; ++i) {
-        if (!nameContains(capture_devices[i].name, "monitor")) continue;
-        if (monitor == nullptr) monitor = &capture_devices[i];
-        if (has_output && nameContains(capture_devices[i].name, output.name)) {
-            monitor = &capture_devices[i];
-            break;
-        }
-    }
-
-    if (!monitor) {
-        LOG_TAG_W("AUDIO", "No output monitor found; audio spectrum stays at zero");
-        return;
-    }
-
-    ma_device_config capture_config = ma_device_config_init(ma_device_type_capture);
-    capture_config.capture.format = ma_format_f32;
-    capture_config.capture.channels = 2;
-    capture_config.capture.pDeviceID = &monitor->id;
-    capture_config.sampleRate = 48000;
-    capture_config.dataCallback = Impl::captureCallback;
-    capture_config.pUserData = impl.get();
-
-    if (ma_device_init(&impl->context, &capture_config, &impl->capture_device) != MA_SUCCESS ||
-        ma_device_start(&impl->capture_device) != MA_SUCCESS) {
-        LOG_TAG_W("AUDIO", "Failed to open monitor capture on '%s'; audio spectrum stays at zero", monitor->name);
-        return;
-    }
-
-    impl->capture_ok = true;
-    impl->capture_logged_signal = false;
-    impl->capture_rate = impl->capture_device.sampleRate;
-    impl->capture_channels = impl->capture_device.capture.channels;
-    LOG_TAG_I("AUDIO", "Capture device opened on '%s' (%u Hz, %u channels, spectrum enabled)", monitor->name,
-              impl->capture_rate, impl->capture_channels);
-}
-
-void AudioEngine::closeCapture() {
-    if (impl->capture_ok) {
-        ma_device_uninit(&impl->capture_device);
-        impl->capture_ok = false;
-    }
-    impl->pending_valid = false;
-    std::fill(std::begin(impl->band_power_left), std::end(impl->band_power_left), 0.0f);
-    std::fill(std::begin(impl->band_power_right), std::end(impl->band_power_right), 0.0f);
-    impl->spectrum = Spectrum{};
+    if (!openEngine()) return;
+    reconcileDevices();
+    startWatcher();
 }
 
 void AudioEngine::releaseSounds() {
@@ -195,13 +80,20 @@ void AudioEngine::releaseSounds() {
 
 void AudioEngine::shutdown() {
     if (!impl) return;
+    // The watcher must be gone before devices are torn down; it takes device_mutex on every poll.
+    stopWatcher();
     releaseSounds();
 
     impl->groups = {Impl::GroupState{}};
     impl->group_free.clear();
 
+    std::lock_guard<std::mutex> lock(impl->device_mutex);
     closeCapture();
     closePlayback();
+    if (impl->engine_ok) {
+        ma_engine_uninit(&impl->engine);
+        impl->engine_ok = false;
+    }
     if (impl->context_ok) {
         ma_context_uninit(&impl->context);
         impl->context_ok = false;
@@ -209,15 +101,11 @@ void AudioEngine::shutdown() {
 }
 
 bool AudioEngine::setPlaybackDevice(const std::string& device) {
+    std::lock_guard<std::mutex> lock(impl->device_mutex);
     impl->device_name = device;
     if (impl->disabled) return false;
-    // Sounds and streams belong to the old engine; the caller reloads the wallpaper that owns them.
-    releaseSounds();
-    closeCapture();
-    closePlayback();
-    openPlayback();
-    openCapture();
-    return impl->engine_ok;
+    reconcileDevices();
+    return impl->playback_ok;
 }
 
 const std::string& AudioEngine::playbackDevice() const {
@@ -225,12 +113,15 @@ const std::string& AudioEngine::playbackDevice() const {
 }
 
 void AudioEngine::setCaptureEnabled(bool enabled) {
+    std::lock_guard<std::mutex> lock(impl->device_mutex);
     impl->capture_wanted = enabled;
-    if (enabled) {
-        openCapture();
-    } else {
+    if (!enabled) {
         closeCapture();
+        return;
     }
+    if (!impl->engine_ok) return;
+    resolveSink();
+    syncCapture();
 }
 
 std::vector<std::string> AudioEngine::playbackDeviceNames() {

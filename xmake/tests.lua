@@ -195,7 +195,7 @@ add_test("wallpaper_instance_tests", {"tests/wallpaper_instance_test.cpp", "src/
 add_test("prepared_load_tests", {"tests/prepared_load_test.cpp"})
 
 add_test("audio_engine_tests", {"tests/audio_engine_test.cpp", "src/shared/audio/audio_engine.cpp", "src/shared/core/user_message.cpp",
-                                "src/shared/audio/miniaudio_impl.cpp",
+                                "src/shared/audio/miniaudio_impl.cpp", "src/shared/audio/audio_engine_device.cpp",
                                 "src/shared/audio/audio_engine_stream.cpp", "src/shared/audio/audio_engine_spectrum.cpp",
                                 "src/shared/audio/ogg_decoder.cpp", "src/shared/core/vfs.cpp",
                                 "src/shared/core/logger.cpp"},

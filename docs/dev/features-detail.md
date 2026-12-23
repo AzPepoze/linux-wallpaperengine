@@ -365,6 +365,7 @@ Effects load from the install (see [wallpaper-engine-assets.md](wallpaper-engine
     - Band levels average the last 50 ms, rise over about 30 ms and fall over 0.14 s
     - Spectrum uniforms for shaders and `engine.registerAudioBuffers` for scripts
     - Output device and spectrum on/off can change on a running wallpaper (`--audio-device`, `--no-audio-processing`)
+    - Falls back to the system output while the chosen output is missing, and returns to it when it is back
   - Missing
     - Zeros when no monitor device exists
     - No volume control UI

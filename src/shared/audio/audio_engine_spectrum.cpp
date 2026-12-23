@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <iterator>
 #include <mutex>
 #include <vector>
 
@@ -110,6 +111,7 @@ void smoothBands(const float* peaks, float dt, float* band_power, float* smoothe
 void AudioEngine::Impl::captureCallback(ma_device* device, void*, const void* input, ma_uint32 frame_count) {
     auto* impl = static_cast<Impl*>(device->pUserData);
     if (!impl || !input || frame_count == 0 || impl->capture_channels == 0) return;
+    impl->capture_callbacks.fetch_add(1, std::memory_order_relaxed);
     const auto* samples = static_cast<const float*>(input);
     const uint32_t channels = impl->capture_channels;
     const uint32_t copied = std::min(frame_count, kFftSize);
@@ -141,18 +143,23 @@ void AudioEngine::Impl::captureCallback(ma_device* device, void*, const void* in
 }
 
 void AudioEngine::update(float dt) {
-    // Closing capture already zeroed the bands, so there is nothing to smooth.
+    // The lock also keeps the watcher thread, which closes capture, away from the spectrum below.
+    std::lock_guard<std::mutex> lock(impl->capture_mutex);
+    if (impl->spectrum_stale) {
+        impl->spectrum_stale = false;
+        std::fill(std::begin(impl->band_power_left), std::end(impl->band_power_left), 0.0f);
+        std::fill(std::begin(impl->band_power_right), std::end(impl->band_power_right), 0.0f);
+        impl->spectrum = Spectrum{};
+    }
+    // Closed capture has no bands to smooth.
     if (!impl->capture_ok) return;
     float target_left[kBandCount] = {};
     float target_right[kBandCount] = {};
     bool has_target = false;
-    {
-        std::lock_guard<std::mutex> lock(impl->capture_mutex);
-        if (impl->pending_valid) {
-            memcpy(target_left, impl->pending_left, sizeof(target_left));
-            memcpy(target_right, impl->pending_right, sizeof(target_right));
-            has_target = true;
-        }
+    if (impl->pending_valid) {
+        memcpy(target_left, impl->pending_left, sizeof(target_left));
+        memcpy(target_right, impl->pending_right, sizeof(target_right));
+        has_target = true;
     }
 
     if (has_target && !impl->capture_logged_signal) {

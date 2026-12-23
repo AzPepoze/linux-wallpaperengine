@@ -706,7 +706,7 @@ void WallpaperManager::pollControl(EngineContext& ctx) {
     }
 }
 
-void WallpaperManager::applyAudioRequest(EngineContext& ctx, const SwitchRequest& request) {
+void WallpaperManager::applyAudioRequest([[maybe_unused]] EngineContext& ctx, const SwitchRequest& request) {
     AudioEngine& audio = AudioEngine::instance();
     if (request.has_volume || request.has_muted) {
         float volume = request.has_volume ? request.volume / 100.0f : audio.masterVolume();
@@ -721,14 +721,6 @@ void WallpaperManager::applyAudioRequest(EngineContext& ctx, const SwitchRequest
                   userMessage("could not open output '" + request.audio_device + "'; audio stays silent.",
                               "Pick a device with --audio-device, or list them with --list-audio-devices.", {}, "", {})
                       .c_str());
-    // The engine reopened, so sounds and video audio of the running wallpaper must be loaded again.
-    if (request.path.empty() && active_instance_ && !pending_switch_) {
-        SwitchRequest reload;
-        reload.path = ctx.wallpaper_path;
-        reload.is_pkg = ctx.is_pkg;
-        reload.properties = ctx.user_properties.toStrings();
-        pending_switch_ = std::move(reload);
-    }
 }
 
 bool WallpaperManager::takePendingSwitch(SwitchRequest& out) {

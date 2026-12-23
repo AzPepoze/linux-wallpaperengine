@@ -45,7 +45,8 @@ class AudioEngine {
     void setAudioDisabled(bool disabled);
     bool isAudioDisabled() const;
 
-    // Reopens playback on another device. Live sounds and streams are dropped; callers reload them.
+    // Plays on the named output, or on the system output while the named one is missing; it is
+    // picked up again when it returns. Live sounds and streams keep playing. Returns whether playback is open.
     bool setPlaybackDevice(const std::string& device);
     const std::string& playbackDevice() const;
     void setCaptureEnabled(bool enabled);
@@ -89,18 +90,32 @@ class AudioEngine {
     bool hasCapture() const;
 
    private:
+    struct Impl;
+
     AudioEngine();
-    bool ensureContext();
-    void openPlayback();
-    void closePlayback();
-    void openCapture();
-    void closeCapture();
-    void releaseSounds();
     ~AudioEngine();
     AudioEngine(const AudioEngine&) = delete;
     AudioEngine& operator=(const AudioEngine&) = delete;
 
-    struct Impl;
+    bool ensureContext();
+    bool openEngine();
+    void releaseSounds();
+    void startWatcher();
+    void stopWatcher();
+    void watchDevices();
+    void pollDevices();
+    void reconcileDevices();
+    void resolveSink();
+    void reportPreferredState(bool found);
+    void syncPlayback();
+    void openPlayback();
+    void closePlayback();
+    void notePlaybackFailure();
+    void syncCapture();
+    void openCapture();
+    void closeCapture();
+    void noteCaptureFailure(const std::string& reason);
+
     std::unique_ptr<Impl> impl;
 };
 
