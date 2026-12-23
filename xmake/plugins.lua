@@ -33,10 +33,16 @@ local function generate_wayland_protocols(target)
     end
     target:add("includedirs", outdir)
 
-    -- Some distros keep the Wayland headers outside /usr/include; pkg-config prints only those folders.
-    local wayland_cflags = os.iorunv("pkg-config", {"--cflags-only-I", "wayland-client"}):trim()
-    for flag in wayland_cflags:gmatch("%S+") do
-        target:add("includedirs", flag:sub(3))
+    -- Some distros keep these headers outside /usr/include; pkg-config prints only those folders.
+    local header_packages = {"wayland-client"}
+    if has_config("xkbcommon") then
+        table.insert(header_packages, "xkbcommon")
+    end
+    for _, package in ipairs(header_packages) do
+        local cflags = os.iorunv("pkg-config", {"--cflags-only-I", package}):trim()
+        for flag in cflags:gmatch("%S+") do
+            target:add("includedirs", flag:sub(3))
+        end
     end
 end
 
