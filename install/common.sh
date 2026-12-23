@@ -147,7 +147,7 @@ run_for_dir() {
     fi
 }
 
-# Release mode: copy files into $1, creating it when needed.
+# Copies files into $1, creating it when needed.
 copy_files() {
     local dest="$1"
     shift
@@ -248,8 +248,8 @@ extract_release() {
 
 install_release_files() {
     local bin_dir="$PREFIX/bin" lib_dir="$PREFIX/lib/linux-wallpaperengine"
-    copy_files "$bin_dir" "$RELEASE_ROOT"/bin/*
-    run_for_dir "$bin_dir" chmod 755 "$bin_dir/linux-wallpaperengine" "$bin_dir/linux-wallpaperengine-webrender"
+    run_for_dir "$bin_dir" install -d -- "$bin_dir"
+    run_for_dir "$bin_dir" install -m 755 -t "$bin_dir" -- "$RELEASE_ROOT"/bin/*
     copy_files "$lib_dir" "$RELEASE_ROOT"/lib/linux-wallpaperengine/*
     copy_files "$PREFIX/share/linux-wallpaperengine/compositors/gnome/lwe-gnome@azpepoze" \
         "$RELEASE_ROOT"/share/linux-wallpaperengine/compositors/gnome/lwe-gnome@azpepoze/*
@@ -368,7 +368,10 @@ build_project() {
 
 install_project() {
     start_step "Installing to $PREFIX"
-    xmake install -P "$CLONE_DIR" --admin -o "$PREFIX"
+    # xmake install --admin forgets the build mode and finds no program, so only the copy uses sudo.
+    RELEASE_ROOT="$TMP_DIR/stage"
+    xmake install -P "$CLONE_DIR" -o "$RELEASE_ROOT"
+    install_release_files
 }
 
 install_from_git() {
