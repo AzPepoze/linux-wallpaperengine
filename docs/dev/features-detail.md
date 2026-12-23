@@ -238,6 +238,7 @@ Effects load from the install (see [wallpaper-engine-assets.md](wallpaper-engine
     - `--performance-profile` also reports a GPU time per layer draw and composite (`draw/<layer>`, `composite/<layer>`) next to the per-pass spans
     - Effect chains on layers authored larger than they are drawn (including puppets and multi-target effects such as shine) run at the on-screen size; shaders still see the authored size in `g_TextureNResolution`, `g_Screen` and `g_TexelSize`, so texel-offset blurs keep their look. Shaders that read the pixel position (`gl_FragCoord`, derivatives) and full-screen layers keep the full size. Puppet and model targets follow the same setting. `--resolution native` disables the reduction, and `--resolution WxH` sizes the targets as if the output were that size
     - Vertex inputs are bound by the pipeline layout order, so shaders may declare attributes in any order (the native rope particle shader does)
+    - Shaders that write their fragment inputs (for example `v_TexCoord.xz *= v_reciprocalAspect;`) work: a written input becomes a global copy seeded from the input at the start of `main`
   - Missing
     - Full vertex attribute support (2D `a_Position` / `a_TexCoord` and the particle layout only)
     - Some GLSL constructs the rewrites do not cover
