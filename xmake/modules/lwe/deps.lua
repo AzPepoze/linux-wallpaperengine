@@ -7,7 +7,7 @@
 local OS_RELEASE_ENV = "LWE_OS_RELEASE"
 local OS_RELEASE_FILE = "/etc/os-release"
 
-local TOOLS = {"c++", "pkg-config", "git", "cmake", "curl"}
+local TOOLS = {"clang++", "ld.lld", "c++", "pkg-config", "git", "cmake", "curl"}
 local MODULES = {
     "vulkan", "x11", "xcursor", "xi", "libavformat", "libavcodec", "libavutil",
     "libswscale", "libswresample", "libva", "libva-drm", "libdrm",
@@ -22,7 +22,7 @@ local DISTRO_IDS = {
 
 local PACKAGES = {
     arch = {
-        "gcc", "pkgconf", "git", "cmake",
+        "clang", "lld", "gcc", "pkgconf", "git", "cmake",
         "vulkan-icd-loader", "shader-slang",
         "libx11", "libxcursor", "libxi",
         "ffmpeg", "libva", "libdrm",
@@ -30,7 +30,7 @@ local PACKAGES = {
         "systemd", "libxrandr", "qt6-webengine",
     },
     debian = {
-        "build-essential", "pkg-config", "git", "cmake", "curl",
+        "clang", "lld", "build-essential", "pkg-config", "git", "cmake", "curl",
         "libvulkan-dev", "libx11-dev", "libxcursor-dev", "libxi-dev",
         "libavformat-dev", "libavcodec-dev", "libavutil-dev", "libswscale-dev", "libswresample-dev",
         "libva-dev", "libdrm-dev",
@@ -38,7 +38,7 @@ local PACKAGES = {
         "libsystemd-dev", "libxrandr-dev", "qt6-webengine-dev",
     },
     fedora = {
-        "gcc-c++", "git", "pkgconf-pkg-config", "cmake", "curl",
+        "clang", "lld", "gcc-c++", "git", "pkgconf-pkg-config", "cmake", "curl",
         "vulkan-loader-devel",
         "libX11-devel", "libXcursor-devel", "libXi-devel",
         "libva-devel", "libdrm-devel",
@@ -46,7 +46,7 @@ local PACKAGES = {
         "systemd-devel", "libXrandr-devel", "qt6-qtwebengine-devel",
     },
     opensuse = {
-        "gcc-c++", "git", "pkgconf-pkg-config", "cmake", "curl",
+        "clang", "lld", "gcc-c++", "git", "pkgconf-pkg-config", "cmake", "curl",
         "vulkan-devel",
         "libX11-devel", "libXcursor-devel", "libXi-devel",
         "libva-devel", "libdrm-devel",
