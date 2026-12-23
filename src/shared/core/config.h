@@ -16,7 +16,8 @@ constexpr float kDefaultSceneHeight = 1080.0f;
 
 const std::vector<std::string> kEngineSearchPaths = {
     "~/.local/share/Steam/steamapps/common/wallpaper_engine", "~/.steam/steam/steamapps/common/wallpaper_engine",
-    "~/.steam/root/steamapps/common/wallpaper_engine", "~/Steam/steamapps/common/wallpaper_engine"};
+    "~/.steam/root/steamapps/common/wallpaper_engine", "~/Steam/steamapps/common/wallpaper_engine",
+    "~/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/common/wallpaper_engine"};
 
 const std::map<std::string, std::string> kUniformNameMap = {
     {"scale", "g_Scale"},       {"sens", "g_Sensitivity"},    {"center", "g_Center"},          {"speed", "g_Speed"},
