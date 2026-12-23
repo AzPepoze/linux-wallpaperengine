@@ -124,6 +124,10 @@ add_test("shader_tests", {"tests/shader_preprocess_test.cpp", "src/shared/graphi
 add_test("vulkan_source_tests", {"tests/vulkan_source_test.cpp", "src/shared/graphics/shader/shader_vulkan_source.cpp",
                                   "src/shared/core/logger.cpp", "src/shared/core/disk_cache.cpp"},
          {"sokol"})
+
+add_test("uniform_layout_tests", {"tests/uniform_layout_test.cpp", "src/shared/graphics/shader/shader_uniform_layout.cpp",
+                                  "src/shared/core/logger.cpp"},
+         {"sokol"})
 target("vulkan_source_tests")
     add_rules("lwe.slang")
 target_end()
