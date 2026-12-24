@@ -9,6 +9,7 @@
 
 #include "shared/core/build_config.h"
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 
 #ifdef LWE_HAVE_XKBCOMMON
@@ -321,7 +322,9 @@ void WaylandLayerSurface::Impl::applyScale() {
 bool WaylandLayerSurface::Impl::connect() {
     display = wl_display_connect(nullptr);
     if (!display) {
-        LOG_E("[LAYER] cannot connect to the Wayland display");
+        LOG_E("%s", userMessage("[LAYER] cannot connect to the Wayland display.",
+                                "Check that WAYLAND_DISPLAY is set and the compositor is running.", {}, "", {})
+                        .c_str());
         return false;
     }
     registry = wl_display_get_registry(display);
@@ -342,9 +345,10 @@ bool WaylandLayerSurface::Impl::chooseOutput() {
     if (config.output.empty()) return true;
     const int index = layer_options::findOutput(names, config.output);
     if (index < 0) {
-        std::string available;
-        for (const std::string& name : names) available += (available.empty() ? "" : ", ") + name;
-        LOG_E("[LAYER] output '%s' not found (available: %s)", config.output.c_str(), available.c_str());
+        LOG_E("%s",
+              userMessage("[LAYER] output '" + config.output + "' not found.",
+                          "Pass one of the available outputs to -r/--screen-root.", {}, "Available outputs:", names)
+                  .c_str());
         return false;
     }
     target = outputs[static_cast<size_t>(index)].get();

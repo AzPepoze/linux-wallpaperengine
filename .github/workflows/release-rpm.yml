@@ -1,0 +1,70 @@
+name: release-rpm
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # Container jobs run as root, and xmake refuses to run as root without this.
+  XMAKE_ROOT: y
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    timeout-minutes: 90
+    steps:
+      - name: Install git
+        run: dnf install -y git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: Trust the checkout for git
+        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install build dependencies
+        run: |
+          dnf install -y \
+            gcc-c++ git pkgconf-pkg-config cmake curl \
+            vulkan-loader-devel libX11-devel libXcursor-devel libXi-devel \
+            libva-devel libdrm-devel wayland-devel wayland-protocols-devel libxkbcommon-devel \
+            systemd-devel libXrandr-devel qt6-qtwebengine-devel \
+            libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswscale-free-devel libswresample-free-devel \
+            cjson-devel lz4-devel \
+            xmake clang lld nasm unzip file desktop-file-utils appstream
+      - uses: ./.github/actions/xmake-cache
+        with:
+          name: rpm-fedora-latest
+      - name: Configure
+        run: xmake f -P . -m release -y
+      - name: Build
+        run: xmake build -P .
+      - name: Stage
+        run: packaging/shared/lib/stage.sh "$RUNNER_TEMP/stage"
+      - name: Package rpm
+        run: |
+          VERSION="$(packaging/shared/lib/version.sh)"
+          mkdir -p dist
+          packaging/shared/lib/nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-rpm
+          path: dist/
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-rpm
+          path: dist
+      - name: Install the rpm
+        run: dnf install -y ./dist/*.rpm
+      - name: Run --version
+        run: linux-wallpaperengine --version

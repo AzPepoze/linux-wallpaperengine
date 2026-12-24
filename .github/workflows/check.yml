@@ -16,17 +16,44 @@ jobs:
   # Static analysis needs no graphics dependencies, so it runs on a stock runner.
   # Building and the unit tests need Slang and the Vulkan/FFmpeg/Wayland development packages.
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cppcheck
-      - uses: xmake-io/github-action-setup-xmake@v1
-        with:
-          xmake-version: latest
+          sudo apt-get install -y cppcheck xmake
       - name: Static analysis
         run: xmake check
+
+  # Same Arch package set as xmake/tasks/deps.lua, plus the toolchain.
+  tests:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      # The container runs as root, and xmake refuses to run as root without this.
+      XMAKE_ROOT: y
+    steps:
+      - name: Install git
+        run: pacman -Sy --noconfirm git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --needed --noconfirm \
+            base-devel xmake gcc pkgconf git cmake \
+            vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
+            wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
+            clang lld nasm unzip file ttf-dejavu
+      - uses: ./.github/actions/xmake-cache
+        with:
+          name: tests-archlinux
+      - name: Build and run unit tests
+        run: |
+          xmake f -P . -m debug -y
+          xmake build -P .
+          xmake test -P .

@@ -286,7 +286,55 @@ void testPreparationCacheIdentity() {
     CHECK(key != shader_preparation::preparedKey(b, "vertex", "fragment"));
 }
 
+// A fragment input the source writes is copied to a global, seeded at the top of main.
+void testWrittenFragmentInputIsWritable() {
+    sg_shader_desc desc = {};
+    const std::string source =
+        "in vec2 v_TexCoord;\n"
+        "out vec4 frag_color;\n"
+        "void main() {\n"
+        "    v_TexCoord.xz *= 2.0;\n"
+        "    frag_color = vec4(v_TexCoord, 0.0, 1.0);\n"
+        "}\n";
+    const std::string fragment = make_vulkan_source(desc, source, SG_SHADERSTAGE_FRAGMENT);
+    CHECK(contains(fragment, "in vec2 _lwe_in_v_TexCoord;"));
+    CHECK(contains(fragment, "\nvec2 v_TexCoord;\n"));
+    CHECK(contains(fragment, "v_TexCoord = _lwe_in_v_TexCoord;"));
+}
+
+// An input passed to an inout parameter counts as written too.
+void testInoutArgumentFragmentInputIsWritable() {
+    sg_shader_desc desc = {};
+    const std::string source =
+        "in vec2 v_Uv;\n"
+        "out vec4 frag_color;\n"
+        "void bump(inout vec2 value) { value += vec2(1.0); }\n"
+        "void main() {\n"
+        "    bump(v_Uv);\n"
+        "    frag_color = vec4(v_Uv, 0.0, 1.0);\n"
+        "}\n";
+    const std::string fragment = make_vulkan_source(desc, source, SG_SHADERSTAGE_FRAGMENT);
+    CHECK(contains(fragment, "in vec2 _lwe_in_v_Uv;"));
+    CHECK(contains(fragment, "v_Uv = _lwe_in_v_Uv;"));
+}
+
+// A fragment input that is only read keeps its declaration untouched.
+void testUnwrittenFragmentInputIsUnchanged() {
+    sg_shader_desc desc = {};
+    const std::string source =
+        "in vec2 v_TexCoord;\n"
+        "out vec4 frag_color;\n"
+        "void main() { frag_color = vec4(v_TexCoord, 0.0, 1.0); }\n";
+    const std::string fragment = make_vulkan_source(desc, source, SG_SHADERSTAGE_FRAGMENT);
+    CHECK(contains(fragment, "in vec2 v_TexCoord;"));
+    CHECK(!contains(fragment, "_lwe_in_"));
+    CHECK(!contains(fragment, "_LWE_WRITABLE_"));
+}
+
 int main() {
+    testWrittenFragmentInputIsWritable();
+    testInoutArgumentFragmentInputIsWritable();
+    testUnwrittenFragmentInputIsUnchanged();
     testLeftoverUniformsAreZeroed();
     testLightsAreBoundMembers();
     testLightingV1Injection();

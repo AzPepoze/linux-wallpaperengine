@@ -22,6 +22,18 @@ namespace {
 bool readFileBytes(const char* path, std::vector<uint8_t>& out) {
     return vfs::readAll(path, out) && !out.empty();
 }
+
+void addMarginsToPositions(std::vector<float>& positions, const puppet_margins::Margins& margin) {
+    for (size_t i = 0; i + 1 < positions.size(); i += 3) {
+        positions[i] += (float)margin.left;
+        positions[i + 1] += (float)margin.top;
+    }
+}
+
+int marginedTargetSide(int target_side, int layer_side, int margin_sum) {
+    const double scaled = target_side * (double)(layer_side + margin_sum) / layer_side;
+    return std::max(1, (int)std::lround(scaled));
+}
 }  // namespace
 
 void ImageLayer::loadPuppet(const char* mdl_rel_path, EngineContext& ctx) {
@@ -106,18 +118,24 @@ void ImageLayer::updatePuppetPositions(int width, int height) {
         puppet_positions[i + 1] = center_y - puppet_skinned[i + 1];
         puppet_positions[i + 2] = 0.0f;
     }
+    if (width != puppet_layer_width || height != puppet_layer_height) puppet_margin = {};
+    puppet_layer_width = width;
+    puppet_layer_height = height;
+    puppet_margin = puppet_margins::grown(puppet_margin, puppet_positions, width, height);
+    addMarginsToPositions(puppet_positions, puppet_margin);
     if (puppet_position_buffer.id == SG_INVALID_ID) return;
     sg_range range = {puppet_positions.data(), puppet_positions.size() * sizeof(float)};
     sg_update_buffer(puppet_position_buffer, &range);
 }
 
-bool ImageLayer::renderGeometry(EngineContext& ctx, int width, int height, const std::function<void()>& draw) {
+bool ImageLayer::renderGeometry(EngineContext& ctx, int width, int height, const std::function<void()>& draw,
+                                const puppet_margins::Margins& margins) {
     width = std::max(1, width);
     height = std::max(1, height);
     // Geometry stays in layer pixels; the target only needs the size it is drawn at.
     const auto target = layerTargetSize(ctx, width, height);
-    const int target_width = target.first;
-    const int target_height = target.second;
+    const int target_width = marginedTargetSide(target.first, width, margins.left + margins.right);
+    const int target_height = marginedTargetSide(target.second, height, margins.top + margins.bottom);
     if (!ensurePuppetTarget(target_width, target_height)) return false;
 
     const float saved_view_width = ctx.renderer.view_width;
@@ -140,8 +158,7 @@ bool ImageLayer::renderGeometry(EngineContext& ctx, int width, int height, const
     resolve_pass.attachments.colors[0] = puppet_straight.attachment_view;
     sg_begin_pass(&resolve_pass);
     renderer_update_viewport(&ctx.renderer, (float)target_width, (float)target_height);
-    renderer_draw_unpremultiplied(&ctx.renderer, puppet_target.texture_view, (float)target_width,
-                                  (float)target_height);
+    renderer_draw_unpremultiplied(&ctx.renderer, puppet_target.texture_view, (float)target_width, (float)target_height);
     sg_end_pass();
 
     renderer_update_viewport(&ctx.renderer, saved_view_width, saved_view_height);
@@ -168,9 +185,15 @@ bool ImageLayer::renderPuppet(EngineContext& ctx) {
     width = std::max(1, width);
     height = std::max(1, height);
     updatePuppetPositions(width, height);
-    return renderGeometry(ctx, width, height, [&] {
-        const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        renderer_draw_mesh(ctx, &ctx.renderer, puppet_position_buffer, puppet_uv_buffer, puppet_index_buffer,
-                           puppet_index_count, source_image, source_view, white, (float)width, (float)height);
-    });
+    const int draw_width = width + puppet_margin.left + puppet_margin.right;
+    const int draw_height = height + puppet_margin.top + puppet_margin.bottom;
+    return renderGeometry(
+        ctx, width, height,
+        [&] {
+            const float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+            renderer_draw_mesh(ctx, &ctx.renderer, puppet_position_buffer, puppet_uv_buffer, puppet_index_buffer,
+                               puppet_index_count, source_image, source_view, white, (float)draw_width,
+                               (float)draw_height);
+        },
+        puppet_margin);
 }

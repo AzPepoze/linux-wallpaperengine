@@ -6,7 +6,7 @@
 
 #include "render_diagnostics.h"
 
-class EngineContext;
+struct EngineContext;
 
 namespace render_diagnostics_internal {
 void exportBundleAsync(DiagnosticExportPayload payload, const std::atomic<bool>* cancel);

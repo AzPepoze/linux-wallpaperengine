@@ -1,0 +1,129 @@
+# Maintainer: AzPepoze
+# Builds Linux Wallpaper Engine from the git repository (there is no release yet).
+#
+# Use:  cd packaging/arch && makepkg -si
+# Inside this checkout it builds the working tree (uncommitted changes
+# included); copied elsewhere it clones the repository instead.
+
+pkgname=linux-wallpaper-engine
+pkgver=0.2.0
+pkgrel=1
+pkgdesc="Plays Wallpaper Engine projects on Linux (beta)"
+arch=('x86_64')
+url="https://github.com/AzPepoze/linux-wallpaperengine"
+license=('GPL-3.0-only')
+
+# Needed to run the program.
+depends=(
+    'vulkan-icd-loader'
+    'shader-slang'
+    'libx11'
+    'libxcursor'
+    'libxi'
+    'ffmpeg'
+    'libva'
+    'libdrm'
+)
+
+# Optional features.
+optdepends=(
+    'wayland: desktop background on Wayland'
+    'libxkbcommon: text input on the Wayland desktop background'
+    'systemd: current song info for wallpapers'
+    'libxrandr: desktop window on X11'
+    'qt6-webengine: web wallpapers'
+    'vulkan-radeon: graphics driver for AMD (install one graphics driver)'
+    'vulkan-intel: graphics driver for Intel (install one graphics driver)'
+    'nvidia-utils: graphics driver for NVIDIA (install one graphics driver)'
+    'libva-mesa-driver: hardware video decoding on AMD and Intel'
+    'libpulse: sound output'
+    'alsa-lib: sound output (used when PulseAudio is not available)'
+)
+
+makedepends=(
+    'xmake'
+    'clang'
+    'lld'
+    'pkgconf'
+    'git'
+    'wayland'
+    'wayland-protocols'
+    'libxkbcommon'
+    'systemd'
+    'libxrandr'
+    'qt6-webengine'
+)
+
+# This checkout's root when PKGBUILD runs inside it (packaging/arch/../..).
+_local_checkout() {
+    local build_dir="${startdir:-$(dirname "${BASH_SOURCE[0]}")}"
+    local candidate="$build_dir/../.."
+    if [[ -e "$candidate/.git" && -f "$candidate/xmake.lua" ]]; then
+        cd "$candidate" && pwd
+    fi
+}
+
+_local_root="$(_local_checkout)"
+if [[ -n "$_local_root" ]]; then
+    # prepare() copies the checkout, so there is nothing to download.
+    source=()
+    sha256sums=()
+else
+    source=("$pkgname::git+${url}.git")
+    sha256sums=('SKIP')
+fi
+
+pkgver() {
+    local root="$srcdir/$pkgname"
+    local checkout
+    checkout="$(_local_checkout)"
+    if [[ -n "$checkout" ]]; then
+        root="$checkout"
+    fi
+    cd "$root"
+    local version
+    version="$(<"$root/VERSION")"
+    if git -C "$root" describe --tags --exact-match --match "v$version" HEAD >/dev/null 2>&1; then
+        printf "%s" "$version"
+        return 0
+    fi
+    printf "%s.r%s.g%s" "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+    local checkout
+    checkout="$(_local_checkout)"
+    if [[ -n "$checkout" ]]; then
+        msg2 "Using local checkout: $checkout"
+        rm -rf "$srcdir/$pkgname"
+        mkdir -p "$srcdir/$pkgname"
+        tar -C "$checkout" \
+            --exclude='./.cache' --exclude='./.claude' --exclude='./.worktrees' \
+            --exclude='./.xmake' --exclude='./bin' --exclude='./build' \
+            --exclude='./compile_commands.json' --exclude='./config.json' \
+            --exclude='./converted' --exclude='./diagnostics' \
+            --exclude='./extracted' --exclude='./tmp' --exclude='./utils/out' \
+            --exclude='./packaging/arch/linux-wallpaper-engine' \
+            --exclude='./packaging/arch/pkg' --exclude='./packaging/arch/src' \
+            --exclude='./packaging/arch/*.pkg.tar.*' \
+            -cf - . | tar -C "$srcdir/$pkgname" -xf -
+    fi
+    cd "$srcdir/$pkgname"
+    git submodule update --init
+}
+
+build() {
+    cd "$srcdir/$pkgname"
+    xmake f -P . -m release -y
+    xmake build -P . linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
+}
+
+package() {
+    cd "$srcdir/$pkgname"
+
+    # makepkg runs package() under fakeroot, which xmake sees as root.
+    xmake install -P . --root -o "$pkgdir/usr" linux-wallpaperengine linux-wallpaperengine-webrender mpris wayland x11
+
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    cp -r --no-preserve=mode,ownership LICENSES "$pkgdir/usr/share/licenses/$pkgname/"
+}

@@ -2,6 +2,7 @@
 #include <cstring>
 
 #include "shared/core/build_config.h"
+#include "shared/core/user_message.h"
 
 #if !DEBUG_BUILD
 #include "app/platform/headless/headless_runner.h"
@@ -13,7 +14,10 @@ extern "C" bool lwe_headless_requested();
 int main(int argc, char* argv[]) {
     for (int index = 1; index < argc; ++index) {
         if (strcmp(argv[index], "--sandbox") == 0) {
-            fprintf(stderr, "--sandbox is available only in debug builds.\n");
+            fprintf(stderr, "%s\n",
+                    userMessage("--sandbox is available only in debug builds.",
+                                "Build with `xmake f -m debug` to use it.", {}, "", {})
+                        .c_str());
             return 1;
         }
     }

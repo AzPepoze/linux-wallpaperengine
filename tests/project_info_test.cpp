@@ -114,6 +114,35 @@ void testPresetDependency(const fs::path& base) {
            "a preset with a missing base does not resolve");
 }
 
+void testPackedScene(const fs::path& base) {
+    fs::path typed = makeDir(base, "packed_scene");
+    writeFile(typed / "scene.pkg", "");
+    writeFile(typed / "project.json", R"({"type":"scene","file":"scene.json"})");
+    ProjectInfo info = ProjectInfo::detect(typed.string());
+    expect("packed scene", info.type == ProjectType::Scene, "type should be Scene");
+    expect("packed scene", info.entry == typed.string() + "/scene.json", "entry should be scene.json in the package");
+    expect("packed scene", info.root == typed.string(), "root should be the project folder");
+
+    fs::path untyped = makeDir(base, "packed_untyped");
+    writeFile(untyped / "scene.pkg", "");
+    writeFile(untyped / "project.json", R"({"file":"scene.json"})");
+    info = ProjectInfo::detect(untyped.string());
+    expect("packed untyped", info.type == ProjectType::Scene, "type should be Scene without a type key");
+    expect("packed untyped", info.entry == untyped.string() + "/scene.json", "entry should be scene.json in the package");
+    expect("packed untyped", info.root == untyped.string(), "root should be the project folder");
+
+    fs::path no_pkg = makeDir(base, "packed_no_pkg");
+    writeFile(no_pkg / "project.json", R"({"type":"scene","file":"scene.json"})");
+    expect("packed without pkg", ProjectInfo::detect(no_pkg.string()).type == ProjectType::None,
+           "a scene without scene.json or scene.pkg does not resolve");
+
+    fs::path web = makeDir(base, "packed_web");
+    writeFile(web / "scene.pkg", "");
+    writeFile(web / "project.json", R"({"type":"web","file":"index.html"})");
+    expect("packed web", ProjectInfo::detect(web.string()).type == ProjectType::None,
+           "a web project does not use scene.pkg as its scene");
+}
+
 void testPackagePath() {
     expect("package", isPackageFile("a/b/scene.pkg"), ".pkg should be a package");
     expect("package", !isPackageFile("a/b/scene.json"), ".json is not a package");
@@ -136,6 +165,7 @@ int main() {
     testVideoOnlyDirectory(base);
     testEmptyAndBroken(base);
     testPresetDependency(base);
+    testPackedScene(base);
     testPackagePath();
 
     fs::remove_all(base);

@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vulkan/vulkan.h>
@@ -26,6 +27,7 @@ namespace web_renderer {
 struct ExportImage {
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkDeviceSize size = 0;
     int fd = -1;
 };
 
@@ -33,6 +35,13 @@ namespace {
 
 // DRM_FORMAT_ARGB8888; the byte layout of VK_FORMAT_B8G8R8A8_UNORM.
 constexpr uint32_t kDrmFormatArgb8888 = 0x34325241;
+
+void logExports(VkPhysicalDevice physical, uint32_t width, uint32_t height, VkDeviceSize size) {
+    VkPhysicalDeviceProperties properties = {};
+    vkGetPhysicalDeviceProperties(physical, &properties);
+    fprintf(stderr, "web renderer: exporting %ux%u frames from %s (%llu bytes)\n", width, height, properties.deviceName,
+            (unsigned long long)size);
+}
 
 bool createExportImage(VkDevice device, VkPhysicalDevice physical, uint32_t width, uint32_t height, ExportImage& out) {
     VkExternalMemoryImageCreateInfo external = {VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
@@ -75,6 +84,7 @@ bool createExportImage(VkDevice device, VkPhysicalDevice physical, uint32_t widt
     allocate_info.allocationSize = requirements.size;
     allocate_info.memoryTypeIndex = memory_type;
     if (vkAllocateMemory(device, &allocate_info, nullptr, &out.memory) != VK_SUCCESS) return false;
+    out.size = requirements.size;
     if (vkBindImageMemory(device, out.image, out.memory, 0) != VK_SUCCESS) return false;
 
     auto get_fd = reinterpret_cast<PFN_vkGetMemoryFdKHR>(vkGetDeviceProcAddr(device, "vkGetMemoryFdKHR"));
@@ -203,6 +213,7 @@ bool VulkanBackend::start(const std::string& entry_url, const std::string& user_
     for (ExportImage& slot : d.images) {
         if (!createExportImage(d.device, d.physical, d.width, d.height, slot)) return false;
     }
+    logExports(d.physical, d.width, d.height, d.images[0].size);
     for (uint32_t i = 0; i < kWebDmaBufBuffers; ++i) {
         d.frame->buffers[i] = {};
         d.frame->buffers[i].fourcc = kDrmFormatArgb8888;

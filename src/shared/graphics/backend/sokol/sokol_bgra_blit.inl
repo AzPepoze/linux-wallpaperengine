@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../gpu_bgra.h"
+#include "shared/core/logger.h"
 
 namespace {
 
@@ -15,6 +16,15 @@ struct BgraState {
 };
 
 static BgraState s_bgra;
+
+// Logs the failed step of a DMA-BUF import; size and memory type are 0 and UINT32_MAX until known.
+void warnImportStep(const char* step, VkResult result, uint32_t width, uint32_t height, VkDeviceSize size,
+                    uint32_t memory_type) {
+    VkPhysicalDeviceProperties properties = {};
+    vkGetPhysicalDeviceProperties(_sg.vk.phys_dev, &properties);
+    LOG_TAG_W("WEB", "DMA-BUF import: %s failed (VkResult %d) on '%s', %ux%u, allocation %llu bytes, memory type %u",
+              step, (int)result, properties.deviceName, width, height, (unsigned long long)size, memory_type);
+}
 
 }  // namespace
 
@@ -63,8 +73,11 @@ bool gpu_init_zero_copy_bgra() {
 }
 
 bool gpu_import_bgra_dmabuf(int fd, uint32_t width, uint32_t height, ImportedBgraSurface& out) {
-    if (!_sg.vk.dev || !_sg.vk.phys_dev || fd < 0 || width == 0 || height == 0 || s_bgra.desc_layout == VK_NULL_HANDLE)
+    if (!_sg.vk.dev || !_sg.vk.phys_dev || fd < 0 || width == 0 || height == 0 || s_bgra.desc_layout == VK_NULL_HANDLE) {
+        LOG_TAG_W("WEB", "DMA-BUF import: not ready (device %d, blit setup %d, fd %d, %ux%u)", _sg.vk.dev != nullptr,
+                  s_bgra.desc_layout != VK_NULL_HANDLE, fd, width, height);
         return false;
+    }
 
     VkExternalMemoryImageCreateInfo external_info = {};
     external_info.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
@@ -83,7 +96,11 @@ bool gpu_import_bgra_dmabuf(int fd, uint32_t width, uint32_t height, ImportedBgr
     image_info.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
     image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     image_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(_sg.vk.dev, &image_info, nullptr, &out.image) != VK_SUCCESS) return false;
+    VkResult result = vkCreateImage(_sg.vk.dev, &image_info, nullptr, &out.image);
+    if (result != VK_SUCCESS) {
+        warnImportStep("vkCreateImage", result, width, height, 0, UINT32_MAX);
+        return false;
+    }
 
     VkMemoryRequirements requirements = {};
     vkGetImageMemoryRequirements(_sg.vk.dev, out.image, &requirements);
@@ -100,6 +117,8 @@ bool gpu_import_bgra_dmabuf(int fd, uint32_t width, uint32_t height, ImportedBgr
         }
     }
     if (memory_type == UINT32_MAX) {
+        warnImportStep("memory type search", VK_ERROR_FEATURE_NOT_PRESENT, width, height, requirements.size,
+                       memory_type);
         vkDestroyImage(_sg.vk.dev, out.image, nullptr);
         out.image = VK_NULL_HANDLE;
         return false;
@@ -120,12 +139,18 @@ bool gpu_import_bgra_dmabuf(int fd, uint32_t width, uint32_t height, ImportedBgr
     alloc_info.pNext = &dedicated_info;
     alloc_info.allocationSize = requirements.size;
     alloc_info.memoryTypeIndex = memory_type;
-    if (vkAllocateMemory(_sg.vk.dev, &alloc_info, nullptr, &out.memory) != VK_SUCCESS) {
+    result = vkAllocateMemory(_sg.vk.dev, &alloc_info, nullptr, &out.memory);
+    if (result != VK_SUCCESS) {
+        warnImportStep("vkAllocateMemory", result, width, height, requirements.size, memory_type);
         vkDestroyImage(_sg.vk.dev, out.image, nullptr);
         out.image = VK_NULL_HANDLE;
         return false;
     }
-    if (vkBindImageMemory(_sg.vk.dev, out.image, out.memory, 0) != VK_SUCCESS) return false;
+    result = vkBindImageMemory(_sg.vk.dev, out.image, out.memory, 0);
+    if (result != VK_SUCCESS) {
+        warnImportStep("vkBindImageMemory", result, width, height, requirements.size, memory_type);
+        return false;
+    }
 
     VkImageViewCreateInfo view_info = {};
     view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
@@ -133,14 +158,22 @@ bool gpu_import_bgra_dmabuf(int fd, uint32_t width, uint32_t height, ImportedBgr
     view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
     view_info.format = VK_FORMAT_B8G8R8A8_UNORM;
     view_info.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    if (vkCreateImageView(_sg.vk.dev, &view_info, nullptr, &out.view) != VK_SUCCESS) return false;
+    result = vkCreateImageView(_sg.vk.dev, &view_info, nullptr, &out.view);
+    if (result != VK_SUCCESS) {
+        warnImportStep("vkCreateImageView", result, width, height, requirements.size, memory_type);
+        return false;
+    }
 
     VkDescriptorSetAllocateInfo set_info = {};
     set_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     set_info.descriptorPool = s_bgra.desc_pool;
     set_info.descriptorSetCount = 1;
     set_info.pSetLayouts = &s_bgra.desc_layout;
-    if (vkAllocateDescriptorSets(_sg.vk.dev, &set_info, &out.descriptor_set) != VK_SUCCESS) return false;
+    result = vkAllocateDescriptorSets(_sg.vk.dev, &set_info, &out.descriptor_set);
+    if (result != VK_SUCCESS) {
+        warnImportStep("vkAllocateDescriptorSets", result, width, height, requirements.size, memory_type);
+        return false;
+    }
 
     VkDescriptorImageInfo image_binding = {};
     image_binding.sampler = s_bgra.sampler;

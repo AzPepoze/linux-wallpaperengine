@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 
+#include "missing_decoder.h"
 #include "shared/assets/media/media_source.h"
 #include "shared/assets/media/video_rate.h"
 #include "shared/core/logger.h"
@@ -89,7 +90,13 @@ std::unique_ptr<VideoAudioStream> VideoAudioStream::open(const char* path) {
     if (avformat_find_stream_info(stream->impl->format, nullptr) < 0) return nullptr;
     const AVCodec* decoder = nullptr;
     const int index = av_find_best_stream(stream->impl->format, AVMEDIA_TYPE_AUDIO, -1, -1, &decoder, 0);
-    if (index < 0 || !decoder) {
+    if (index == AVERROR_DECODER_NOT_FOUND) {
+        const int audio_index = av_find_best_stream(stream->impl->format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+        const AVCodecID codec = stream->impl->format->streams[audio_index]->codecpar->codec_id;
+        LOG_TAG_E(TAG, "%s", missingDecoderMessage(path, codec, true).c_str());
+        return stream;  // Valid object with hasAudio() == false.
+    }
+    if (index < 0) {
         LOG_TAG_I(TAG, "Video has no audio stream: %s", path);
         return stream;  // Valid object with hasAudio() == false.
     }

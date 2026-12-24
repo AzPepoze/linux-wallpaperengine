@@ -44,7 +44,7 @@ void ImageLayer::updateCachedView() {
     }
 }
 
-void ImageLayer::update(float dt, EngineContext& ctx) {
+void ImageLayer::updateAlpha(EngineContext& ctx) {
     if (alpha_script) {
         if (!alpha_script_started) {
             alpha_script_started = true;
@@ -59,9 +59,13 @@ void ImageLayer::update(float dt, EngineContext& ctx) {
         ScriptValue alpha = ScriptValue::makeNumber(input);
         if (alpha_script->updateValue(alpha)) alpha_script_value = alpha.number;
         tint[3] = std::clamp((float)alpha_script_value, 0.0f, 1.0f);
-    } else if (!alpha_from_timeline) {
-        tint[3] = evaluateImageAlpha(alpha_document, ctx.time);
+    } else if (!alpha_from_timeline && !alpha_from_script) {
+        tint[3] = std::clamp(baseAlphaScale(), 0.0f, 1.0f) * evaluateImageAlpha(alpha_document, ctx.time);
     }
+}
+
+void ImageLayer::update(float dt, EngineContext& ctx) {
+    updateAlpha(ctx);
     if (is_fullscreen || is_compose_region) return;
     if (has_puppet_mesh) {
         puppet_pose.advance(puppet, puppet_layers, dt);

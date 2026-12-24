@@ -1,0 +1,73 @@
+name: release-arch
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # Container jobs run as root, and xmake refuses to run as root without this.
+  XMAKE_ROOT: y
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 90
+    steps:
+      - name: Install git
+        run: pacman -Sy --noconfirm git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: Install build dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --needed --noconfirm \
+            base-devel xmake gcc pkgconf git cmake \
+            vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
+            wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
+            clang lld nasm unzip file desktop-file-utils appstream
+      - name: Create build user
+        # makepkg refuses to run as root.
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+      - uses: actions/cache@v6
+        with:
+          path: /home/builder/.xmake/packages
+          key: xmake-packages-arch-archlinux-latest-${{ hashFiles('xmake/deps.lua') }}
+      - name: Give the build user its xmake cache
+        # The cache step creates nothing on a cache miss, so the directory is made here first.
+        run: |
+          install -d -o builder -g builder /home/builder/.xmake
+          chown -R builder /home/builder/.xmake
+      - name: Build package with makepkg
+        run: runuser -u builder -- bash -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --noconfirm --force"
+      - name: Collect package
+        run: |
+          mkdir -p dist
+          mv packaging/arch/*.pkg.tar.zst dist/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-arch
+          path: dist/
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-arch
+          path: dist
+      - name: Install the package
+        run: |
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm ./dist/*.pkg.tar.zst
+      - name: Run --version
+        run: linux-wallpaperengine --version

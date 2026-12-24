@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <iterator>
 #include <mutex>
 #include <vector>
 
@@ -11,8 +12,11 @@
 using namespace audio_engine_internal;
 
 namespace {
+constexpr float kSpectrumAverageSeconds = 0.05f;
+constexpr float kSpectrumAttackSeconds = 0.03f;
 constexpr float kSpectrumReleaseSeconds = 0.14f;
 constexpr float kSpectrumFloorDb = -60.0f;
+constexpr float kSpectrumDefaultDt = 1.0f / 60.0f;
 
 void fftRadix2(float* re, float* im, uint32_t n) {
     for (uint32_t i = 1, j = 0; i < n; ++i) {
@@ -47,6 +51,11 @@ void fftRadix2(float* re, float* im, uint32_t n) {
         }
     }
 }
+
+float bandLevel(float peak) {
+    const float db = 20.0f * log10f(peak / (float)kFftSize + 1e-7f);
+    return std::min(1.0f, std::max(0.0f, (db - kSpectrumFloorDb) / -kSpectrumFloorDb));
+}
 }  // namespace
 
 namespace audio_engine_internal {
@@ -78,8 +87,23 @@ void computeBands(const float* samples, uint32_t sample_rate, float* out_bands) 
 
         float peak = 0.0f;
         for (uint32_t bin = lo_bin; bin < hi_bin; ++bin) peak = std::max(peak, magnitude[bin]);
-        const float db = 20.0f * log10f(peak / (float)kFftSize + 1e-7f);
-        out_bands[band] = std::min(1.0f, std::max(0.0f, (db - kSpectrumFloorDb) / -kSpectrumFloorDb));
+        out_bands[band] = peak;
+    }
+}
+
+void smoothBands(const float* peaks, float dt, float* band_power, float* smoothed) {
+    const float step = dt > 0.0f ? dt : kSpectrumDefaultDt;
+    const float average_keep = expf(-step / kSpectrumAverageSeconds);
+    const float attack_keep = expf(-step / kSpectrumAttackSeconds);
+    const float release_keep = expf(-step / kSpectrumReleaseSeconds);
+    for (uint32_t band = 0; band < kBandCount; ++band) {
+        band_power[band] = band_power[band] * average_keep + peaks[band] * peaks[band] * (1.0f - average_keep);
+        const float level = bandLevel(sqrtf(band_power[band]));
+        if (level > smoothed[band]) {
+            smoothed[band] = level + (smoothed[band] - level) * attack_keep;
+        } else {
+            smoothed[band] = std::max(level, smoothed[band] * release_keep);
+        }
     }
 }
 }  // namespace audio_engine_internal
@@ -87,6 +111,7 @@ void computeBands(const float* samples, uint32_t sample_rate, float* out_bands) 
 void AudioEngine::Impl::captureCallback(ma_device* device, void*, const void* input, ma_uint32 frame_count) {
     auto* impl = static_cast<Impl*>(device->pUserData);
     if (!impl || !input || frame_count == 0 || impl->capture_channels == 0) return;
+    impl->capture_callbacks.fetch_add(1, std::memory_order_relaxed);
     const auto* samples = static_cast<const float*>(input);
     const uint32_t channels = impl->capture_channels;
     const uint32_t copied = std::min(frame_count, kFftSize);
@@ -118,21 +143,25 @@ void AudioEngine::Impl::captureCallback(ma_device* device, void*, const void* in
 }
 
 void AudioEngine::update(float dt) {
-    // Closing capture already zeroed the bands, so there is nothing to smooth.
+    // The lock also keeps the watcher thread, which closes capture, away from the spectrum below.
+    std::lock_guard<std::mutex> lock(impl->capture_mutex);
+    if (impl->spectrum_stale) {
+        impl->spectrum_stale = false;
+        std::fill(std::begin(impl->band_power_left), std::end(impl->band_power_left), 0.0f);
+        std::fill(std::begin(impl->band_power_right), std::end(impl->band_power_right), 0.0f);
+        impl->spectrum = Spectrum{};
+    }
+    // Closed capture has no bands to smooth.
     if (!impl->capture_ok) return;
     float target_left[kBandCount] = {};
     float target_right[kBandCount] = {};
     bool has_target = false;
-    {
-        std::lock_guard<std::mutex> lock(impl->capture_mutex);
-        if (impl->pending_valid) {
-            memcpy(target_left, impl->pending_left, sizeof(target_left));
-            memcpy(target_right, impl->pending_right, sizeof(target_right));
-            has_target = true;
-        }
+    if (impl->pending_valid) {
+        memcpy(target_left, impl->pending_left, sizeof(target_left));
+        memcpy(target_right, impl->pending_right, sizeof(target_right));
+        has_target = true;
     }
 
-    const float release = dt > 0.0f ? expf(-dt / kSpectrumReleaseSeconds) : 0.85f;
     if (has_target && !impl->capture_logged_signal) {
         float peak = 0.0f;
         for (int i = 0; i < 64; ++i) peak = std::max(peak, std::max(target_left[i], target_right[i]));
@@ -141,14 +170,8 @@ void AudioEngine::update(float dt) {
             LOG_TAG_I("AUDIO", "Audio spectrum capture is live (level detected)");
         }
     }
-    auto smooth = [&](float* smoothed, const float* target, int count) {
-        for (int i = 0; i < count; ++i) {
-            const float value = has_target ? target[i] : 0.0f;
-            smoothed[i] = value > smoothed[i] ? value : smoothed[i] * release;
-        }
-    };
-    smooth(impl->spectrum.bands64_left, target_left, 64);
-    smooth(impl->spectrum.bands64_right, target_right, 64);
+    smoothBands(target_left, dt, impl->band_power_left, impl->spectrum.bands64_left);
+    smoothBands(target_right, dt, impl->band_power_right, impl->spectrum.bands64_right);
     for (int i = 0; i < 32; ++i) {
         impl->spectrum.bands32_left[i] =
             0.5f * (impl->spectrum.bands64_left[i * 2] + impl->spectrum.bands64_left[i * 2 + 1]);

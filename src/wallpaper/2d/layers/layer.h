@@ -39,8 +39,8 @@ class Layer : public ILayer {
     Layer(const Layer&) = delete;
     Layer& operator=(const Layer&) = delete;
 
-    virtual void update(float dt, EngineContext& ctx) = 0;
-    virtual void draw(EngineContext& ctx) = 0;
+    virtual void update(float dt, EngineContext& ctx) override = 0;
+    virtual void draw(EngineContext& ctx) override = 0;
     virtual void drawDebug(EngineContext&) override {}
 
     virtual const std::string& get_name() const override {

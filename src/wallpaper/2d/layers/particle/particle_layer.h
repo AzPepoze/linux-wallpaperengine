@@ -4,7 +4,7 @@
 #include "particle_system.h"
 #include "wallpaper/2d/layers/layer.h"
 
-class EngineContext;
+struct EngineContext;
 
 class ParticleLayer : public Layer {
    public:

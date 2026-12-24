@@ -121,40 +121,89 @@ To save a diagnostics folder for each shot, use a debug build with `--capture-du
 ./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
 ```
 
-All debug-only options are listed in [Options](../usage/options.md#debug-builds-only).
+## Debug and profiling options
+
+These options help find problems. Users don't need them; every other option is in [Usage](../usage/usage.md#all-options).
+
+### Profiling
+
+| Option | Value | Default | What it does |
+| --- | --- | --- | --- |
+| `--performance-profile` | | off | Log frame timing after a 5-second warmup |
+| `--script-profile` | | off | Log the slowest scripts every 10 seconds |
+| `--clamp`, `--clamping` | `<mode>` | ignored | Accepted, does nothing |
+
+### Particles
+
+| Option | Value | Default | What it does |
+| --- | --- | --- | --- |
+| `--particle-debug`, `--particle-debug-bounds` | | off | Draw particle bounds |
+| `--particle-debug-velocity` | | off | Draw particle velocity |
+| `--particle-debug-velocity-scale` | `<f>` | 0.05 | Velocity arrow length |
+| `--particle-debug-max-particles` | `<n>` | 128 | Max particles drawn |
+
+### Debug builds only
+
+| Option | Value | Default | What it does |
+| --- | --- | --- | --- |
+| `--layer-size` | `<WxH>` | — | Small test rectangle, e.g. `320x180` |
+| `--layer-anchor` | `<edges>` | — | Where the small rectangle sits, e.g. `top-left` |
+| `--toggle-debug-ui` | | off | Show or hide the debug panel of the running wallpaper on this output |
+| `--disable-effects` | `<pattern>` | — | Turn off effects matching a name (`*/all` = all) |
+| `--disable-particles` | | off | Turn off particles |
+| `--disable-bloom` | | off | Turn off bloom |
+| `--sandbox` | | off | Run the effect sandbox |
+| `--no-ui` | | off | Start without the debug UI |
+| `--capture-dump` | | off | Also save a diagnostics folder for each capture shot |
 
 ## Add a distro to the install script
 
-`install/install.sh` holds no distro names. It reads one folder per distro under `install/`. To add a distro, add a folder:
+The installer is split into small scripts:
 
 ```
-install/<distro>/
-├── ids           names that pick this folder, one per line
-└── packages.sh   package list and install commands
+install/
+├── install.sh          entry: finds the distro, gets the scripts below, runs them
+├── common.sh           shared: logging, prompts, release download, tarball install, --git build
+└── <distro>/install.sh one per distro: installs the release package and the build tools
 ```
 
-- `ids`: the script matches `ID` from `/etc/os-release` first, then each word of `ID_LIKE`, against these lines. For example `install/opensuse/ids` holds `opensuse`, `opensuse-tumbleweed`, `opensuse-leap` and `suse`.
-- `packages.sh`: sourced by `install.sh`. It only defines these, and runs nothing by itself:
+`install/install.sh` reads `ID` from `/etc/os-release`, then each word of `ID_LIKE`, and picks the matching `install/<distro>/install.sh`. Run from `curl | bash`, it downloads `common.sh` and that script from the raw `main` branch. Run from a checkout, it uses the local files. An unknown distro gets the `.tar.gz`.
+
+Each main step calls `start_step`, which prints a progress bar in a terminal and a plain heading in a log. When you add or remove a step, change `RELEASE_STEPS` or `GIT_STEPS` in `common.sh`.
+
+To add a distro:
+
+1. Add its names to the distro table at the top of `install/install.sh`.
+2. Add `install/<distro>/install.sh`. It is sourced after `common.sh`, runs nothing by itself, and defines:
 
 | Name | What it is |
 | --- | --- |
-| `PACKAGES` | Array of the build and library packages for this distro |
-| `install_packages` | Function that installs `PACKAGES` with `sudo` and no prompts |
-| `install_xmake` | Function that installs xmake from the distro. Returns non-zero if it can't, and the script then uses the official installer |
+| `PACKAGE_ENDING` | File ending of the release package for this distro, for example `_amd64.deb`. Empty means the `.tar.gz` |
+| `install_release_package` | Function that installs the downloaded package file with `sudo` |
+| `install_build_tools` | Function that installs git and xmake, for `--git` |
 
-`install.sh` also gives `packages.sh` the `ask_yes_no` helper and the `OS_ID` variable (the `ID` from `/etc/os-release`).
+3. Add the distro's build packages to `xmake/tasks/deps.lua`, so `xmake deps` knows them.
 
-Test the detection with a fake os-release file. `LWE_OS_RELEASE` points the script at it:
+To test without a real distro or release, point the script at fakes:
 
-```bash
-printf 'ID=mydistro\n' > /tmp/os-release
-```
+| Variable | Points the script at |
+| --- | --- |
+| `LWE_OS_RELEASE` | A fake `/etc/os-release` file |
+| `LWE_RELEASE_API` | A fake GitHub release JSON (a `file://` URL works) |
+| `LWE_RAW_BASE` | Where to get `common.sh` and the distro script, for example `file://$PWD` |
+| `LWE_GIT_URL`, `LWE_GIT_REF` | The repo and branch that `--git` clones |
 
-```bash
-LWE_OS_RELEASE=/tmp/os-release bash -c 'source install/install.sh; select_distro'
-```
+Also update the distro list in [Install](../install/install.md) and the `image` list in `.github/workflows/test-installer.yml` in the same change.
 
-Also update the distro list in [Install](../install/install.md) in the same change.
+### Test the installer on every distro
+
+The `test-installer` workflow runs `utils/test-installer.sh <image>` for each of the Arch, Ubuntu, Fedora and openSUSE images. The script runs `install.sh --git` in a clean container of that image, then starts the installed program with `--version`. It never runs by itself:
+
+1. Push your branch.
+2. On GitHub, open **Actions** > **test-installer**.
+3. Click **Run workflow**, pick your branch and click **Run workflow**.
+
+It tests the scripts and the source of the branch you pick. A distro takes 3 to 11 minutes.
 
 ## Feature status
 

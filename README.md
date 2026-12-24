@@ -2,7 +2,7 @@
 
 Shows animated wallpapers from Wallpaper Engine on Linux.
 
-> **Beta.** There is no release yet. Install it by building from source.
+> **Beta.** Expect rough edges. Please report problems in the issues.
 
 > [!TIP]
 > For a GUI, consider using [linux-wallpaperengine-gui](https://github.com/AzPepoze/linux-wallpaperengine-gui). It is my GUI for this project.
@@ -33,7 +33,6 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 | Wayland, X11 | The two main display systems on Linux |
 | Optional feature | A part you can leave out. If you leave it out, only that feature is off |
 | Pointer | Your mouse position |
-| xmake | The tool that turns the source code into a program |
 
 To check which display system you use, run:
 
@@ -43,25 +42,30 @@ echo $XDG_SESSION_TYPE
 
 It prints `wayland` or `x11`.
 
-## Quick start
+## Install
 
-1. Get the source code:
-
-   ```bash
-   git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
-   ```
+1. Run the install script as your normal user, not as root. It downloads the latest release and installs it. It asks for your password when it needs `sudo`:
 
    ```bash
-   cd linux-wallpaperengine
+   curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash
    ```
 
-2. Run the install script. It finds your distro, installs the libraries, builds the program and installs it:
+   It picks the right file for your distro:
+
+   | Distro | What it installs |
+   | --- | --- |
+   | Arch and distros based on it | The `.pkg.tar.zst` package, with `pacman` |
+   | Debian, Ubuntu and distros based on them | The `.deb` package, with `apt-get` |
+   | Fedora | The `.rpm` package, with `dnf` |
+   | openSUSE and other distros | The `.tar.gz`, copied into `/usr/local` |
+
+2. Check that it worked:
 
    ```bash
-   ./install/install.sh
+   linux-wallpaperengine --version
    ```
 
-   To do it by hand instead, or if the script stops, follow the [install guide](docs/install/install.md).
+   It prints the version, for example `0.2.0`.
 
 3. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 
@@ -69,78 +73,48 @@ It prints `wayland` or `x11`.
    linux-wallpaperengine "/path/to/wallpaper"
    ```
 
-## Show a wallpaper
+4. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
+
+### Install without the script
+
+Download a file from the [Releases page](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest), then install it:
+
+| File | Distro | Install it with |
+| --- | --- | --- |
+| `.pkg.tar.zst` | Arch and distros based on it | `sudo pacman -U <file>` |
+| `.deb` | Debian, Ubuntu and distros based on them | `sudo apt install ./<file>` |
+| `.rpm` | Fedora | `sudo dnf install ./<file>` |
+| `.AppImage` | Any distro | Make it runnable with `chmod +x <file>`, then run it |
+| `.tar.gz` | Any distro | See [Install](docs/install/install.md) |
+
+`<file>` is the name of the file you downloaded.
+
+### Build the newest code
+
+To build the latest code from `main` instead of the release, add `--git`. The script downloads the code to a temporary folder, installs the libraries it needs (it asks first), builds and installs the program, then deletes the folder:
 
 ```bash
-linux-wallpaperengine /path/to/wallpaper [OPTIONS]
+curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
 ```
 
-Stop the wallpaper with Ctrl+C in the terminal.
+## Usage
 
-### In a normal window
-
-```bash
-linux-wallpaperengine /path/to/wallpaper
-```
-
-### As the desktop background
-
-`-r` picks the screen. This example uses the screen `DP-4`:
+Show a wallpaper as the desktop background on the screen `DP-4`:
 
 ```bash
 linux-wallpaperengine /path/to/wallpaper -r DP-4
 ```
 
-Replace `DP-4` with the name of your screen. To list the names:
+Replace `/path/to/wallpaper` with your wallpaper project, and `DP-4` with the name of your screen. To list the screen names:
 
 ```bash
 linux-wallpaperengine --list-outputs
 ```
 
-### Without sound
+Stop the wallpaper with Ctrl+C in the terminal.
 
-Add `-s`:
-
-```bash
-linux-wallpaperengine /path/to/wallpaper -s
-```
-
-### Change a setting
-
-Add `--set-property`:
-
-```bash
-linux-wallpaperengine /path/to/wallpaper --set-property light=0
-```
-
-### Switch to another wallpaper
-
-Run the new one. It uses the transition from `--transition` (default `fade`):
-
-```bash
-linux-wallpaperengine /path/to/other-wallpaper
-```
-
-## Mouse position
-
-Some wallpapers react to the mouse. The `--pointer` option sets where the program reads the mouse position from.
-
-`auto` (the default) tries these sources in order. It uses the first one that works:
-
-| Order | Source | Accuracy | When it is used |
-| --- | --- | --- | --- |
-| 1 | X11 (`x11`) | Exact | On an X11 session. Reads the real cursor, anywhere on the desktop |
-| 2 | Hyprland (`hyprland`) | Exact | On Hyprland. Reads the real cursor, anywhere on the desktop |
-| 3 | Wallpaper surface (`surface`) | Exact | Only when the cursor is over the wallpaper, and no source above works |
-| 4 | Mouse motion (`evdev`) | Estimate | Last resort. Follows mouse movement from `/dev/input`, and can drift |
-
-To pick one source, give its name (`x11`, `hyprland`, `surface` or `evdev`) to `--pointer`. If that source does not work, the program moves down the list and logs a warning.
-
-```bash
-linux-wallpaperengine /path/to/wallpaper --pointer hyprland
-```
-
-To let the program read the mouse movement (source 4 and the `auto` fallback), follow [Mouse access](docs/install/mouse-access.md).
+> [!TIP]
+> For a window instead of the background, mute, settings, switching wallpapers, the mouse and every option, read [Usage](docs/usage/usage.md).
 
 ## Optional features
 
@@ -171,10 +145,12 @@ Some references come from these projects:
 
 | I want to... | Read |
 | --- | --- |
-| Install the libraries and build it | [docs/install/install.md](docs/install/install.md) |
+| Install options, update and remove | [docs/install/install.md](docs/install/install.md) |
+| Build from source | [docs/dev/build.md](docs/dev/build.md) |
 | Let wallpapers follow the mouse everywhere | [docs/install/mouse-access.md](docs/install/mouse-access.md) |
 | Build modes (release and debug) | [docs/dev/build.md](docs/dev/build.md) |
-| See every option | [docs/usage/options.md](docs/usage/options.md) |
+| Cut a release and see what CI builds | [docs/dev/release.md](docs/dev/release.md) |
+| Show wallpapers, and every option and config key | [docs/usage/usage.md](docs/usage/usage.md) |
 | Build, test and debug the program | [docs/dev/development.md](docs/dev/development.md) |
 | Take screenshots without a window | [docs/usage/capture.md](docs/usage/capture.md) |
 | See what works and what does not | [docs/dev/features.md](docs/dev/features.md) |

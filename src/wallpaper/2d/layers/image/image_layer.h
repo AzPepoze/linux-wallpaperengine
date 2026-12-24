@@ -11,14 +11,15 @@
 #include "shared/assets/content_bounds.h"
 #include "shared/assets/tex_decoder.h"
 #include "shared/graphics/gfx_resource.h"
+#include "shared/graphics/texture_size.h"
+#include "wallpaper/2d/layers/image/puppet_margins.h"
 #include "wallpaper/2d/layers/layer.h"
 #include "wallpaper/2d/parser/scene_document.h"
 #include "wallpaper/2d/puppet/mdl_parser.h"
 #include "wallpaper/2d/puppet/puppet_pose.h"
-#include "shared/graphics/texture_size.h"
 #include "wallpaper/2d/script/scene_script.h"
 
-class EngineContext;
+struct EngineContext;
 class Effect;
 class IRenderObserver;
 class ShaderPass;
@@ -86,11 +87,14 @@ class ImageLayer : public Layer {
     void setAlpha(float alpha) {
         tint[3] = alpha;
         alpha_script_value = alpha;
+        alpha_from_script = true;
     }
     // Changes the scene's base alpha; update() copies it into tint each frame unless a timeline or script drives alpha.
     void setBaseAlpha(float alpha) {
         alpha_document.alpha = alpha;
-        setAlpha(alpha);
+        tint[3] = alpha;
+        alpha_script_value = alpha;
+        alpha_from_script = false;
     }
     bool alpha_from_timeline = false;  // SceneAnimations writes tint[3]; the per-layer alpha curve is not evaluated
     bool cursor_solid = false;         // scene `solid`: receives cursor events (not the plain-colour solid layer)
@@ -309,8 +313,10 @@ class ImageLayer : public Layer {
     const content_bounds::Rect& passActiveRegion(EngineContext& ctx, const ShaderPass& pass);
     content_bounds::Rect output_region;
     GfxBuffer output_quad;
+
    protected:
     sg_buffer source_quad = {SG_INVALID_ID};
+
    private:
     content_bounds::Rect output_quad_region;
     // A buffer takes one update per frame.
@@ -331,14 +337,22 @@ class ImageLayer : public Layer {
     virtual ScreenRect screenRect(EngineContext& ctx) const;
 
     // Call after ImageLayer::update, which resets the picture each frame.
-    bool renderGeometry(EngineContext& ctx, int width, int height, const std::function<void()>& draw);
+    bool renderGeometry(EngineContext& ctx, int width, int height, const std::function<void()>& draw,
+                        const puppet_margins::Margins& margins = {});
 
     wallpaper_engine::ImageObjectDocument alpha_document;
     std::unique_ptr<SceneScript> alpha_script;
     double alpha_script_value = 1.0;
     bool alpha_script_started = false;  // init() runs on the first update, once the whole scene exists
+    bool alpha_from_script = false;     // Direct thisLayer.alpha writes persist across image updates.
+    void updateAlpha(EngineContext& ctx);
+    virtual float baseAlphaScale() const {
+        return 1.0f;
+    }
 
    private:
+    // screenRect, grown by the puppet's margins when a puppet is drawn.
+    ScreenRect drawRect(EngineContext& ctx) const;
     wallpaper_engine::MdlModel puppet;
     bool has_puppet_mesh = false;
     bool puppet_resolved = false;
@@ -352,6 +366,9 @@ class ImageLayer : public Layer {
     EffectTarget puppet_straight;
     wallpaper_engine::PuppetPose puppet_pose;
     std::vector<wallpaper_engine::PuppetAnimationLayer> puppet_layers;
+    puppet_margins::Margins puppet_margin;
+    int puppet_layer_width = 1;
+    int puppet_layer_height = 1;
 };
 
 #endif  // IMAGE_LAYER_H

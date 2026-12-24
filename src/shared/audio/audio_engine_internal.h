@@ -2,10 +2,14 @@
 #define SHARED_AUDIO_AUDIO_ENGINE_INTERNAL_H
 
 #include <stdint.h>
+#include <string.h>
 
 #include <atomic>
+#include <condition_variable>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include "audio_engine.h"
@@ -20,13 +24,35 @@
 namespace audio_engine_internal {
 constexpr uint32_t kFftSize = 1024;
 constexpr uint32_t kBandCount = 64;
+constexpr uint32_t kOutputChannels = 2;
+constexpr uint32_t kOutputSampleRate = 48000;
 
-// Reduce one channel of `kFftSize` samples into `kBandCount` log-spaced, decibel-mapped bands.
+// Where playback or capture goes: the pinned device, or the system output when `pinned` is false.
+// `valid` is false when the system output's id could not be read; the default device is then used.
+struct OutputSink {
+    ma_device_id id = {};
+    bool pinned = false;
+    bool valid = false;
+};
+
+// True when both sinks name the same device, so an open device can stay as it is.
+bool sameOutput(const OutputSink& a, const OutputSink& b);
+
+// Index of the first name containing `preferred` (case-insensitive), or -1 for the system default.
+// An empty `preferred` or "default" always gives -1.
+int findPreferredOutput(const std::string& preferred, const std::vector<std::string>& names);
+
+// Reduce one channel of `kFftSize` samples into `kBandCount` log-spaced linear peak magnitudes.
 void computeBands(const float* samples, uint32_t sample_rate, float* out_bands);
+
+// Advance one channel's bands by `dt` seconds (1/60 s when dt <= 0): `band_power` is the averaged
+// power of each band and `smoothed` the displayed level, both kept between frames.
+void smoothBands(const float* peaks, float dt, float* band_power, float* smoothed);
 }  // namespace audio_engine_internal
 
 using audio_engine_internal::kBandCount;
 using audio_engine_internal::kFftSize;
+using audio_engine_internal::OutputSink;
 
 struct AudioEngine::Impl {
     ma_engine engine = {};
@@ -86,20 +112,43 @@ struct AudioEngine::Impl {
     std::vector<std::unique_ptr<Stream>> streams;
     std::vector<StreamHandle> stream_free;
 
-    // Owns device enumeration; playback and capture devices are created from it.
+    // Owns device enumeration. Every use of `context` and both devices holds device_mutex.
     ma_context context = {};
     bool context_ok = false;
+    std::mutex device_mutex;
 
     // Name substring from --audio-device; empty or "default" means the system default device.
     std::string device_name;
-    ma_device_id playback_id = {};
-    bool has_playback_id = false;
-
     bool capture_wanted = true;
+    // True while a named device was asked for but is not present; logged once per change.
+    bool preferred_missing = false;
+    // Set by resolveSink(): where playback and capture should go right now.
+    OutputSink wanted_sink;
+
+    ma_device playback_device = {};
+    bool playback_ok = false;
+    // True after an open failed, so the failure is logged once until an open succeeds.
+    bool playback_failed = false;
+    OutputSink playback_sink;
+    uint64_t playback_seen = 0;
+    uint32_t playback_stalls = 0;
+    std::atomic<uint64_t> playback_callbacks{0};
+
     ma_device capture_device = {};
-    bool capture_ok = false;
+    std::atomic<bool> capture_ok{false};
+    bool capture_failed = false;
+    OutputSink capture_sink;
+    uint64_t capture_seen = 0;
+    uint32_t capture_stalls = 0;
+    std::atomic<uint64_t> capture_callbacks{0};
     uint32_t capture_rate = 48000;
     uint32_t capture_channels = 2;
+
+    // The watcher thread wakes on watch_wakeup once per poll interval and on shutdown.
+    std::thread watcher;
+    std::mutex watch_mutex;
+    std::condition_variable watch_wakeup;
+    bool watch_stop = false;
 
     std::mutex capture_mutex;
     float window_left[kFftSize] = {};
@@ -107,6 +156,10 @@ struct AudioEngine::Impl {
     float pending_left[kBandCount] = {};
     float pending_right[kBandCount] = {};
     bool pending_valid = false;
+    float band_power_left[kBandCount] = {};
+    float band_power_right[kBandCount] = {};
+    // Set when capture closes; update() on the main thread then clears the spectrum.
+    bool spectrum_stale = false;
 
     Spectrum spectrum;
     bool capture_logged_signal = false;
@@ -159,6 +212,8 @@ struct AudioEngine::Impl {
     }
 
     static ma_data_source_vtable streamVtable;
+    // Runs on the audio thread: pulls the engine's mix. Must not lock, allocate or log.
+    static void playbackCallback(ma_device* device, void* output, const void*, ma_uint32 frame_count);
     static void captureCallback(ma_device* device, void*, const void* input, ma_uint32 frame_count);
 };
 

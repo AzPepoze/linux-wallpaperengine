@@ -40,6 +40,7 @@ class TextLayer : public ImageLayer {
 
    protected:
     ScreenRect screenRect(EngineContext& ctx) const override;
+    float baseAlphaScale() const override { return config_.alpha; }
 
    private:
     // Starts a raster for the current settings; the layer keeps its previous texture until it is uploaded.

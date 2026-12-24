@@ -1,12 +1,15 @@
 #define SOKOL_VULKAN
 #include <malloc.h>
-#include <filesystem>
-#include <memory>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <unistd.h>
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "app/cli_args.h"
 #include "app/cli_options.h"
@@ -19,6 +22,7 @@
 #include "app/identity.h"
 #include "app/package_extractor.h"
 #include "app/platform/backend_select.h"
+#include "app/platform/gnome_extension.h"
 #include "app/platform/headless/headless_runner.h"
 #include "app/platform/headless/headless_surface.h"
 #include "app/platform/layer_backend.h"
@@ -34,15 +38,16 @@
 #include "shared/core/logger.h"
 #include "shared/core/phase_timer.h"
 #include "shared/core/plugin.h"
+#include "shared/core/user_message.h"
 #include "shared/core/utils.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 #include "shared/graphics/backend/performance_profile.h"
+#include "shared/graphics/backend/sokol/sokol_log_bridge.h"
 #include "shared/graphics/backend/sokol/sokol_sync.h"
 #include "shared/graphics/backend/surface.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
-#include "sokol_log.h"
 #include "sokol_time.h"
 #include "wallpaper/2d/camera/parallax.h"
 #include "wallpaper/2d/scene_2d_wallpaper.h"
@@ -52,6 +57,7 @@
 #include "wallpaper/transition/transition_catalog.h"
 #include "wallpaper/wallpaper_loader.h"
 #include "wallpaper/wallpaper_manager.h"
+#include "wallpaper/web/web_renderer_process.h"
 
 #if DEBUG_BUILD
 #include "shared/graphics/diagnostics/render_diagnostics.h"
@@ -119,7 +125,7 @@ static void initAudio() {
 static void initGraphics() {
     sg_desc s_desc = {};
     s_desc.environment = surface::environment();
-    s_desc.logger.func = slog_func;
+    s_desc.logger.func = sokolLogBridge;
     s_desc.buffer_pool_size = 2048;
     s_desc.image_pool_size = 2048;
     s_desc.view_pool_size = 4096;
@@ -211,12 +217,39 @@ static void stopCaptureSession() {
     capture_session.reset();
 }
 
+// Exits with the one error that lists every place the engine was looked for.
+static void resolveEngineRoot() {
+    std::string engine_path;
+    std::vector<std::string> searched;
+    if (find_engine_path(cli.wallpaper.assets_dir, engine_path, searched)) {
+        strncpy(ctx.engine_path, engine_path.c_str(), sizeof(ctx.engine_path) - 1);
+        ctx.engine_path[sizeof(ctx.engine_path) - 1] = '\0';
+        return;
+    }
+    LOG_E("%s", userMessage("Wallpaper Engine assets not found.", "Point to your Wallpaper Engine install with one of:",
+                            {"--assets-dir <path>", "WALLPAPER_ENGINE_PATH=<path>",
+                             "\"engine_path\": \"<path>\" in config.json"},
+                            kSearchedTitle, displayPaths(searched))
+                    .c_str());
+    exit(EXIT_FAILURE);
+}
+
+// Stops before the window opens when the wallpaper folder cannot load; canLoad logs the reason.
+static void requireLoadableWallpaper() {
+    if (wallpaper_source.path.empty() || wallpaper_source.is_pkg) return;
+    if (WallpaperLoader::canLoad(ProjectInfo::detect(wallpaper_source.path))) return;
+    exit(EXIT_FAILURE);
+}
+
 static void init(void) {
 #if DEBUG_BUILD
     // Names this debug build's process so its GPU faults are identifiable in kernel logs.
     prctl(PR_SET_NAME, "lwe-debug-repo", 0, 0, 0);
 #endif
     installSignalHandlers();
+#if LWE_WEB
+    web_renderer::startProbe();
+#endif
     stm_setup();
     {
         PhaseTimer timer("GPU device selection");
@@ -224,15 +257,6 @@ static void init(void) {
     }
     logActiveGpu();
 
-    const bool engine_from_cli =
-        !cli.wallpaper.assets_dir.empty() &&
-        engine_path_from_assets_dir(cli.wallpaper.assets_dir.c_str(), ctx.engine_path, sizeof(ctx.engine_path));
-    if (engine_from_cli) {
-        LOG_I("Using Wallpaper Engine assets from --assets-dir: %s", ctx.engine_path);
-    } else if (!detect_engine_path(ctx.engine_path, sizeof(ctx.engine_path))) {
-        LOG_E("A Wallpaper Engine installation with its original assets is required");
-        exit(EXIT_FAILURE);
-    }
     ctx.asset_mgr = &asset_manager;
     asset_manager.setDownscaleMethod(ctx.downscale);
     shared_assets.engine_path = ctx.engine_path;
@@ -318,10 +342,13 @@ static void cleanup(void) {
 static void selectRequestedGpu() {
     GpuDeviceManager::instance().init();
     if (!cli.graphics.gpu.empty() && !GpuDeviceManager::instance().selectGpu(cli.graphics.gpu.c_str())) exit(1);
-    if (cli.graphics.list_gpus) {
-        GpuDeviceManager::instance().printGpuList();
-        exit(0);
-    }
+}
+
+// Listing GPUs reads no Wallpaper Engine files, so it runs before the assets check.
+static void listGpus() {
+    selectRequestedGpu();
+    GpuDeviceManager::instance().printGpuList();
+    exit(0);
 }
 
 static bool wantsDesktopLayer() {
@@ -363,7 +390,10 @@ static bool runDesktopLayerIfPossible() {
     LOG_D("[LAYER] plugin entry point %s", create ? "found" : "missing");
     std::unique_ptr<LayerBackend> backend = create ? std::unique_ptr<LayerBackend>(create(cli)) : nullptr;
     if (!backend) {
-        LOG_W("[LAYER] desktop layer unavailable; running in a window");
+        LOG_W("%s", userMessage("[LAYER] Desktop layer unavailable; running in a window.", "", {}, "Possible causes:",
+                                {"the Wayland layer plugin is missing", "WAYLAND_DISPLAY is not set",
+                                 "the compositor has no layer-shell"})
+                        .c_str());
         return false;
     }
     layer_active = true;
@@ -399,7 +429,10 @@ static int listOutputs() {
         const auto list = reinterpret_cast<ListOutputsFunction>(pluginSymbol("x11", "lwe_x11_list_outputs"));
         if (list && list()) return EXIT_SUCCESS;
     }
-    fprintf(stderr, "Cannot list outputs: no Wayland or X11 session is reachable\n");
+    fprintf(stderr, "%s\n",
+            userMessage("Cannot list outputs: no Wayland or X11 session is reachable.",
+                        "Run it where WAYLAND_DISPLAY or DISPLAY is set.", {}, "", {})
+                .c_str());
     return EXIT_FAILURE;
 }
 
@@ -410,13 +443,19 @@ static void listTransitions() {
 
 static int listProperties() {
     if (wallpaper_source.path.empty() || wallpaper_source.is_pkg) {
-        fprintf(stderr, "--list-properties needs a wallpaper folder\n");
+        fprintf(stderr, "%s\n",
+                userMessage("--list-properties needs a wallpaper folder.",
+                            "Pass it first: linux-wallpaperengine <folder> --list-properties", {}, "", {})
+                    .c_str());
         return EXIT_FAILURE;
     }
     // Packed scenes (scene.pkg) have no scene.json, so only project.json decides here.
     const ProjectInfo info = ProjectInfo::detect(wallpaper_source.path);
     if (access((info.root + "/project.json").c_str(), F_OK) != 0) {
-        fprintf(stderr, "No project.json in %s\n", info.root.c_str());
+        fprintf(stderr, "%s\n",
+                userMessage("No project.json in " + displayPath(info.root) + ".",
+                            "Pass a wallpaper folder that has a project.json.", {}, "", {})
+                    .c_str());
         return EXIT_FAILURE;
     }
     printProperties(stdout, WallpaperLoader::prepareProperties(info, cli.wallpaper.set_properties));
@@ -471,13 +510,16 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         fprintf(stderr, "%s\n", cli.capture.error.c_str());
         exit(EXIT_FAILURE);
     }
+    if (cli.graphics.list_gpus) listGpus();
+    resolveEngineRoot();
+    wallpaper_source = resolveWallpaperSource(cli);
+    requireLoadableWallpaper();
     selectRequestedGpu();
 
     if (cli.sandbox) ctx.runtime_mode = RuntimeMode::Sandbox;
     ctx.cli_properties = cli.wallpaper.set_properties;
     ctx.pointer_output = cli.display.screen_root;
     ctx.pointer_source = cli.graphics.pointer;
-    wallpaper_source = resolveWallpaperSource(cli);
     if (cli.wallpaper.list_properties) exit(listProperties());
     strncpy(ctx.wallpaper_path, wallpaper_source.path.c_str(), sizeof(ctx.wallpaper_path) - 1);
     ctx.is_pkg = wallpaper_source.is_pkg;
@@ -539,6 +581,8 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         }
     }
 
+    ensureGnomeExtension(cli.display.install_gnome_support);
+
     if (wantsX11Desktop()) {
         LOG_D("[APP] drawing on an X11 desktop window");
         x11_desktop_output = cli.display.screen_root;
@@ -588,7 +632,7 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             ctx.runtime_mode == RuntimeMode::Sandbox ? "Linux Wallpaper Engine Sandbox" : "Linux Wallpaper Engine";
     }
     desc.icon.sokol_default = true;
-    desc.logger.func = slog_func;
+    desc.logger.func = sokolLogBridge;
     desc.enable_clipboard = true;
     if (lwe_headless_requested()) headless::setSize(cli.capture.width, cli.capture.height, cli.capture.fps);
     return desc;

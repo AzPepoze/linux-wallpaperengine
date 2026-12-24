@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Wallpaper Engine
+GenericName=Animated wallpaper player
+Comment=Plays Wallpaper Engine projects as animated wallpapers
+Exec=linux-wallpaperengine --help
+Icon=io.github.AzPepoze.linux-wallpaperengine
+Terminal=true
+NoDisplay=true
+Categories=Utility;

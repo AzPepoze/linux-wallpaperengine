@@ -1,0 +1,34 @@
+name: test-installer
+
+# Runs install.sh --git on every supported distro. Started by hand only: Actions > test-installer > Run workflow.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - archlinux:latest
+          - ubuntu:26.04
+          - fedora:latest
+          - opensuse/tumbleweed:latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the installer test
+        shell: bash
+        env:
+          LWE_RAW_BASE: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
+          LWE_GIT_REF: ${{ github.ref_name }}
+        run: utils/test-installer.sh "${{ matrix.image }}"

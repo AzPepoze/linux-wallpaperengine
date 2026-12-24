@@ -15,6 +15,8 @@ namespace {
 const char* const kFontCandidates[] = {
     "/usr/share/fonts/noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/dejavu-sans-fonts/DejaVuSans.ttf",
 };
 
 // Optional first argument overrides the font; otherwise the first installed candidate is used.

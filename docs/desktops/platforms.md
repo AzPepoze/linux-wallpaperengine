@@ -148,7 +148,7 @@ With `--backend auto` (the default), the program tries these in order:
 3. GNOME extension window, on a GNOME session
 4. Normal window
 
-Use `--backend` to force one backend. See [Options](../usage/options.md).
+Use `--backend` to force one backend. See [Usage](../usage/usage.md).
 
 > [!NOTE]
 > One process handles one output. Multi-monitor in one process is not supported, on any backend. Run one process per output instead.
@@ -157,4 +157,4 @@ Use `--backend` to force one backend. See [Options](../usage/options.md).
 
 - [GNOME](gnome.md): the GNOME Shell extension guide
 - [Features](../dev/features.md): what works, per feature
-- [Options](../usage/options.md): `--backend` and the other options
+- [Usage](../usage/usage.md): `--backend` and the other options

@@ -4,32 +4,147 @@ Back to the [README](../../README.md).
 
 Building turns the source code into a program. Run every command below in the project folder.
 
-First install the libraries for your distro. See [Install](../install/install.md).
+New here? Start with [Build from source](#build-from-source).
 
-## Build modes
+## Build from source
 
-There are two modes:
+1. Install xmake and git. On Arch:
 
-| Mode | Use it for | Program is in |
-| --- | --- | --- |
-| Release | Everyday use. Fastest, smallest, no debug tools | `bin/release/` |
-| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox | `bin/debug/` |
+   ```bash
+   sudo pacman -S --needed xmake git
+   ```
 
-## Release build
+   On other distros, use your package manager, or the official xmake installer, then open a new terminal:
 
-1. Save the mode. This does not compile anything yet:
+   ```bash
+   curl -fsSL https://xmake.io/shget.text | bash
+   ```
+
+2. Get the source code. The `--recurse-submodules` part also downloads a small folder the Wayland feature needs:
+
+   ```bash
+   git clone --recurse-submodules https://github.com/AzPepoze/linux-wallpaperengine.git
+   ```
+
+   ```bash
+   cd linux-wallpaperengine
+   ```
+
+3. Install the libraries. `xmake deps` lists what is missing, shows the command for your distro, and asks before it runs it:
+
+   ```bash
+   xmake deps
+   ```
+
+   It knows Arch, Debian, Ubuntu, Fedora, openSUSE and distros based on them. Add `--yes` to skip the question. On other distros it prints the missing names and stops: see the list below.
+
+   <details>
+   <summary><b>Other distros</b> (Void, Alpine, Gentoo, NixOS, ...)</summary>
+
+Install packages that give you these commands and libraries. Library names below are **pkg-config names**, which are the same on every distro. Most package managers can search by them, or by the file `<name>.pc`.
+
+Commands:
+
+| Command | What it is |
+| --- | --- |
+| `clang++` | The C++20 compiler (Clang) the build uses |
+| `ld.lld` | The linker (LLD) the release build uses |
+| `g++` | GCC. Clang uses its C++ standard library (libstdc++) |
+| `pkg-config` | Finds libraries (pkg-config or pkgconf) |
+| `git` | Gets the source code |
+| `cmake` | Builds Slang if your distro has no Slang package |
+| `curl` | Downloads xmake |
+
+Libraries (needed):
+
+| pkg-config name | What it is |
+| --- | --- |
+| `vulkan` | Vulkan loader |
+| `x11`, `xcursor`, `xi` | X11 window, cursor and input |
+| `libavformat`, `libavcodec`, `libavutil`, `libswscale`, `libswresample` | FFmpeg |
+| `libva`, `libva-drm` | VA-API video decoding |
+| `libdrm` | Direct Rendering Manager |
+
+Libraries (optional, one feature each):
+
+| pkg-config name | Feature |
+| --- | --- |
+| `wayland-client`, `wayland-protocols`, `xkbcommon` | Desktop background on Wayland |
+| `xrandr` | Desktop window on X11 |
+| `libsystemd` | Current song info |
+| `Qt6WebEngineWidgets`, `Qt6WebEngineQuick` | Web wallpapers |
+
+To check one library, put its name after `--exists`:
+
+```bash
+pkg-config --exists vulkan && echo found
+```
+
+If your distro has a Slang package that puts `slang-com-ptr.h` in the usual include folders, xmake uses it. If not, xmake builds Slang in step 4.
+
+   </details>
+
+   You also need a Vulkan driver for your graphics card. Most desktop installs already have one.
+
+4. Pick the release mode, then compile. xmake may ask to download a few small libraries. Answer `y`:
 
    ```bash
    xmake f -m release
    ```
 
-2. Compile:
-
    ```bash
    xmake
    ```
 
-3. Run the program on a wallpaper:
+   The program is now in `bin/release/`.
+
+5. Try it. Stop it with Ctrl+C:
+
+   ```bash
+   ./bin/release/linux-wallpaperengine "/path/to/wallpaper"
+   ```
+
+6. Install it to `/usr/local`, so you can run it from anywhere. xmake asks for your password:
+
+   ```bash
+   xmake install --admin -o /usr/local
+   ```
+
+## Build modes
+
+There are two modes:
+
+| Mode | Use it for | Command | Program is in |
+| --- | --- | --- | --- |
+| Release | Everyday use. Fastest, smallest, no debug tools | `xmake release` | `bin/release/` |
+| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox | `xmake dev` | `bin/debug/` |
+
+Both modes compile with Clang:
+
+| Mode | Optimisation | Linker |
+| --- | --- | --- |
+| Release | `-O3` with ThinLTO (link-time optimisation that runs on every core) | LLD, with a ThinLTO cache in `build/.thinlto-cache` |
+| Debug | Debug info, no link-time optimisation | LLD |
+
+Each mode keeps its own compiled files, so switching between `xmake dev` and `xmake release` does not compile everything again.
+
+## Version
+
+The version lives in the `VERSION` file, for example `0.2.0`. A build made on the matching git tag (`v0.2.0`) prints just that. Any other build adds the commits since the tag and the commit, for example `0.2.0-87-g2a8d08a`. Check it with:
+
+```bash
+xmake dev -- --version
+```
+
+## Release build
+
+1. Compile:
+
+   ```bash
+   xmake release
+   ```
+
+2. Run the program on a wallpaper:
 
    ```bash
    ./bin/release/linux-wallpaperengine "/path/to/wallpaper"
@@ -37,41 +152,33 @@ There are two modes:
 
 ## Debug build
 
-1. Save the mode:
+Compile and start the program in one step:
 
-   ```bash
-   xmake f -m debug
-   ```
+```bash
+xmake dev "/path/to/wallpaper"
+```
 
-2. Compile:
+Everything after `xmake dev` is passed to the program. Program options that start with `-` go after `--`, so xmake does not read them as its own:
 
-   ```bash
-   xmake
-   ```
-
-3. Run the program on a wallpaper:
-
-   ```bash
-   ./bin/debug/linux-wallpaperengine "/path/to/wallpaper"
-   ```
+```bash
+xmake dev -- --version
+```
 
 ## Rebuild after a change
 
-The mode is saved, so you only need to compile again:
+Run the same command again. Only the files you changed are compiled:
 
 ```bash
-xmake
+xmake dev "/path/to/wallpaper"
 ```
 
-To switch modes, run step 1 of the other mode, then compile again:
-
 ```bash
-xmake
+xmake release
 ```
 
 ## Build options
 
-xmake turns each option on by itself when its library is found. You only set one to turn it off.
+xmake turns most options on by itself when their library is found. You only set one to turn it off. The exception is `portable`, which stays off until you turn it on.
 
 | Option | What it does | On by default when |
 | --- | --- | --- |
@@ -80,8 +187,9 @@ xmake turns each option on by itself when its library is found. You only set one
 | `layer_shell` | Desktop background on Wayland | wayland-client, wayland-scanner and the `third_party/wlr-protocols` submodule are present |
 | `xkbcommon` | Typing into the debug UI on a Wayland layer surface | libxkbcommon is installed |
 | `mpris` | Current song info for wallpapers | libsystemd is installed |
+| `portable` | Builds FFmpeg (LGPL, decode only), cJSON, lz4 and Slang into the binary so one build runs on most distros. Used for the AppImage and tar.gz. | Off by default. Turn it on with `xmake f --portable=y` |
 
-To turn an option off, add `--<option>=n` when you save the mode. For example, to build Slang yourself even when it is installed:
+To turn an option off, save it with `xmake f` before you build. For example, to build Slang yourself even when it is installed:
 
 ```bash
 xmake f -m release --system_slang=n
@@ -90,7 +198,17 @@ xmake f -m release --system_slang=n
 Then compile:
 
 ```bash
-xmake
+xmake release
+```
+
+To build the portable binary, save the option with `xmake f` and then compile:
+
+```bash
+xmake f --portable=y
+```
+
+```bash
+xmake release
 ```
 
 To list every option:
@@ -103,7 +221,7 @@ xmake f --help
 
 These only work in a debug build.
 
-- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Options](../usage/options.md#debug-builds-only).
+- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Development](development.md#debug-builds-only).
 - **Diagnostics:** `--capture-dump` saves output to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
 - **Effect sandbox:** this builds the debug build and starts the sandbox:
 
@@ -116,5 +234,5 @@ These only work in a debug build.
 | I want to... | Read |
 | --- | --- |
 | Install the libraries | [Install](../install/install.md) |
-| See every option | [Options](../usage/options.md) |
+| See every option | [Usage](../usage/usage.md) |
 | Run the tests and the checks | [Development](development.md) |

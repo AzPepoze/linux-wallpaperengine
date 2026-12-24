@@ -1,0 +1,42 @@
+# Read by packaging/shared/lib/nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy,
+# and replaces the soname line near the end with the sonames the binary needs.
+name: linux-wallpaperengine
+arch: amd64
+platform: linux
+version: @VERSION@
+release: "1"
+section: video
+priority: optional
+maintainer: AzPepoze <https://github.com/AzPepoze/linux-wallpaperengine>
+description: |
+  Plays Wallpaper Engine projects as animated wallpapers on Linux.
+  Needs a Wallpaper Engine install for its assets folder.
+vendor: AzPepoze
+homepage: https://github.com/AzPepoze/linux-wallpaperengine
+license: GPL-3.0-only
+contents:
+  - src: @STAGE@/usr/bin/
+    dst: /usr/bin/
+    file_info:
+      mode: 0755
+  - src: @STAGE@/usr/lib/linux-wallpaperengine/
+    dst: /usr/lib/linux-wallpaperengine/
+    file_info:
+      mode: 0755
+  - src: @STAGE@/usr/share/
+    dst: /usr/share
+    type: tree
+depends:
+  - vulkan-loader
+  - libX11
+  - libXcursor
+  - libXi
+  - libXrandr
+  - libva
+  - libdrm
+  - libwayland-client
+  - libxkbcommon
+  - systemd-libs
+  @SONAME_DEPENDS@
+recommends:
+  - qt6-qtwebengine

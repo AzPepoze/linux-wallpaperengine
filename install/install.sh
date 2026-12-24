@@ -5,85 +5,55 @@ set -euo pipefail
 # Config
 # ============================
 
-INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly INSTALL_DIR
-REPO_DIR="$(dirname "$INSTALL_DIR")"
-readonly REPO_DIR
 readonly OS_RELEASE_FILE="${LWE_OS_RELEASE:-/etc/os-release}"
 readonly DEFAULT_PREFIX=/usr/local
-readonly LOCAL_BIN="$HOME/.local/bin"
-readonly XMAKE_INSTALLER_URL=https://xmake.io/shget.text
-# Checked on distros with no install/<distro> folder. pkg-config names are the same on every distro.
-readonly REQUIRED_TOOLS=(c++ pkg-config git cmake curl)
-readonly REQUIRED_PKGCONFIG=(vulkan x11 xcursor xi libavformat libavcodec libavutil libswscale libswresample libva libva-drm libdrm)
+# For testing: LWE_RAW_BASE is the raw folder that holds install/common.sh and install/<distro>/install.sh.
+readonly RAW_BASE="${LWE_RAW_BASE:-https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main}"
+readonly COMMON_FILE=common.sh
+readonly DISTRO_SCRIPT_FILE=install.sh
+readonly OTHER_DISTRO=other
+# Distro name -> the os-release IDs that mean it. Matched against ID first, then ID_LIKE.
+readonly -A DISTRO_IDS=(
+    [arch]="arch"
+    [debian]="debian ubuntu"
+    [fedora]="fedora"
+    [opensuse]="opensuse opensuse-tumbleweed opensuse-leap suse"
+)
 
 # ============================
 # State
 # ============================
 
 PREFIX="$DEFAULT_PREFIX"
+PREFIX_GIVEN=""
+MODE=""
+ASSUME_YES=""
 DISTRO=""
 OS_ID=""
+TMP_DIR=""
+INSTALL_DIR=""
 
 # ============================
 # Helpers
 # ============================
 
-announce() {
-    printf '==> %s\n' "$1"
-}
-
-die() {
-    printf 'error: %s\n' "$1" >&2
-    exit 1
-}
-
 print_usage() {
     cat <<EOF
-Usage: install/install.sh [--prefix DIR]
+Usage: install.sh [--git] [--yes] [--prefix DIR]
 
-Builds and installs Linux Wallpaper Engine. Run it as a normal user;
-the script uses sudo when it needs root.
+Installs Linux Wallpaper Engine. Run it as a normal user;
+the script uses sudo when it needs root. With no mode flag it
+installs the latest release:
+  Arch, Debian, Ubuntu, Fedora: the release's native package
+                                (pacman, apt-get or dnf)
+  any other distro:             the tar.gz, copied into the prefix
 
-  --prefix DIR   install prefix (default: $DEFAULT_PREFIX)
+  --git          build the latest main from source (installs git and xmake if missing)
+  --yes          with --git, install missing libraries without asking
+  --prefix DIR   install into DIR (default: $DEFAULT_PREFIX); with no
+                 --git, this selects the tar.gz on Arch, Debian, Ubuntu and Fedora
   -h, --help     show this help
 EOF
-}
-
-find_missing_requirements() {
-    local tool module
-    for tool in "${REQUIRED_TOOLS[@]}"; do
-        command -v "$tool" >/dev/null || printf 'command: %s\n' "$tool"
-    done
-    command -v pkg-config >/dev/null || return 0
-    for module in "${REQUIRED_PKGCONFIG[@]}"; do
-        pkg-config --exists "$module" || printf 'pkg-config: %s\n' "$module"
-    done
-}
-
-# Used when no install/<distro> folder matches: nothing to install, only check.
-install_packages() {
-    local missing
-    missing="$(find_missing_requirements)"
-    [[ -z "$missing" ]] && return 0
-    printf 'Missing:\n%s\n' "$missing" >&2
-    printf 'Install the packages that provide these with your package manager, then run this again.\n' >&2
-    printf 'See "Other distros" in docs/install/install.md\n' >&2
-    exit 1
-}
-
-# Used when no install/<distro> folder matches: falls through to the official installer.
-install_xmake() {
-    return 1
-}
-
-ask_yes_no() {
-    local prompt="$1" answer
-    if [[ ! -t 0 ]]; then
-        return 1
-    fi
-    read -r -p "$prompt" answer
-    [[ "$answer" =~ ^[Yy]$ ]]
 }
 
 read_os_release_field() {
@@ -95,18 +65,20 @@ read_os_release_field() {
     )
 }
 
+# Prints the distro name whose ID list contains the word $1.
 find_distro_for_word() {
-    local word="$1" ids_file
+    local word="$1" distro
     [[ -n "$word" ]] || return 1
-    for ids_file in "$INSTALL_DIR"/*/ids; do
-        if grep -qxF "$word" "$ids_file"; then
-            basename "$(dirname "$ids_file")"
+    for distro in "${!DISTRO_IDS[@]}"; do
+        if [[ " ${DISTRO_IDS[$distro]} " == *" $word "* ]]; then
+            printf '%s' "$distro"
             return 0
         fi
     done
     return 1
 }
 
+# Sets OS_ID and DISTRO from /etc/os-release. Fails when no distro in DISTRO_IDS matches.
 detect_distro() {
     local like_words=() word
     OS_ID="$(read_os_release_field ID)"
@@ -119,6 +91,54 @@ detect_distro() {
     return 1
 }
 
+make_temp_dir() {
+    TMP_DIR="$(mktemp -d)"
+    trap 'rm -rf -- "$TMP_DIR"' EXIT
+}
+
+# Prints the folder that holds this script's checkout when it runs from one. Piped runs have no file, so this fails.
+find_checkout_install_dir() {
+    local source_path="${BASH_SOURCE[0]:-}" dir
+    [[ -n "$source_path" ]] || return 1
+    dir="$(cd -- "$(dirname -- "$source_path")" && pwd)"
+    [[ -f "$dir/$COMMON_FILE" ]] || return 1
+    printf '%s' "$dir"
+}
+
+# Downloads install/$1 from RAW_BASE into INSTALL_DIR.
+download_installer_file() {
+    local relative="$1" target="$INSTALL_DIR/$1" url="$RAW_BASE/install/$1"
+    mkdir -p -- "$(dirname -- "$target")"
+    curl -fsSL -o "$target" "$url" || {
+        printf 'error: Could not download %s\n' "$url" >&2
+        exit 1
+    }
+}
+
+# Sets INSTALL_DIR to the checkout's install folder, or downloads common.sh and the distro's script into the temp folder.
+prepare_installer_files() {
+    local checkout
+    if checkout="$(find_checkout_install_dir)"; then
+        INSTALL_DIR="$checkout"
+        return 0
+    fi
+    INSTALL_DIR="$TMP_DIR/install"
+    download_installer_file "$COMMON_FILE"
+    if [[ "$DISTRO" != "$OTHER_DISTRO" ]]; then
+        download_installer_file "$DISTRO/$DISTRO_SCRIPT_FILE"
+    fi
+}
+
+# Sources common.sh, then the distro's script when the distro has one.
+load_installer() {
+    # shellcheck source=/dev/null
+    . "$INSTALL_DIR/$COMMON_FILE"
+    if [[ -f "$INSTALL_DIR/$DISTRO/$DISTRO_SCRIPT_FILE" ]]; then
+        # shellcheck source=/dev/null
+        . "$INSTALL_DIR/$DISTRO/$DISTRO_SCRIPT_FILE"
+    fi
+}
+
 # ============================
 # Main logic
 # ============================
@@ -126,9 +146,21 @@ detect_distro() {
 parse_args() {
     while (($# > 0)); do
         case "$1" in
+            --git)
+                MODE=git
+                shift
+                ;;
+            -y | --yes)
+                ASSUME_YES=1
+                shift
+                ;;
             --prefix)
-                (($# >= 2)) || die "--prefix needs a directory"
+                if (($# < 2)); then
+                    printf 'error: --prefix needs a directory\n' >&2
+                    exit 1
+                fi
                 PREFIX="$2"
+                PREFIX_GIVEN=1
                 shift 2
                 ;;
             -h | --help)
@@ -136,7 +168,8 @@ parse_args() {
                 exit 0
                 ;;
             *)
-                die "unknown option: $1 (see --help)"
+                printf 'error: unknown option: %s (see --help)\n' "$1" >&2
+                exit 1
                 ;;
         esac
     done
@@ -151,67 +184,7 @@ require_normal_user() {
 }
 
 select_distro() {
-    if ! detect_distro; then
-        DISTRO=other
-        announce "Distro: $OS_ID (no install/ folder, checking libraries)"
-        return 0
-    fi
-    announce "Distro: $OS_ID (install/$DISTRO)"
-    # shellcheck source=/dev/null
-    source "$INSTALL_DIR/$DISTRO/packages.sh"
-}
-
-enter_repo() {
-    cd "$REPO_DIR"
-}
-
-install_system_packages() {
-    announce "Installing packages ($DISTRO)"
-    install_packages
-}
-
-install_xmake_official() {
-    announce "Installing xmake with the official installer"
-    curl -fsSL "$XMAKE_INSTALLER_URL" | bash
-    export PATH="$LOCAL_BIN:$PATH"
-}
-
-ensure_xmake() {
-    announce "Checking xmake"
-    if command -v xmake >/dev/null; then
-        return 0
-    fi
-    if ! install_xmake; then
-        printf 'Could not install xmake from the %s repositories.\n' "$DISTRO"
-    fi
-    if ! command -v xmake >/dev/null; then
-        install_xmake_official
-    fi
-    command -v xmake >/dev/null || die "xmake is still not on PATH"
-}
-
-update_submodules() {
-    announce "Fetching submodules"
-    git submodule update --init
-}
-
-build_project() {
-    announce "Building (release)"
-    xmake f -P "$REPO_DIR" -m release -y
-    xmake build -P "$REPO_DIR"
-}
-
-install_project() {
-    announce "Installing to $PREFIX"
-    xmake install -P "$REPO_DIR" --admin -o "$PREFIX"
-}
-
-print_next_steps() {
-    printf 'Installed. Run:  linux-wallpaperengine "/path/to/wallpaper"\n'
-    case ":$PATH:" in
-        *":$PREFIX/bin:"*) ;;
-        *) printf 'Warning: %s is not on PATH. Add it to your shell profile.\n' "$PREFIX/bin" >&2 ;;
-    esac
+    detect_distro || DISTRO="$OTHER_DISTRO"
 }
 
 # ============================
@@ -221,18 +194,17 @@ print_next_steps() {
 main() {
     SECONDS=0
     parse_args "$@"
-    require_normal_user
     select_distro
-    enter_repo
-    install_system_packages
-    ensure_xmake
-    update_submodules
-    build_project
-    install_project
-    print_next_steps
+    make_temp_dir
+    prepare_installer_files
+    load_installer
+    require_normal_user
+    announce "Distro: $OS_ID ($DISTRO)"
+    case "$MODE" in
+        "" | release) install_release ;;
+        git) install_from_git ;;
+    esac
     printf 'Total time: %ss\n' "$SECONDS"
 }
 
-if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
-    main "$@"
-fi
+main "$@"

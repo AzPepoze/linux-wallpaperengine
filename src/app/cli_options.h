@@ -82,6 +82,7 @@ struct DisplayOptions {
     Backend backend = Backend::Auto;
     WindowGeometry window;  // --window XxYxWxH
     bool list_outputs = false;
+    bool install_gnome_support = false;  // --install-gnome-support
     std::string layer_size;    // debug builds only
     std::string layer_anchor;  // debug builds only
 };

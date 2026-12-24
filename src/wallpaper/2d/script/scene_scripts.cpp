@@ -397,11 +397,13 @@ bool SceneScriptBackend::getNumber(uint32_t id, const std::string& property, dou
         out = sound->volume();
         return true;
     }
+    if (property == "alpha") {
+        out = layer->tint[3];
+        return true;
+    }
     if (auto* text = dynamic_cast<TextLayer*>(layer))
         if (text->propertyGetNumber(property, out)) return true;
-    if (property != "alpha") return false;
-    out = layer->tint[3];
-    return true;
+    return false;
 }
 
 bool SceneScriptBackend::setNumber(uint32_t id, const std::string& property, double value) {
@@ -424,15 +426,17 @@ bool SceneScriptBackend::setNumber(uint32_t id, const std::string& property, dou
         sound->setVolume((float)value);
         return true;
     }
+    if (property == "alpha") {
+        const float alpha = std::clamp((float)value, 0.0f, 1.0f);
+        if (auto* image = dynamic_cast<ImageLayer*>(layer))
+            image->setAlpha(alpha);
+        else
+            layer->tint[3] = alpha;
+        return true;
+    }
     if (auto* text = dynamic_cast<TextLayer*>(layer))
         if (text->propertySetNumber(property, value)) return true;
-    if (property != "alpha") return false;
-    const float alpha = std::clamp((float)value, 0.0f, 1.0f);
-    if (auto* image = dynamic_cast<ImageLayer*>(layer))
-        image->setAlpha(alpha);
-    else
-        layer->tint[3] = alpha;
-    return true;
+    return false;
 }
 
 bool SceneScriptBackend::getString(uint32_t id, const std::string& property, std::string& out) {

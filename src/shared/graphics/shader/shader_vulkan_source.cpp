@@ -1,8 +1,11 @@
 #include <cctype>
 #include <cstring>
 #include <map>
+#include <regex>
+#include <set>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "shader_backend_internal.h"
 #include "shared/core/logger.h"
@@ -685,8 +688,269 @@ bool prepare_vulkan_bindings(sg_shader_desc* desc) {
     return true;
 }
 
+// ============================
+// Writable fragment inputs
+// ============================
+
+namespace {
+struct Varying {
+    size_t line;
+    std::string type;
+    std::string name;
+};
+
+std::vector<std::string> split_lines(const std::string& text) {
+    std::vector<std::string> lines;
+    size_t start = 0;
+    while (true) {
+        const size_t end = text.find('\n', start);
+        if (end == std::string::npos) {
+            lines.push_back(text.substr(start));
+            break;
+        }
+        lines.push_back(text.substr(start, end - start));
+        start = end + 1;
+    }
+    return lines;
+}
+
+std::string join_lines(const std::vector<std::string>& lines) {
+    std::string text;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (i > 0) text += '\n';
+        text += lines[i];
+    }
+    return text;
+}
+
+std::string without_line_comment(const std::string& line) {
+    const size_t comment = line.find("//");
+    return comment == std::string::npos ? line : line.substr(0, comment);
+}
+
+std::string strip_line_comments(const std::string& text) {
+    std::string out;
+    for (const std::string& line : split_lines(text)) {
+        out += without_line_comment(line);
+        out += '\n';
+    }
+    return out;
+}
+
+std::string trimmed(const std::string& text) {
+    const size_t first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return "";
+    const size_t last = text.find_last_not_of(" \t\r\n");
+    return text.substr(first, last - first + 1);
+}
+
+std::vector<std::string> split_parameters(const std::string& list) {
+    std::vector<std::string> parts;
+    std::string current;
+    for (const char c : list) {
+        if (c == ',') {
+            parts.push_back(current);
+            current.clear();
+        } else {
+            current += c;
+        }
+    }
+    parts.push_back(current);
+    return parts;
+}
+
+bool token_char_at(const std::string& s, size_t pos) {
+    return pos < s.size() && is_uniform_token_char(s[pos]);
+}
+
+std::vector<size_t> find_whole_tokens(const std::string& s, const std::string& name) {
+    std::vector<size_t> hits;
+    size_t pos = s.find(name);
+    while (pos != std::string::npos) {
+        const bool member = pos > 0 && s[pos - 1] == '.';
+        const bool before = pos > 0 && is_uniform_token_char(s[pos - 1]);
+        if (!member && !before && !token_char_at(s, pos + name.size())) hits.push_back(pos);
+        pos = s.find(name, pos + name.size());
+    }
+    return hits;
+}
+
+size_t skip_blanks(const std::string& s, size_t pos) {
+    while (pos < s.size() && std::isspace((unsigned char)s[pos])) ++pos;
+    return pos;
+}
+
+// Assignment after the token ending at `end`: optional .swizzle, then =, a compound op or ++/--.
+bool assigned_after(const std::string& s, size_t end) {
+    size_t p = skip_blanks(s, end);
+    if (p < s.size() && s[p] == '.') {
+        ++p;
+        while (token_char_at(s, p)) ++p;
+        p = skip_blanks(s, p);
+    }
+    if (p + 1 >= s.size()) return false;
+    const char c = s[p];
+    const char d = s[p + 1];
+    if ((c == '+' || c == '-') && d == c) return true;
+    if ((c == '+' || c == '-' || c == '*' || c == '/') && d == '=') return true;
+    return c == '=' && d != '=';
+}
+
+bool incremented_before(const std::string& s, size_t pos) {
+    size_t p = pos;
+    while (p > 0 && std::isspace((unsigned char)s[p - 1])) --p;
+    return p >= 2 && s[p - 1] == s[p - 2] && (s[p - 1] == '+' || s[p - 1] == '-');
+}
+
+// Parameter positions declared inout or out, for each function this source defines.
+std::map<std::string, std::set<size_t>> out_parameter_indexes(const std::string& s) {
+    static const std::regex definition(R"(([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*\(([^()]*)\)\s*\{)");
+    static const std::regex out_qualifier(R"(\b(inout|out)\b)");
+    std::map<std::string, std::set<size_t>> outs;
+    for (std::sregex_iterator it(s.begin(), s.end(), definition), end; it != end; ++it) {
+        const std::string fn = (*it)[2].str();
+        if (fn == "main" || fn == "if" || fn == "for" || fn == "while" || fn == "switch") continue;
+        const std::vector<std::string> params = split_parameters((*it)[3].str());
+        for (size_t index = 0; index < params.size(); ++index) {
+            if (std::regex_search(params[index], out_qualifier)) outs[fn].insert(index);
+        }
+    }
+    return outs;
+}
+
+// Arguments of the call whose '(' is at `open`, split at top-level commas.
+std::vector<std::string> call_arguments(const std::string& s, size_t open) {
+    std::vector<std::string> args;
+    size_t depth = 0;
+    size_t arg_start = open + 1;
+    for (size_t q = open + 1; q < s.size(); ++q) {
+        const char c = s[q];
+        if (c == '(') {
+            ++depth;
+        } else if (c == ')' && depth > 0) {
+            --depth;
+        } else if (c == ')' || (c == ',' && depth == 0)) {
+            args.push_back(s.substr(arg_start, q - arg_start));
+            if (c == ')') return args;
+            arg_start = q + 1;
+        }
+    }
+    return args;
+}
+
+bool is_bare_name(const std::string& text) {
+    if (text.empty()) return false;
+    for (const char ch : text) {
+        if (!is_uniform_token_char(ch)) return false;
+    }
+    return true;
+}
+
+// Bare names passed into an inout/out parameter of a function this source defines.
+std::set<std::string> bare_out_arguments(const std::string& s) {
+    std::set<std::string> names;
+    for (const auto& entry : out_parameter_indexes(s)) {
+        for (const size_t pos : find_whole_tokens(s, entry.first)) {
+            const size_t open = skip_blanks(s, pos + entry.first.size());
+            if (open >= s.size() || s[open] != '(') continue;
+            const std::vector<std::string> args = call_arguments(s, open);
+            for (const size_t index : entry.second) {
+                if (index >= args.size()) continue;
+                const std::string arg = trimmed(args[index]);
+                if (is_bare_name(arg)) names.insert(arg);
+            }
+        }
+    }
+    return names;
+}
+
+std::vector<Varying> find_fragment_inputs(const std::vector<std::string>& lines) {
+    static const std::regex input_decl(
+        R"(^\s*((?:layout\s*\([^)]*\)\s*)?(?:(?:flat|smooth|noperspective)\s+)?)in\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s*;\s*$)");
+    std::vector<Varying> inputs;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        const std::string code = without_line_comment(lines[i]);
+        std::smatch match;
+        if (std::regex_match(code, match, input_decl)) {
+            inputs.push_back({i, match[2].str(), match[3].str()});
+        }
+    }
+    return inputs;
+}
+
+bool is_written(const std::string& code, const Varying& input, const std::set<std::string>& passed_out) {
+    if (passed_out.count(input.name) > 0) return true;
+    for (const size_t pos : find_whole_tokens(code, input.name)) {
+        if (assigned_after(code, pos + input.name.size()) || incremented_before(code, pos)) return true;
+    }
+    return false;
+}
+
+std::vector<Varying> find_written_inputs(const std::string& code, const std::vector<Varying>& inputs) {
+    const std::set<std::string> passed_out = bare_out_arguments(code);
+    std::vector<Varying> written;
+    for (const Varying& input : inputs) {
+        if (is_written(code, input, passed_out)) written.push_back(input);
+    }
+    return written;
+}
+
+// Renames each written input to `_lwe_in_<name>` and declares a global `<name>` in its place.
+std::string declare_writable_inputs(const std::vector<std::string>& lines, const std::vector<Varying>& writable) {
+    std::vector<std::string> rebuilt;
+    size_t next = 0;
+    for (size_t i = 0; i < lines.size(); ++i) {
+        if (next < writable.size() && writable[next].line == i) {
+            const Varying& input = writable[next++];
+            std::string renamed = lines[i];
+            replace_whole_token(renamed, input.name.c_str(), ("_lwe_in_" + input.name).c_str());
+            rebuilt.push_back(renamed);
+            rebuilt.push_back(input.type + " " + input.name + ";");
+            rebuilt.push_back("#define _LWE_WRITABLE_" + input.name);
+        } else {
+            rebuilt.push_back(lines[i]);
+        }
+    }
+    return join_lines(rebuilt);
+}
+
+std::string seed_statements(const std::vector<Varying>& writable) {
+    std::string seeds;
+    std::set<std::string> seen;
+    for (const Varying& input : writable) {
+        if (!seen.insert(input.name).second) continue;
+        seeds +=
+            "\n#ifdef _LWE_WRITABLE_" + input.name + "\n" + input.name + " = _lwe_in_" + input.name + ";\n#endif\n";
+    }
+    return seeds;
+}
+
+// Inserts `seeds` after the opening brace of every `void main(...) {`.
+void insert_after_main_braces(std::string& text, const std::string& seeds) {
+    static const std::regex main_head(R"(void\s+main\s*\([^)]*\)\s*\{)");
+    std::vector<size_t> open_braces;
+    for (std::sregex_iterator it(text.begin(), text.end(), main_head), end; it != end; ++it) {
+        open_braces.push_back(static_cast<size_t>(it->position() + it->length() - 1));
+    }
+    for (auto brace = open_braces.rbegin(); brace != open_braces.rend(); ++brace) text.insert(*brace + 1, seeds);
+}
+
+// A fragment `in` is read-only once compiled, so writes to it are dropped: copy it to a global seeded at main's start.
+void make_fragment_varyings_writable(std::string& source) {
+    const std::vector<std::string> lines = split_lines(source);
+    const std::vector<Varying> inputs = find_fragment_inputs(lines);
+    if (inputs.empty()) return;
+    const std::vector<Varying> writable = find_written_inputs(strip_line_comments(source), inputs);
+    if (writable.empty()) return;
+    std::string result = declare_writable_inputs(lines, writable);
+    insert_after_main_braces(result, seed_statements(writable));
+    source = result;
+}
+}  // namespace
+
 std::string make_vulkan_source(const sg_shader_desc& desc, const std::string& original, sg_shader_stage stage) {
     std::string source = strip_version(original);
+    if (stage == SG_SHADERSTAGE_FRAGMENT) make_fragment_varyings_writable(source);
     remove_precision_statement(source);
     rewrite_screen_aspect(source);
 

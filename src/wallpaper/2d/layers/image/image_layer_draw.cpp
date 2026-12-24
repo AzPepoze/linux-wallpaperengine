@@ -64,12 +64,29 @@ ImageLayer::ScreenRect ImageLayer::screenRect(EngineContext& ctx) const {
     return rect;
 }
 
+ImageLayer::ScreenRect ImageLayer::drawRect(EngineContext& ctx) const {
+    ScreenRect rect = screenRect(ctx);
+    if (!puppet_resolved || !has_puppet_mesh) return rect;
+    const float scale_x = rect.width / (float)puppet_layer_width;
+    const float scale_y = rect.height / (float)puppet_layer_height;
+    const float angle = rect.rotation * (float)M_PI / 180.0f;
+    const float cos_angle = std::cos(angle);
+    const float sin_angle = std::sin(angle);
+    const float dx = (float)puppet_margin.left * scale_x;
+    const float dy = (float)puppet_margin.top * scale_y;
+    rect.x -= cos_angle * dx - sin_angle * dy;
+    rect.y -= sin_angle * dx + cos_angle * dy;
+    rect.width += (float)(puppet_margin.left + puppet_margin.right) * scale_x;
+    rect.height += (float)(puppet_margin.top + puppet_margin.bottom) * scale_y;
+    return rect;
+}
+
 void ImageLayer::draw(EngineContext& ctx) {
     const bool has_effect_output = effect_output_image.id != SG_INVALID_ID && effect_output_view.id != SG_INVALID_ID;
     if (img.id == SG_INVALID_ID && !has_effect_output) return;
     if (img.id != SG_INVALID_ID && cached_view.id == SG_INVALID_ID) updateCachedView();
 
-    const ScreenRect rect = screenRect(ctx);
+    const ScreenRect rect = drawRect(ctx);
 
     sg_image draw_image = current_texture_frame ? (sg_image)animated_frame.image : (sg_image)img;
     sg_view draw_view = current_texture_frame ? (sg_view)animated_frame.texture_view : (sg_view)cached_view;
@@ -129,7 +146,7 @@ void ImageLayer::drawComposite(EngineContext& ctx, sg_view scene_view) {
     if (img.id == SG_INVALID_ID && !has_effect_output) return;
     if (img.id != SG_INVALID_ID && cached_view.id == SG_INVALID_ID) updateCachedView();
 
-    const ScreenRect rect = screenRect(ctx);
+    const ScreenRect rect = drawRect(ctx);
     sg_image draw_image = current_texture_frame ? (sg_image)animated_frame.image : (sg_image)img;
     sg_view draw_view = current_texture_frame ? (sg_view)animated_frame.texture_view : (sg_view)cached_view;
     if (puppet_resolved) {

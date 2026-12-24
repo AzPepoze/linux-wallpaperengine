@@ -75,7 +75,10 @@ bool applyProjectJson(const std::string& directory, ProjectInfo& info) {
         decided = true;
     } else if (const char* file = jsonString(root, "file")) {
         const std::string target = directory + "/" + file;
-        if (exists(target)) {
+        const bool is_scene_type = !type || strcasecmp(type, "scene") == 0;
+        // scene.json lives inside scene.pkg until the package is mounted.
+        const bool packed_scene = !exists(target) && is_scene_type && exists(directory + "/scene.pkg");
+        if (exists(target) || packed_scene) {
             info.root = directory;
             info.entry = target;
             info.type = is_web                        ? ProjectType::Web

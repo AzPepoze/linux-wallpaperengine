@@ -1,0 +1,45 @@
+name: release-aur
+
+on:
+  workflow_call:
+    secrets:
+      AUR_SSH_PRIVATE_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read version from tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-tarball
+          path: ${{ runner.temp }}/dist
+      - name: Render AUR packages
+        run: |
+          sha="$(sha256sum "$RUNNER_TEMP/dist/linux-wallpaperengine-$VERSION-x86_64.tar.gz" | cut -d' ' -f1)"
+          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-bin "$VERSION" "$sha" aur/bin
+          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-git "$VERSION" "$sha" aur/git
+      - name: Publish linux-wallpaperengine-azpepoze-bin to AUR
+        uses: KSXGitHub/github-actions-deploy-aur@v4.2.0
+        with:
+          pkgname: linux-wallpaperengine-azpepoze-bin
+          asset_dir: aur/bin
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_username: "github-actions[bot]"
+          commit_email: "41898282+github-actions[bot]@users.noreply.github.com"
+          commit_message: "Update to ${{ env.VERSION }}"
+      - name: Publish linux-wallpaperengine-azpepoze-git to AUR
+        uses: KSXGitHub/github-actions-deploy-aur@v4.2.0
+        with:
+          pkgname: linux-wallpaperengine-azpepoze-git
+          asset_dir: aur/git
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_username: "github-actions[bot]"
+          commit_email: "41898282+github-actions[bot]@users.noreply.github.com"
+          commit_message: "Update to ${{ env.VERSION }}"

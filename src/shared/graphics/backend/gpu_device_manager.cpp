@@ -14,6 +14,7 @@
 #include <cctype>
 
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 
 #define TAG "GPU"
 
@@ -113,6 +114,15 @@ void GpuDeviceManager::probeDrmAndVaapi(GpuDeviceInfo& info) {
     }
 }
 
+namespace {
+// Both places that find no usable Vulkan device say the same thing.
+void logNoVulkanGpu() {
+    LOG_TAG_W(
+        TAG, "%s",
+        userMessage("No Vulkan GPU found.", "Install the Vulkan driver for your graphics card.", {}, "", {}).c_str());
+}
+}  // namespace
+
 void GpuDeviceManager::init() {
     if (initialized_) return;
     initialized_ = true;
@@ -127,13 +137,13 @@ void GpuDeviceManager::init() {
     instance_info.pApplicationInfo = &app_info;
 
     if (vkCreateInstance(&instance_info, nullptr, &instance_) != VK_SUCCESS) {
-        LOG_TAG_W(TAG, "Failed to create Vulkan instance for GPU enumeration");
+        logNoVulkanGpu();
         return;
     }
 
     uint32_t pdev_count = 0;
     if (vkEnumeratePhysicalDevices(instance_, &pdev_count, nullptr) != VK_SUCCESS || pdev_count == 0) {
-        LOG_TAG_W(TAG, "No Vulkan physical devices found");
+        logNoVulkanGpu();
         return;
     }
 
@@ -245,7 +255,14 @@ bool GpuDeviceManager::selectGpu(const std::string& selector) {
         }
     }
 
-    LOG_TAG_W(TAG, "GPU selector '%s' did not match any available GPU", selector.c_str());
+    std::vector<std::string> names;
+    for (const GpuDeviceInfo& device : devices_) names.push_back(device.name);
+    if (names.empty()) names.push_back("none");
+    LOG_TAG_W(
+        TAG, "%s",
+        userMessage("GPU selector '" + selector + "' did not match any available GPU.",
+                    "Pass --gpu with one of these names, or list them with --list-gpus.", {}, "Available GPUs:", names)
+            .c_str());
     return false;
 }
 

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "shared/core/logger.h"
+#include "shared/core/user_message.h"
 
 namespace {
 // Each name is loaded at most once; a failed load stores null so it is not retried or logged again.
@@ -25,19 +26,29 @@ std::filesystem::path executableDirectory() {
 }
 
 // Where to look for lib<name>.so, most specific first.
-std::filesystem::path findPlugin(const std::string& file) {
+std::vector<std::filesystem::path> pluginDirectories() {
     std::vector<std::filesystem::path> directories;
     if (const char* override_dir = std::getenv("LWE_PLUGIN_DIR")) directories.emplace_back(override_dir);
     const std::filesystem::path exe_dir = executableDirectory();
     directories.push_back(exe_dir);
     directories.push_back(exe_dir / ".." / "lib");
     directories.push_back(exe_dir / ".." / "lib" / "linux-wallpaperengine");
-    for (const auto& directory : directories) {
+    return directories;
+}
+
+std::filesystem::path findPlugin(const std::string& file) {
+    for (const auto& directory : pluginDirectories()) {
         std::error_code error;
         const std::filesystem::path candidate = directory / file;
         if (std::filesystem::is_regular_file(candidate, error)) return candidate;
     }
     return {};
+}
+
+std::vector<std::string> searchedPluginDirectories() {
+    std::vector<std::string> searched;
+    for (const auto& directory : pluginDirectories()) searched.push_back(displayPath(directory.string()));
+    return searched;
 }
 }  // namespace
 
@@ -50,7 +61,10 @@ void* loadPlugin(const char* name) {
     void*& handle = plugins[name];
     const std::filesystem::path path = findPlugin(file);
     if (path.empty()) {
-        LOG_W("Plugin %s not found; the feature it provides is disabled", file.c_str());
+        LOG_W("%s", userMessage("Plugin " + file + " not found; the feature it provides is disabled.",
+                                "Set LWE_PLUGIN_DIR to the folder that holds " + file + ".", {},
+                                kSearchedTitle, searchedPluginDirectories())
+                        .c_str());
         return nullptr;
     }
 
@@ -64,8 +78,12 @@ void* loadPlugin(const char* name) {
     const auto abi = reinterpret_cast<AbiFunction>(dlsym(handle, "lwe_plugin_abi"));
     const int plugin_abi = abi ? abi() : -1;
     if (plugin_abi != kPluginAbi) {
-        LOG_W("Plugin %s was built for another engine version (plugin ABI %d, engine ABI %d); it is not used",
-              path.c_str(), plugin_abi, kPluginAbi);
+        LOG_W("%s",
+              userMessage("Plugin " + displayPath(path.string()) +
+                              " was built for another engine version (plugin ABI " + std::to_string(plugin_abi) +
+                              ", engine ABI " + std::to_string(kPluginAbi) + "); it is not used.",
+                          "Reinstall so the plugin and linux-wallpaperengine come from the same build.", {}, "", {})
+                  .c_str());
         dlclose(handle);
         handle = nullptr;
         return nullptr;

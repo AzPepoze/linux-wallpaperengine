@@ -50,7 +50,7 @@ struct Particle {
     float turb_speed = 0.0f;
 };
 
-class EngineContext;
+struct EngineContext;
 class ShaderPass;
 
 enum class ParticleSpawnType {

@@ -76,7 +76,7 @@ struct DiagnosticExportPayload {
     std::vector<PassUniformProvenance> provenance_list;
 };
 
-class EngineContext;
+struct EngineContext;
 
 class RenderDiagnostics : public IRenderObserver {
    public:

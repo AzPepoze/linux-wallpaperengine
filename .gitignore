@@ -12,7 +12,8 @@ compile_commands.json
 /utils/out/
 
 # Temporary Assets (Generated)
-extracted/
+# No trailing slash: extracted may be a symlink to a folder elsewhere.
+/extracted
 converted/
 tmp/
 
@@ -43,3 +44,12 @@ config.json
 
 # Git worktrees
 .claude/worktrees/
+
+# makepkg output (packaging/arch)
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/linux-wallpaper-engine/
+/packaging/arch/*.pkg.tar.*
+
+# Release packaging output (packaging/*/build.sh, packaging/shared/lib/nfpm.sh)
+/dist/

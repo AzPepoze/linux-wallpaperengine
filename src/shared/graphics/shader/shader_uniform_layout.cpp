@@ -109,28 +109,28 @@ void replaceUniformDeclaration(std::string& source, const UniformDecl& declarati
 void appendBlocks(const std::vector<UniformDecl>& declarations, sg_shader_stage stage, std::string& source,
                   sg_shader_desc& shader_desc, CompiledShader& result, int& next_slot,
                   std::string names[SG_MAX_UNIFORMBLOCK_BINDSLOTS][SG_MAX_UNIFORMBLOCK_MEMBERS]) {
-    size_t declaration_index = 0;
-    while (declaration_index < declarations.size() && next_slot < SG_MAX_UNIFORMBLOCK_BINDSLOTS) {
-        const int slot = next_slot++;
-        const int count = (int)std::min(declarations.size() - declaration_index, (size_t)SG_MAX_UNIFORMBLOCK_MEMBERS);
-        shader_desc.uniform_blocks[slot].stage = stage;
-        shader_desc.uniform_blocks[slot].size = count * 16;
-        CompiledUniformBlock block;
-        block.slot = slot;
-        for (int member = 0; member < count; ++member) {
-            const UniformDecl& declaration = declarations[declaration_index + member];
-            names[slot][member] = "_lwe_custom_" + std::to_string(slot) + "_" + std::to_string(member);
-            shader_desc.uniform_blocks[slot].glsl_uniforms[member].glsl_name = names[slot][member].c_str();
-            shader_desc.uniform_blocks[slot].glsl_uniforms[member].type = SG_UNIFORMTYPE_FLOAT4;
-            replaceUniformDeclaration(source, declaration, names[slot][member]);
-            block.uniform_names.push_back(declaration.name);
-        }
-        result.custom_uniform_blocks.push_back(std::move(block));
-        declaration_index += count;
+    if (declarations.empty()) return;
+    if (next_slot >= SG_MAX_UNIFORMBLOCK_BINDSLOTS) {
+        effect_log.warn("Custom uniform block capacity exceeded: %zu uniform(s) were not bound", declarations.size());
+        return;
     }
-    if (declaration_index < declarations.size())
-        effect_log.warn("Custom uniform block capacity exceeded: %zu uniform(s) were not bound",
-                        declarations.size() - declaration_index);
+    const int slot = next_slot++;
+    const int count = (int)declarations.size();
+    names[slot][0] = "_lwe_custom_" + std::to_string(slot);
+    shader_desc.uniform_blocks[slot].stage = stage;
+    shader_desc.uniform_blocks[slot].size = count * 16;
+    shader_desc.uniform_blocks[slot].glsl_uniforms[0].glsl_name = names[slot][0].c_str();
+    shader_desc.uniform_blocks[slot].glsl_uniforms[0].type = SG_UNIFORMTYPE_FLOAT4;
+    shader_desc.uniform_blocks[slot].glsl_uniforms[0].array_count = (uint16_t)count;
+    CompiledUniformBlock block;
+    block.slot = slot;
+    for (int i = 0; i < count; ++i) {
+        const UniformDecl& declaration = declarations[i];
+        const std::string packed = count > 1 ? names[slot][0] + "[" + std::to_string(i) + "]" : names[slot][0];
+        replaceUniformDeclaration(source, declaration, packed);
+        block.uniform_names.push_back(declaration.name);
+    }
+    result.custom_uniform_blocks.push_back(std::move(block));
 }
 }  // namespace
 

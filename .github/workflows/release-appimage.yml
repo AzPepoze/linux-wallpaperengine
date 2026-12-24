@@ -1,0 +1,82 @@
+name: release-appimage
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # Container jobs run as root, and xmake refuses to run as root without this.
+  XMAKE_ROOT: y
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    timeout-minutes: 90
+    steps:
+      - name: Install git
+        run: |
+          apt-get update
+          apt-get install -y git
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+          fetch-depth: 0
+      - name: Trust the checkout for git
+        # The container runs as root while the checkout belongs to the runner user, so git refuses it.
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential pkg-config git cmake curl \
+            libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
+            libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
+            libsystemd-dev libxrandr-dev qt6-webengine-dev \
+            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates
+      - uses: ./.github/actions/xmake-cache
+        with:
+          name: appimage-ubuntu-26.04
+      - name: Configure
+        run: xmake f -P . -m release --portable=y -y
+      - name: Build
+        run: xmake build -P .
+      - name: Check FFmpeg license
+        run: packaging/shared/licenses/check-ffmpeg-license.sh "$(find "$HOME/.xmake/packages/l/lwe-ffmpeg" -name libavutil.a -print -quit)"
+      - name: Stage
+        run: packaging/shared/lib/stage.sh "$RUNNER_TEMP/stage"
+      - name: Package AppImage
+        run: |
+          VERSION="$(packaging/shared/lib/version.sh)"
+          mkdir -p dist
+          packaging/appimage/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-appimage
+          path: dist/
+          if-no-files-found: error
+
+  verify:
+    needs: build
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-appimage
+          path: dist
+      - name: Install the runtime libraries
+        # The portable build has FFmpeg, cJSON and lz4 inside, so only the system libraries are needed.
+        run: |
+          apt-get update
+          apt-get install -y \
+            libvulkan1 libx11-6 libxcursor1 libxi6 libxrandr2 \
+            libva2 libva-drm2 libva-x11-2 libdrm2 libwayland-client0 libxkbcommon0 libsystemd0
+      - name: Run the AppImage
+        run: |
+          chmod +x dist/*.AppImage
+          dist/*.AppImage --appimage-extract-and-run --version

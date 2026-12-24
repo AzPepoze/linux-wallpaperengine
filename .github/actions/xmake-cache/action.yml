@@ -1,0 +1,20 @@
+name: xmake-cache
+description: Caches xmake packages and build output. Run after checkout.
+
+inputs:
+  name:
+    description: Job name for the cache key, for example tests-archlinux. Keeps each job's cache apart.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Every run saves its compiled output under its own commit and starts from the newest earlier one.
+    - uses: actions/cache@v6
+      with:
+        path: |
+          ~/.xmake/packages
+          build/.build_cache
+          build/.thinlto-cache
+        key: xmake-${{ inputs.name }}-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-${{ github.sha }}
+        restore-keys: xmake-${{ inputs.name }}-${{ hashFiles('xmake/deps.lua', 'xmake/packages.lua') }}-
