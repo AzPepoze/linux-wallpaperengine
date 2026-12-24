@@ -48,6 +48,8 @@ jobs:
         run: runuser -u builder -- bash -c "cd '$GITHUB_WORKSPACE/packaging/arch' && makepkg --noconfirm --force"
       - name: Collect package
         run: |
+          # The installer takes the first .pkg.tar.zst of the release, so the debug package must not ship.
+          rm -f packaging/arch/*-debug-*.pkg.tar.zst
           mkdir -p dist
           mv packaging/arch/*.pkg.tar.zst dist/
       - uses: actions/upload-artifact@v7
