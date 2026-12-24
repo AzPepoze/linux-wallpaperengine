@@ -44,6 +44,36 @@ It prints `wayland` or `x11`.
 
 ## Install
 
+### Arch Linux (AUR)
+
+On Arch and distros based on it, you can install from the AUR, the package collection made by Arch users. Use an AUR helper such as `yay`:
+
+```bash
+yay -S linux-wallpaperengine-azpepoze-bin
+```
+
+Or with `paru`:
+
+```bash
+paru -S linux-wallpaperengine-azpepoze-bin
+```
+
+| AUR package | What you get |
+| --- | --- |
+| [`linux-wallpaperengine-azpepoze-bin`](https://aur.archlinux.org/packages/linux-wallpaperengine-azpepoze-bin) | The latest release, ready to run |
+| [`linux-wallpaperengine-azpepoze-git`](https://aur.archlinux.org/packages/linux-wallpaperengine-azpepoze-git) | The newest code, built on your computer |
+
+> [!NOTE]
+> `linux-wallpaperengine-git`, without `azpepoze`, is a different project.
+
+If you installed with the script before, remove that package first:
+
+```bash
+sudo pacman -R linux-wallpaper-engine
+```
+
+### Any distro (install script)
+
 1. Run the install script as your normal user, not as root. It downloads the [latest release](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest) and installs it. It asks for your password when it needs `sudo`:
 
    ```bash
