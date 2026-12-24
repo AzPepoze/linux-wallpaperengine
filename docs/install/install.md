@@ -7,6 +7,34 @@ This page is for people who want to install a release of the program, update it,
 > [!IMPORTANT]
 > The program also needs a Wallpaper Engine install for its **assets** folder. Assets are the files that wallpapers use, such as fonts and images. You can point the program to that folder later (see [Usage](../usage/usage.md)).
 
+## Arch Linux (AUR)
+
+On Arch and distros based on it, you can install from the AUR, the package collection made by Arch users. Use an AUR helper such as `yay`:
+
+```bash
+yay -S linux-wallpaperengine-azpepoze-bin
+```
+
+Or with `paru`:
+
+```bash
+paru -S linux-wallpaperengine-azpepoze-bin
+```
+
+| AUR package | What you get |
+| --- | --- |
+| [`linux-wallpaperengine-azpepoze-bin`](https://aur.archlinux.org/packages/linux-wallpaperengine-azpepoze-bin) | The latest release, ready to run |
+| [`linux-wallpaperengine-azpepoze-git`](https://aur.archlinux.org/packages/linux-wallpaperengine-azpepoze-git) | The newest code, built on your computer |
+
+> [!NOTE]
+> `linux-wallpaperengine-git`, without `azpepoze`, is a different project.
+
+If you installed with the script before, remove that package first:
+
+```bash
+sudo pacman -R linux-wallpaper-engine
+```
+
 ## Install with the script
 
 1. Run the script as your normal user, not as root. It installs the [latest release](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest) and asks for your password when it needs `sudo`:
