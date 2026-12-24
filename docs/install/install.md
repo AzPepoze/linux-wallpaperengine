@@ -32,7 +32,7 @@ This page is for people who want to install a release of the program, update it,
    linux-wallpaperengine --version
    ```
 
-   It prints the version, for example `0.1.1`.
+   It prints the version, for example `0.2.0`.
 
 3. Run the program on a wallpaper:
 
