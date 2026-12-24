@@ -3,17 +3,21 @@ name: check
 on:
   push:
     branches: [main, dev]
-    # Nothing in these is compiled or tested here.
-    paths-ignore: &no_build
-      - '**.md'
-      - 'docs/**'
-      - 'install/**'
-      - 'packaging/**'
-      - 'LICENSE*'
-      - '.github/ISSUE_TEMPLATE/**'
-      - 'LICENSES/**'
+    # Everything the checks read. Add new source folders here.
+    paths: &check_paths
+      - 'src/**'
+      - 'tests/**'
+      - 'third_party/**'
+      - 'utils/**'
+      - 'xmake/**'
+      - 'xmake.lua'
+      - 'VERSION'
+      - '.gitmodules'
+      - '.github/actions/**'
+      - '.github/workflows/check.yml'
+      - 'packaging/shared/ci/install-build-deps.sh'
   pull_request:
-    paths-ignore: *no_build
+    paths: *check_paths
 
 permissions:
   contents: read
@@ -26,6 +30,8 @@ jobs:
   # Static analysis needs no graphics dependencies, so it runs on a stock runner.
   # Building and the unit tests need Slang and the Vulkan/FFmpeg/Wayland development packages.
   check:
+    # The push to dev already checked the same commit.
+    if: github.event_name != 'pull_request' || github.head_ref != 'dev' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
@@ -40,6 +46,7 @@ jobs:
 
   # Same Arch package set as xmake/tasks/deps.lua, plus the toolchain.
   tests:
+    if: github.event_name != 'pull_request' || github.head_ref != 'dev' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     container: archlinux:latest
     env:
@@ -52,13 +59,7 @@ jobs:
         with:
           submodules: true
       - name: Install build dependencies
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --needed --noconfirm \
-            base-devel xmake gcc pkgconf git cmake \
-            vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
-            wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
-            clang lld nasm unzip file ttf-dejavu
+        run: packaging/shared/ci/install-build-deps.sh tests
       - uses: ./.github/actions/xmake-cache
         with:
           name: tests-archlinux

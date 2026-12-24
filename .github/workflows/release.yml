@@ -40,22 +40,10 @@ jobs:
           fetch-depth: 0
           # The source tarball includes the submodules.
           submodules: true
-      - name: Guard tag against VERSION
+      - name: Check the tag against VERSION and main
         run: |
-          expected="v$(cat VERSION)"
-          if [[ "$GITHUB_REF_NAME" != "$expected" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match VERSION ($expected)"
-            exit 1
-          fi
+          packaging/shared/ci/check-release-tag.sh "$GITHUB_REF_NAME"
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
-      - name: Guard tagged commit is on main
-        # Checked at publish time so a tag cut from another branch never ships.
-        run: |
-          git fetch origin main
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME points to a commit that is not on main"
-            exit 1
-          fi
       - uses: actions/download-artifact@v8
         with:
           pattern: release-*
@@ -74,38 +62,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: dev
-      - name: Add AppStream release entry
-        run: |
-          python3 -I - "$VERSION" "$(LC_ALL=C date -u +%F)" <<'PY'
-          import pathlib
-          import re
-          import sys
-
-          version, date = sys.argv[1], sys.argv[2]
-          path = pathlib.Path("packaging/shared/assets/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml")
-          text = path.read_text(encoding="utf-8")
-          if f'version="{version}"' in text:
-              sys.exit(0)
-          entry = f'<release version="{version}" date="{date}"/>'
-          if re.search(r"<releases\s*/>", text):
-              text = re.sub(r"<releases\s*/>", f"<releases>\n    {entry}\n  </releases>", text, count=1)
-          elif "<releases>" in text:
-              text = text.replace("<releases>", f"<releases>\n    {entry}", 1)
-          else:
-              sys.exit("no <releases> element in the metainfo file")
-          path.write_text(text, encoding="utf-8")
-          PY
-      - name: Commit and push AppStream entry to dev
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packaging/shared/assets/io.github.AzPepoze.linux-wallpaperengine.metainfo.xml
-          if git diff --cached --quiet; then
-            echo "AppStream file unchanged"
-            exit 0
-          fi
-          git commit -m "chore: add appstream release $VERSION"
-          git push origin HEAD:dev
+      - name: Add the release to the AppStream file on dev
+        run: packaging/shared/ci/publish-appstream-release.sh "$VERSION"
 
   aur:
     needs: publish

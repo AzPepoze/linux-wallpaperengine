@@ -40,6 +40,9 @@ optdepends=(
     'alsa-lib: sound output (used when PulseAudio is not available)'
 )
 
+provides=('linux-wallpaperengine')
+conflicts=('linux-wallpaperengine')
+
 makedepends=(
     'xmake'
     'clang'

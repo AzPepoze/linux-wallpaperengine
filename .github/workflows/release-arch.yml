@@ -23,13 +23,7 @@ jobs:
           submodules: true
           fetch-depth: 0
       - name: Install build dependencies
-        run: |
-          pacman -Syu --noconfirm
-          pacman -S --needed --noconfirm \
-            base-devel xmake gcc pkgconf git cmake \
-            vulkan-icd-loader shader-slang libx11 libxcursor libxi ffmpeg libva libdrm \
-            wayland wayland-protocols libxkbcommon systemd libxrandr qt6-webengine \
-            clang lld nasm unzip file desktop-file-utils appstream
+        run: packaging/shared/ci/install-build-deps.sh arch
       - name: Create build user
         # makepkg refuses to run as root.
         run: |
