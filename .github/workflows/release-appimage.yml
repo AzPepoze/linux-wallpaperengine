@@ -28,14 +28,7 @@ jobs:
         # The container runs as root while the checkout belongs to the runner user, so git refuses it.
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y \
-            build-essential pkg-config git cmake curl \
-            libvulkan-dev libx11-dev libxcursor-dev libxi-dev \
-            libva-dev libdrm-dev libwayland-dev wayland-protocols libxkbcommon-dev \
-            libsystemd-dev libxrandr-dev qt6-webengine-dev \
-            xmake clang lld nasm unzip file desktop-file-utils appstream ca-certificates
+        run: packaging/shared/ci/install-build-deps.sh portable
       - uses: ./.github/actions/xmake-cache
         with:
           name: appimage-ubuntu-26.04

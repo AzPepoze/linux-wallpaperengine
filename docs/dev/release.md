@@ -56,6 +56,7 @@ Publish runs after every package workflow passes. The tag must be `v` plus the `
 ```
 packaging/
 ├── shared/     files used by every package
+│   ├── ci/         scripts the GitHub workflows call
 │   ├── lib/        scripts
 │   ├── assets/     desktop file, icon and metainfo installed with the app
 │   └── licenses/   dependency list, license checks and the notices generator
