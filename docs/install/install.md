@@ -9,7 +9,7 @@ This page is for people who want to install a release of the program, update it,
 
 ## Install with the script
 
-1. Run the script as your normal user, not as root. It asks for your password when it needs `sudo`:
+1. Run the script as your normal user, not as root. It installs the [latest release](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest) and asks for your password when it needs `sudo`:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash
