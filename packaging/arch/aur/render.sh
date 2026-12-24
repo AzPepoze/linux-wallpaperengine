@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Usage: packaging/arch/aur/render.sh <name> <version> <sha256> <outdir>
-# Fills @VERSION@ and @SHA256@ in packaging/arch/aur/<name>/PKGBUILD, copies it to <outdir>, and writes .SRCINFO.
+# Fills @VERSION@ and @SHA256@ in packaging/arch/aur/<name>/PKGBUILD, copies it to <outdir>, and writes .SRCINFO when makepkg is installed.
+# The release needs no .SRCINFO from here: the AUR publish action writes its own.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../../shared/lib/lib.sh"
 
@@ -14,7 +15,8 @@ main() {
     mkdir -p "$outdir"
     sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$sha256/g" "$src" > "$outdir/PKGBUILD"
     if ! command -v makepkg >/dev/null 2>&1; then
-        die "makepkg not found: PKGBUILD written to $outdir but .SRCINFO not generated"
+        log "wrote $outdir/PKGBUILD without .SRCINFO (makepkg not found)"
+        return 0
     fi
     (cd "$outdir" && makepkg --printsrcinfo > .SRCINFO)
     log "wrote $outdir/PKGBUILD and .SRCINFO"

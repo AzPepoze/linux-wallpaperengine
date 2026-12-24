@@ -23,22 +23,22 @@ jobs:
       - name: Render AUR packages
         run: |
           sha="$(sha256sum "$RUNNER_TEMP/dist/linux-wallpaperengine-$VERSION-x86_64.tar.gz" | cut -d' ' -f1)"
-          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-bin "$VERSION" "$sha" "$RUNNER_TEMP/aur/bin"
-          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-git "$VERSION" "$sha" "$RUNNER_TEMP/aur/git"
+          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-bin "$VERSION" "$sha" aur/bin
+          packaging/arch/aur/render.sh linux-wallpaperengine-azpepoze-git "$VERSION" "$sha" aur/git
       - name: Publish linux-wallpaperengine-azpepoze-bin to AUR
-        uses: KSXGitHub/github-actions-deploy-aur@v4
+        uses: KSXGitHub/github-actions-deploy-aur@v4.2.0
         with:
           pkgname: linux-wallpaperengine-azpepoze-bin
-          asset_dir: ${{ runner.temp }}/aur/bin
+          asset_dir: aur/bin
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           commit_username: "github-actions[bot]"
           commit_email: "41898282+github-actions[bot]@users.noreply.github.com"
           commit_message: "Update to ${{ env.VERSION }}"
       - name: Publish linux-wallpaperengine-azpepoze-git to AUR
-        uses: KSXGitHub/github-actions-deploy-aur@v4
+        uses: KSXGitHub/github-actions-deploy-aur@v4.2.0
         with:
           pkgname: linux-wallpaperengine-azpepoze-git
-          asset_dir: ${{ runner.temp }}/aur/git
+          asset_dir: aur/git
           ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
           commit_username: "github-actions[bot]"
           commit_email: "41898282+github-actions[bot]@users.noreply.github.com"
