@@ -3,7 +3,17 @@ name: check
 on:
   push:
     branches: [main, dev]
+    # Nothing in these is compiled or tested here.
+    paths-ignore: &no_build
+      - '**.md'
+      - 'docs/**'
+      - 'install/**'
+      - 'packaging/**'
+      - 'LICENSE*'
+      - '.github/ISSUE_TEMPLATE/**'
+      - 'LICENSES/**'
   pull_request:
+    paths-ignore: *no_build
 
 permissions:
   contents: read
