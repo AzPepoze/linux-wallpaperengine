@@ -38,6 +38,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # The source tarball includes the submodules.
+          submodules: true
       - name: Guard tag against VERSION
         run: |
           expected="v$(cat VERSION)"
