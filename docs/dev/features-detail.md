@@ -54,6 +54,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
   - Works
     - Container detection for mp4, webm, mkv, avi, mov and wmv, with looping
     - FFmpeg software decoding, VA-API hardware decoding, and an automatic software fallback; the chosen decode path (zero-copy, CPU copy or software) is logged at startup
+    - The VA-API driver opens on a worker thread while the graphics start, only when the first wallpaper has a video
     - GPU-native VA-API / DMA-BUF video textures, including on layer-shell surfaces, with a guarded fallback when the import fails
     - Playback rate, volume and fit (fit / fill) read from the `project.json` defaults
     - Embedded audio track, muted by the silent flags

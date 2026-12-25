@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "mp4_payload.h"
 #include "shared/core/vfs.h"
 
 extern "C" {
@@ -27,12 +28,8 @@ constexpr int kIoBufferSize = 128 * 1024;
 
 std::atomic<bool> g_load_in_ram{false};
 
-// A TEX video stores a plain MP4 after its header; the box starts 4 bytes before the "ftyp" tag.
 int64_t payloadOffset(const uint8_t* head, size_t length) {
-    static constexpr uint8_t kTag[] = {'f', 't', 'y', 'p'};
-    const uint8_t* found = std::search(head, head + length, std::begin(kTag), std::end(kTag));
-    if (found == head + length || found - head < 4) return 0;
-    return (found - head) - 4;
+    return std::max<int64_t>(findMp4(head, length), 0);
 }
 
 class SpanSource : public MediaSource {

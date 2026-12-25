@@ -31,6 +31,7 @@
 #include "app/signals.h"
 #include "capture/capture_session.h"
 #include "shared/assets/media/media_source.h"
+#include "shared/assets/media/prepared_video_device.h"
 #include "shared/assets/shared_assets.h"
 #include "shared/audio/audio_engine.h"
 #include "shared/core/build_config.h"
@@ -292,6 +293,7 @@ static void init(void) {
         PhaseTimer timer("wallpaper load (total)");
         loadInitialWallpaper();
     }
+    releasePreparedVideoDevice();
     startCaptureSession();
     if (!x11_desktop_output.empty() && !x11PlaceDesktopWindow(x11_desktop_title, x11_desktop_output))
         LOG_TAG_W("X11", "could not make the window a desktop window on %s", x11_desktop_output.c_str());
@@ -574,6 +576,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             LOG_W("[CONTROL] another instance owns %s; running without runtime control", key.c_str());
         }
     }
+
+    if (!wallpaper_source.path.empty() && !cli.sandbox)
+        prepareVideoDevice(GpuDeviceManager::instance().getSelectedDrmRenderNode(),
+                           [source = wallpaper_source] { return wallpaperHasVideo(source); });
 
     ensureGnomeExtension(cli.display.install_gnome_support);
 

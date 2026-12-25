@@ -6,9 +6,11 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <vector>
 
+#include "shared/assets/media/mp4_payload.h"
 #include "shared/assets/unpack.h"
 #include "shared/core/build_config.h"
 #include "shared/core/user_message.h"
@@ -17,6 +19,15 @@
 #include "wallpaper/project_info.h"
 
 namespace {
+constexpr size_t kTexHeaderBytes = 4 * 1024;
+
+// True when a file of the bound package is an MP4 or a TEX container around one.
+bool holdsVideo(const std::string& path) {
+    const uint8_t* data = nullptr;
+    size_t size = 0;
+    return vfs::find(path.c_str(), data, size) && wallpaper_engine::findMp4(data, std::min(size, kTexHeaderBytes)) >= 0;
+}
+
 std::string packageFile(const WallpaperSource& source) {
     return source.is_pkg ? source.path : contentRoot(source.path) + "/scene.pkg";
 }
@@ -90,4 +101,16 @@ std::string prepareAssetRoot(const WallpaperSource& source) {
         return out_dir.string();
     }
     return source.path;
+}
+
+bool wallpaperHasVideo(const WallpaperSource& source) {
+    vfs::ScopedBinding package(vfs::loadPackage(packageFile(source).c_str()));
+    if (!vfs::mounted()) return ProjectInfo::detect(source.path).type == ProjectType::Video;
+
+    bool has_video = false;
+    vfs::forEachFile([&](const char* name) {
+        has_video = holdsVideo(std::string(vfs::kRoot) + "/" + name);
+        return has_video;
+    });
+    return has_video;
 }

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "prepared_video_device.h"
 #include "shared/core/logger.h"
 #include "shared/core/user_message.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
@@ -85,7 +86,10 @@ bool VideoDecoder::initDecoder(const char* path, ZeroCopyMetrics& zero_copy, con
         drm_device = "/dev/dri/renderD129";
     }
 
-    result = av_hwdevice_ctx_create(&hw_device_ctx_, AV_HWDEVICE_TYPE_VAAPI, drm_device.c_str(), nullptr, 0);
+    hw_device_ctx_ = takePreparedVideoDevice(drm_device);
+    result = hw_device_ctx_
+                 ? 0
+                 : av_hwdevice_ctx_create(&hw_device_ctx_, AV_HWDEVICE_TYPE_VAAPI, drm_device.c_str(), nullptr, 0);
     if (result < 0 && drm_device != "/dev/dri/renderD128") {
         LOG_TAG_W(TAG, "VAAPI device creation on %s failed, trying /dev/dri/renderD128", drm_device.c_str());
         result = av_hwdevice_ctx_create(&hw_device_ctx_, AV_HWDEVICE_TYPE_VAAPI, "/dev/dri/renderD128", nullptr, 0);
