@@ -179,8 +179,12 @@ void ImageLayer::renderRegionEffectChain(EngineContext& ctx, sg_image scene_imag
     sg_begin_pass(&crop_pass);
     renderer_update_viewport(&ctx.renderer, rect.width, rect.height);
     float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    renderer_draw_sprite(ctx, &ctx.renderer, scene_image, scene_view, -rect.x, -rect.y, saved_view_width,
-                         saved_view_height, 0.0f, white, false, nullptr);
+    // The layer is drawn back rotated about its top-left corner, so the scene is turned the other way here.
+    const float angle = rect.rotation * (float)M_PI / 180.0f;
+    const float scene_x = -(std::cos(angle) * rect.x + std::sin(angle) * rect.y);
+    const float scene_y = std::sin(angle) * rect.x - std::cos(angle) * rect.y;
+    renderer_draw_sprite(ctx, &ctx.renderer, scene_image, scene_view, scene_x, scene_y, saved_view_width,
+                         saved_view_height, -rect.rotation, white, false, nullptr);
     sg_end_pass();
     renderer_update_viewport(&ctx.renderer, saved_view_width, saved_view_height);
 
