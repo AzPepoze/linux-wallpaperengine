@@ -40,11 +40,24 @@ void testPointOnMonitor() {
     expect("map", !other_monitor.inside, "a point on another monitor is not inside this one");
 }
 
+void testScaledMonitor() {
+    const char* scaled = R"([{"name": "DP-4", "x": 0, "y": 0, "width": 1920, "height": 1080, "scale": 1.2}])";
+    HyprlandMonitor monitor;
+    expect("scale", parseHyprlandMonitor(scaled, "DP-4", monitor), "a scaled monitor is found");
+    expect("scale", std::fabs(monitor.width - 1600.0) < 1e-6 && std::fabs(monitor.height - 900.0) < 1e-6,
+           "its size is in the same scaled units as the cursor");
+
+    const OutputPointer centre = pointOnMonitor(800.0, 450.0, monitor);
+    expect("scale", centre.inside && std::fabs(centre.x - 0.5f) < 1e-5f && std::fabs(centre.y - 0.5f) < 1e-5f,
+           "the centre of a scaled monitor maps to 0.5, 0.5");
+}
+
 }  // namespace
 
 int main() {
     testCursorReply();
     testMonitorLookup();
     testPointOnMonitor();
+    testScaledMonitor();
     return test::finish("hyprland pointer tests");
 }
