@@ -44,7 +44,33 @@ It prints `wayland` or `x11`.
 
 ## Install
 
-### Arch Linux (AUR)
+<details>
+<summary><h3>One command (install script)</h3></summary>
+
+> [!TIP]
+> Prefer your distro's section below if possible.
+
+Run the install script as your normal user, not as root. It downloads the [latest release](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest) and installs it. It asks for your password when it needs `sudo`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash
+```
+
+On Arch with `yay` or `paru`, it asks what to install: the release package, `linux-wallpaperengine-azpepoze-bin` from the AUR, or `linux-wallpaperengine-azpepoze-git` from the AUR.
+
+Otherwise it picks the right file for your distro:
+
+| Distro | What it installs |
+| --- | --- |
+| Arch and distros based on it | The `.pkg.tar.zst` package, with `pacman` |
+| Debian, Ubuntu and distros based on them | The `.deb` package, with `apt-get` |
+| Fedora | The `.rpm` package, with `dnf` |
+| openSUSE and other distros | The `.tar.gz`, copied into `/usr/local` |
+
+</details>
+
+<details>
+<summary><h3>Arch Linux (AUR)</h3></summary>
 
 On Arch and distros based on it, you can install from the AUR, the package collection made by Arch users. Use an AUR helper such as `yay`:
 
@@ -72,40 +98,10 @@ If you installed with the script before, remove that package first:
 sudo pacman -R linux-wallpaper-engine
 ```
 
-### Any distro (install script)
+</details>
 
-1. Run the install script as your normal user, not as root. It downloads the [latest release](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest) and installs it. It asks for your password when it needs `sudo`:
-
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash
-   ```
-
-   It picks the right file for your distro:
-
-   | Distro | What it installs |
-   | --- | --- |
-   | Arch and distros based on it | The `.pkg.tar.zst` package, with `pacman` |
-   | Debian, Ubuntu and distros based on them | The `.deb` package, with `apt-get` |
-   | Fedora | The `.rpm` package, with `dnf` |
-   | openSUSE and other distros | The `.tar.gz`, copied into `/usr/local` |
-
-2. Check that it worked:
-
-   ```bash
-   linux-wallpaperengine --version
-   ```
-
-   It prints the version, for example `0.3.0`.
-
-3. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
-
-   ```bash
-   linux-wallpaperengine "/path/to/wallpaper"
-   ```
-
-4. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
-
-### Install without the script
+<details>
+<summary><h3>Download a file</h3></summary>
 
 Download a file from the [Releases page](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest), then install it:
 
@@ -119,13 +115,36 @@ Download a file from the [Releases page](https://github.com/AzPepoze/linux-wallp
 
 `<file>` is the name of the file you downloaded.
 
-### Build the newest code
+</details>
+
+<details>
+<summary><h3>Build the newest code</h3></summary>
 
 To build the latest code from `main` instead of the release, add `--git`. The script downloads the code to a temporary folder, installs the libraries it needs (it asks first), builds and installs the program, then deletes the folder:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
 ```
+
+</details>
+
+### After installing
+
+1. Check that it worked:
+
+   ```bash
+   linux-wallpaperengine --version
+   ```
+
+   It prints the version, for example `0.3.0`.
+
+2. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
+
+   ```bash
+   linux-wallpaperengine "/path/to/wallpaper"
+   ```
+
+3. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
 
 ## Usage
 
