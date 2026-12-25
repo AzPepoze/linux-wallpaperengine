@@ -162,8 +162,9 @@ void ImageLayer::drawComposite(EngineContext& ctx, sg_view scene_view) {
 
 void ImageLayer::renderRegionEffectChain(EngineContext& ctx, sg_image scene_image, sg_view scene_view) {
     const ScreenRect rect = screenRect(ctx);
-    const int width = std::max(1, (int)std::lround(rect.width));
-    const int height = std::max(1, (int)std::lround(rect.height));
+    if (rect.width == 0.0f || rect.height == 0.0f) return;
+    const auto [width, height] = layerTargetSize(ctx, std::max(1, (int)std::lround(size[0])),
+                                                 std::max(1, (int)std::lround(size[1])));
     if (region_source.width != width || region_source.height != height) {
         if (!region_source.create(width, height)) return;
     }
@@ -176,7 +177,7 @@ void ImageLayer::renderRegionEffectChain(EngineContext& ctx, sg_image scene_imag
     crop_pass.action.colors[0].clear_value = {0.0f, 0.0f, 0.0f, 0.0f};
     crop_pass.attachments.colors[0] = region_source.attachment_view;
     sg_begin_pass(&crop_pass);
-    renderer_update_viewport(&ctx.renderer, (float)width, (float)height);
+    renderer_update_viewport(&ctx.renderer, rect.width, rect.height);
     float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     renderer_draw_sprite(ctx, &ctx.renderer, scene_image, scene_view, -rect.x, -rect.y, saved_view_width,
                          saved_view_height, 0.0f, white, false, nullptr);
