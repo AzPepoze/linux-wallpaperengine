@@ -309,6 +309,11 @@ install_tarball_release() {
     note_gnome_session
 }
 
+# A distro script replaces this to offer more sources.
+install_for_distro() {
+    install_release
+}
+
 install_release() {
     STEP_TOTAL="$RELEASE_STEPS"
     announce "Checking release tools"

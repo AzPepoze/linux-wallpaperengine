@@ -48,6 +48,8 @@ installs the latest release:
   Arch, Debian, Ubuntu, Fedora: the release's native package
                                 (pacman, apt-get or dnf)
   any other distro:             the tar.gz, copied into the prefix
+On Arch with yay or paru, it first asks: the release package,
+or the -bin or -git package from the AUR.
 
   --git          build the latest main from source (installs git and xmake if missing)
   --yes          with --git, install missing libraries without asking
@@ -207,7 +209,7 @@ main() {
     require_normal_user
     announce "Distro: $OS_ID ($DISTRO)"
     case "$MODE" in
-        "" | release) install_release ;;
+        "" | release) install_for_distro ;;
         git) install_from_git ;;
     esac
     printf 'Total time: %ss\n' "$SECONDS"
