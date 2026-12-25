@@ -12,6 +12,7 @@ readonly RAW_BASE="${LWE_RAW_BASE:-https://raw.githubusercontent.com/AzPepoze/li
 readonly COMMON_FILE=common.sh
 readonly DISTRO_SCRIPT_FILE=install.sh
 readonly OTHER_DISTRO=other
+readonly DOWNLOAD_RETRIES=5
 # Distro name -> the os-release IDs that mean it. Matched against ID first, then ID_LIKE.
 readonly -A DISTRO_IDS=(
     [arch]="arch"
@@ -105,11 +106,16 @@ find_checkout_install_dir() {
     printf '%s' "$dir"
 }
 
+# Runs curl with "$@" and tries again after a timeout or a temporary server error.
+curl_with_retry() {
+    curl -SL --retry "$DOWNLOAD_RETRIES" "$@"
+}
+
 # Downloads install/$1 from RAW_BASE into INSTALL_DIR.
 download_installer_file() {
     local relative="$1" target="$INSTALL_DIR/$1" url="$RAW_BASE/install/$1"
     mkdir -p -- "$(dirname -- "$target")"
-    curl -fsSL -o "$target" "$url" || {
+    curl_with_retry -fs -o "$target" "$url" || {
         printf 'error: Could not download %s\n' "$url" >&2
         exit 1
     }

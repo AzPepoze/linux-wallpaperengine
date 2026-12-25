@@ -10,6 +10,7 @@ readonly LICENSES_DIR="$SHARED_DIR/licenses"
 readonly NOTICES_DIR="$PROJECT_DIR/LICENSES"
 readonly PACKAGE_NAME="linux-wallpaperengine"
 readonly APP_ID="io.github.AzPepoze.linux-wallpaperengine"
+readonly DOWNLOAD_RETRIES=5
 readonly PACKAGE_CACHE_DIR="${LWE_PACKAGING_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/linux-wallpaperengine-packaging}"
 
 die() {
@@ -38,7 +39,7 @@ fetch_verified() {
         return 0
     fi
     local partial="$dest.partial"
-    curl --fail --location --silent --show-error --output "$partial" "$url" || die "download failed: $url"
+    curl --fail --location --silent --show-error --retry "$DOWNLOAD_RETRIES" --output "$partial" "$url" || die "download failed: $url"
     if ! echo "$sha256  $partial" | sha256sum -c --status; then
         rm -f "$partial"
         die "checksum mismatch for $url"

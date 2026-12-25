@@ -14,6 +14,7 @@ set -euo pipefail
 readonly SCRIPT_PATH="$(realpath "$0")"
 readonly CONTAINER_SCRIPT=/test-installer.sh
 readonly TEST_USER=tester
+readonly DOWNLOAD_RETRIES=5
 readonly TEST_HOME="/home/$TEST_USER"
 
 # ============================
@@ -82,7 +83,7 @@ prepare_user() {
 
 run_installer() {
     cd "$TEST_HOME"
-    curl -fsSL "$LWE_RAW_BASE/install/install.sh" |
+    curl -fsSL --retry "$DOWNLOAD_RETRIES" "$LWE_RAW_BASE/install/install.sh" |
         sudo -u "$TEST_USER" -H LWE_RAW_BASE="$LWE_RAW_BASE" LWE_GIT_REF="$LWE_GIT_REF" bash -s -- --git --yes
 }
 

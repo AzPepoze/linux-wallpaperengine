@@ -191,7 +191,9 @@ install_runtime_libs() {
 # ============================
 
 fetch_release_json() {
-    curl -sSL "$RELEASE_API" || die "Could not reach $RELEASE_API"
+    local path="$TMP_DIR/release.json"
+    curl_with_retry -s -o "$path" "$RELEASE_API" || die "Could not reach $RELEASE_API"
+    cat -- "$path"
 }
 
 find_release_urls() {
@@ -226,7 +228,7 @@ download_asset() {
     if [[ -t 2 ]]; then
         progress=--progress-bar
     fi
-    curl -fSL "$progress" -o "$path" "$url" || die "Could not download $url"
+    curl_with_retry -f "$progress" -o "$path" "$url" || die "Could not download $url"
 }
 
 # Checks the downloaded file $1 against its own SHA256SUMS line; a file with no line fails.
@@ -329,7 +331,10 @@ install_release() {
 
 install_xmake_official() {
     announce "Installing xmake with the official installer"
-    curl -fsSL "$XMAKE_INSTALLER_URL" | bash
+    local script="$TMP_DIR/xmake-installer.sh"
+    curl_with_retry -fs -o "$script" "$XMAKE_INSTALLER_URL" || die "Could not download $XMAKE_INSTALLER_URL"
+    # Read from stdin, so xmake's installer can't consume the rest of a piped install.sh.
+    bash < "$script"
     export PATH="$LOCAL_BIN:$PATH"
 }
 
