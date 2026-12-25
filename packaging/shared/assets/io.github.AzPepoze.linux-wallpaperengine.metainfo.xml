@@ -16,6 +16,7 @@
     <binary>linux-wallpaperengine</binary>
   </provides>
   <releases>
+    <release version="0.3.0" date="2026-12-25"/>
     <release version="0.2.0" date="2026-12-24"/>
   </releases>
 </component>
