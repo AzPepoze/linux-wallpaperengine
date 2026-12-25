@@ -230,14 +230,13 @@ Options on the command line win over `config.json`. The **Config key** column na
 
 | Option | Value | Default | Config key | What it does |
 | --- | --- | --- | --- | --- |
-| `-V`, `--version` | | | | Print the version, then exit |
-| `--whoareyou` | | | | Print the engine identity as one JSON line, then exit |
+| `-V`, `--version` | | | | Print the version and whose build it is, for example `linux-wallpaperengine 0.2.0 (azpepoze)`, then exit |
 | `--config` | `<path>` | — | | Read this `config.json` instead of searching for one |
 | `--log-level` | `debug\|info\|warn\|error` | info (debug in debug builds) | `log_level` | Lowest log level to print |
 | `-q`, `--quiet` | | off | | Print only errors. Wins over `--log-level` |
 
 > [!NOTE]
-> The options that print and exit (`--version`, `--whoareyou`, `--list-*`) print only their result. Logs are limited to errors while they run.
+> The options that print and exit (`--version`, `--list-*`) print only their result. Logs are limited to errors while they run.
 
 ## Config file
 

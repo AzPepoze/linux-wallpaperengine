@@ -527,7 +527,6 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // Bind: info
     // ============================
     opts.info.help = cli_args::hasFlag(args, {"-h", "--help"});
-    opts.info.whoareyou = flag("whoareyou");
     opts.info.version = flag("version");
     {
         const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;

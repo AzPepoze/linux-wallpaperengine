@@ -464,7 +464,7 @@ static int listProperties() {
 
 // These flags print their result on stdout, so logs are limited to errors while they run.
 static bool printsInfoOnly() {
-    return cli.info.whoareyou || cli.info.version || cli.transition.list_transitions || cli.display.list_outputs ||
+    return cli.info.version || cli.transition.list_transitions || cli.display.list_outputs ||
            cli.wallpaper.list_properties;
 }
 
@@ -478,13 +478,9 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     mallopt(M_ARENA_MAX, 1);
     cli = CliOptions::parse(argc, argv);
     logger_init(printsInfoOnly() ? LOG_LEVEL_ERROR : cli.info.log_level);
-    // Identity probe must come before GPU work and logging so stdout stays one JSON line.
-    if (cli.info.whoareyou) {
-        lwe::identity::printEngineIdentity(stdout);
-        exit(EXIT_SUCCESS);
-    }
+    // The GUI reads this line to recognize the engine, so it must come before GPU work and logging.
     if (cli.info.version) {
-        printf("linux-wallpaperengine %s\n", lwe::identity::kVersion);
+        printf("linux-wallpaperengine %s (%s)\n", lwe::identity::kVersion, lwe::identity::kImplementation);
         exit(EXIT_SUCCESS);
     }
     if (cli.transition.list_transitions) {
