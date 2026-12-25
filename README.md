@@ -95,7 +95,7 @@ sudo pacman -R linux-wallpaper-engine
    linux-wallpaperengine --version
    ```
 
-   It prints the version, for example `0.2.0`.
+   It prints the version, for example `0.3.0`.
 
 3. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 
