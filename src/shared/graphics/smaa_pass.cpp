@@ -8,6 +8,7 @@
 #include "AreaTex.h"
 #include "SearchTex.h"
 #include "linmath.h"
+#include "pass_util.h"
 #include "shader/shader_backend.h"
 
 namespace {
@@ -224,7 +225,7 @@ bool SmaaPass::ensureTargets(int width, int height) {
         desc.width = width;
         desc.height = height;
         desc.pixel_format = SG_PIXELFORMAT_RGBA8;
-        image = sg_make_image(&desc);
+        image = makeTargetImage(desc);
         if (image.id == SG_INVALID_ID) return false;
         texture = makeTextureView(image);
         attachment = makeAttachmentView(image);

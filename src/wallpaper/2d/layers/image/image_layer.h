@@ -11,6 +11,7 @@
 #include "shared/assets/content_bounds.h"
 #include "shared/assets/tex_decoder.h"
 #include "shared/graphics/gfx_resource.h"
+#include "shared/graphics/pass_util.h"
 #include "shared/graphics/texture_size.h"
 #include "wallpaper/2d/layers/image/puppet_margins.h"
 #include "wallpaper/2d/layers/layer.h"
@@ -157,7 +158,7 @@ class ImageLayer : public Layer {
             image_desc.height = h;
             image_desc.pixel_format = SG_PIXELFORMAT_RGBA8;
             image_desc.sample_count = 1;
-            image = sg_make_image(&image_desc);
+            image = makeTargetImage(image_desc);
             if (image.id == SG_INVALID_ID) return false;
 
             sg_view_desc texture_desc = {};
