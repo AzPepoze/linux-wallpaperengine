@@ -124,6 +124,7 @@ add_test("vulkan_source_tests", {"tests/vulkan_source_test.cpp", "src/shared/gra
 add_test("uniform_layout_tests", {"tests/uniform_layout_test.cpp", "src/shared/graphics/shader/shader_uniform_layout.cpp",
                                   "src/shared/core/logger.cpp"},
          {"sokol"})
+add_test("spirv_varyings_tests", {"tests/spirv_varyings_test.cpp", "src/shared/graphics/shader/spirv_varyings.cpp"})
 target("vulkan_source_tests")
     add_rules("lwe.slang")
 target_end()

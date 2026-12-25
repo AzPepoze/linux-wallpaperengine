@@ -9,6 +9,8 @@
 
 #include "shader_backend_internal.h"
 #include "shader_preparation_key.h"
+#include "shared/core/logger.h"
+#include "spirv_varyings.h"
 
 using namespace shader_backend_internal;
 
@@ -101,6 +103,10 @@ bool buildSpirv(sg_shader_desc* desc, const std::string& vertex_source, const st
     const bool vertex_ok = compileStage(SLANG_STAGE_VERTEX, vulkan_vs, vertex_name, "vert", out.vertex);
     const bool fragment_ok = compileStage(SLANG_STAGE_FRAGMENT, vulkan_fs, fragment_name, "frag", out.fragment);
     if (!vertex_ok || !fragment_ok) return false;
+    if (!packVaryingLocations(out.vertex, out.fragment)) {
+        core_log.error("Failed to pack varying locations for %s", label ? label : "shader");
+        return false;
+    }
     preparedCache().put(key, out);
     return true;
 }
