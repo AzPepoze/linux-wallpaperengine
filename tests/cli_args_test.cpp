@@ -77,11 +77,6 @@ int main() {
     CHECK(!cli_args::takesValue("--cover"));
     CHECK(!cli_args::takesValue("--web-devtools"));
 
-    const V identity = {"app", "--whoareyou"};
-    CHECK(cli_args::hasFlag(identity, {"--whoareyou"}));
-    CHECK(!cli_args::takesValue("--whoareyou"));
-    CHECK(cli_args::positional(identity).empty());
-
     // Compatibility flags are consumed and reported as unsupported; implemented options never are.
     const V compat = {"app",      "--dump-structure", "--noautomute", "--screenshot",
                       "shot.png", "--screen-span",    "DP-1,DP-2",    "/wp"};
@@ -133,7 +128,6 @@ int main() {
     CHECK(help.find("Capture:") != std::string::npos);
     CHECK(help.find("Particles:") != std::string::npos);
     CHECK(help.find("Info:") != std::string::npos);
-    CHECK(help.find("--whoareyou") != std::string::npos);
     CHECK(help.find("--web-transport") != std::string::npos);
     CHECK(help.find("--fps") != std::string::npos);
     CHECK(help.find("--capture-every <s|frame>") != std::string::npos);

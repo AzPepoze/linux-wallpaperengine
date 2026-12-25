@@ -37,10 +37,6 @@ add_test("capture_options_tests", {"tests/capture_options_test.cpp", "src/captur
 add_test("capture_schedule_tests", {"tests/capture_schedule_test.cpp", "src/capture/capture_schedule.cpp", "src/capture/capture_options.cpp"})
 add_test("capture_output_tests", {"tests/capture_output_test.cpp", "src/capture/capture_output.cpp"}, {"cjson"})
 
-add_test("identity_tests", {"tests/identity_test.cpp", "src/app/identity.cpp"})
-target("identity_tests")
-    add_rules("lwe.version")
-target_end()
 add_test("frame_rate_tests", {"tests/frame_rate_test.cpp", "src/app/frame_rate.cpp"})
 add_test("effect_resolution_tests", {"tests/effect_resolution_test.cpp"})
 add_test("puppet_margins_tests", {"tests/puppet_margins_test.cpp"})
@@ -128,6 +124,7 @@ add_test("vulkan_source_tests", {"tests/vulkan_source_test.cpp", "src/shared/gra
 add_test("uniform_layout_tests", {"tests/uniform_layout_test.cpp", "src/shared/graphics/shader/shader_uniform_layout.cpp",
                                   "src/shared/core/logger.cpp"},
          {"sokol"})
+add_test("spirv_varyings_tests", {"tests/spirv_varyings_test.cpp", "src/shared/graphics/shader/spirv_varyings.cpp"})
 target("vulkan_source_tests")
     add_rules("lwe.slang")
 target_end()

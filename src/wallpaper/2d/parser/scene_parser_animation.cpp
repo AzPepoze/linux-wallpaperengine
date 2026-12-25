@@ -87,7 +87,11 @@ bool cameraPathZoom(const cJSON* object, float& zoom) {
     if (!parseBool(member(object, "visible"), true)) return false;
 
     zoom = 1.0f;
-    const cJSON* value = member(member(object, "zoom"), "value");
+    const cJSON* property = member(object, "zoom");
+    const cJSON* animation = member(property, "animation");
+    // A keyframed zoom replaces the fixed value, unless it is relative to it.
+    if (cJSON_GetArraySize(member(animation, "c0")) > 0 && !parseBool(member(animation, "relative"), false)) return true;
+    const cJSON* value = member(property, "value");
     if (cJSON_IsNumber(value)) zoom = (float)value->valuedouble;
     return true;
 }

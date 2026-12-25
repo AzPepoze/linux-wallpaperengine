@@ -12,4 +12,12 @@ inline sg_pass colorPass(sg_view target, sg_load_action load, float clear_alpha 
     return pass;
 }
 
+// sokol keeps a valid id for an image it could not create; a pass drawing into one crashes the NVIDIA driver.
+inline sg_image makeTargetImage(const sg_image_desc& desc) {
+    const sg_image image = sg_make_image(&desc);
+    if (sg_query_image_state(image) == SG_RESOURCESTATE_VALID) return image;
+    sg_destroy_image(image);
+    return {SG_INVALID_ID};
+}
+
 #endif  // PASS_UTIL_H

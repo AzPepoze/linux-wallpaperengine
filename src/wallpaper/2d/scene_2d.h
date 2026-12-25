@@ -5,6 +5,7 @@
 
 #include "shared/core/engine_context.h"
 #include "shared/graphics/gfx_resource.h"
+#include "shared/graphics/pass_util.h"
 #include "shared/graphics/smaa_pass.h"
 
 class Scene2DRuntime {
@@ -80,8 +81,8 @@ class Scene2DRuntime {
             msaa_desc.height = h;
             msaa_desc.pixel_format = fmt;
             msaa_desc.sample_count = sample_count;
-            msaa_image = sg_make_image(&msaa_desc);
-            if (sg_query_image_state(msaa_image) != SG_RESOURCESTATE_VALID) return false;
+            msaa_image = makeTargetImage(msaa_desc);
+            if (msaa_image.id == SG_INVALID_ID) return false;
 
             sg_view_desc msaa_view_desc = {};
             msaa_view_desc.color_attachment.image = msaa_image;
@@ -100,10 +101,10 @@ class Scene2DRuntime {
             image_desc.width = w;
             image_desc.height = h;
             image_desc.pixel_format = fmt;
-            image = sg_make_image(&image_desc);
+            image = makeTargetImage(image_desc);
             if (image.id == SG_INVALID_ID && fmt != SG_PIXELFORMAT_RGBA8) {
                 image_desc.pixel_format = SG_PIXELFORMAT_RGBA8;
-                image = sg_make_image(&image_desc);
+                image = makeTargetImage(image_desc);
             }
             if (image.id == SG_INVALID_ID) return false;
 
@@ -155,7 +156,7 @@ class Scene2DRuntime {
             image_desc.height = h;
             image_desc.pixel_format = SG_PIXELFORMAT_DEPTH;
             image_desc.sample_count = sample_count;
-            image = sg_make_image(&image_desc);
+            image = makeTargetImage(image_desc);
             if (image.id == SG_INVALID_ID) return false;
 
             sg_view_desc attachment_desc = {};

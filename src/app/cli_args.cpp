@@ -161,7 +161,6 @@ constexpr CliOption kParticles[] = {
 
 constexpr CliOption kInfo[] = {
     {{"--version", "-V", nullptr}, nullptr, CliBuild::All, "Print the version and exit", false, "version", OptionKind::Flag, ""},
-    {{"--whoareyou", nullptr}, nullptr, CliBuild::All, "Print engine identity as JSON and exit", false, "whoareyou", OptionKind::Flag, ""},
     {{"--config", nullptr}, "<path>", CliBuild::All, "Read this config.json instead of searching for one", false, "config", OptionKind::String, nullptr},
     {{"--log-level", nullptr}, "<debug|info|warn|error>", CliBuild::All, "Lowest log level to print", false, "log_level", OptionKind::Enum, "info", "debug|info|warn|error"},
     {{"--quiet", "-q", nullptr}, nullptr, CliBuild::All, "Print only errors; same as --log-level error", false, "quiet", OptionKind::Flag, ""},

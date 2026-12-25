@@ -76,8 +76,11 @@ bool parseHyprlandMonitor(const std::string& json, const std::string& name, Hypr
         out.name = name;
         out.x = numberOf(monitor, "x", 0.0);
         out.y = numberOf(monitor, "y", 0.0);
-        out.width = numberOf(monitor, "width", 0.0);
-        out.height = numberOf(monitor, "height", 0.0);
+        // Hyprland reports the size in physical pixels but the cursor in scaled units.
+        const double reported_scale = numberOf(monitor, "scale", 1.0);
+        const double scale = reported_scale > 0.0 ? reported_scale : 1.0;
+        out.width = numberOf(monitor, "width", 0.0) / scale;
+        out.height = numberOf(monitor, "height", 0.0) / scale;
         found = out.width > 0.0 && out.height > 0.0;
         break;
     }

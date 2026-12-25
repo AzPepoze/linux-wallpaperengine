@@ -31,6 +31,7 @@
 #include "app/signals.h"
 #include "capture/capture_session.h"
 #include "shared/assets/media/media_source.h"
+#include "shared/assets/media/prepared_video_device.h"
 #include "shared/assets/shared_assets.h"
 #include "shared/audio/audio_engine.h"
 #include "shared/core/build_config.h"
@@ -99,10 +100,9 @@ static bool loadSandboxPreviewScene(const char* scene_path) {
 
 static void logActiveGpu() {
     const auto& active_gpu = GpuDeviceManager::instance().getSelectedGpu();
-    LOG_I("[GPU] Active GPU [%u]: %s (%s, PCI: %s, DRM: %s, VA-API: %s)", active_gpu.index, active_gpu.name.c_str(),
+    LOG_I("[GPU] Active GPU [%u]: %s (%s, PCI: %s, DRM: %s)", active_gpu.index, active_gpu.name.c_str(),
           active_gpu.device_type.c_str(), active_gpu.pci_bus_id.empty() ? "N/A" : active_gpu.pci_bus_id.c_str(),
-          active_gpu.drm_render_node.empty() ? "N/A" : active_gpu.drm_render_node.c_str(),
-          active_gpu.vaapi_supported ? "Supported" : "N/A");
+          active_gpu.drm_render_node.empty() ? "N/A" : active_gpu.drm_render_node.c_str());
 }
 
 static void initAudio() {
@@ -251,10 +251,6 @@ static void init(void) {
     web_renderer::startProbe();
 #endif
     stm_setup();
-    {
-        PhaseTimer timer("GPU device selection");
-        GpuDeviceManager::instance().init();
-    }
     logActiveGpu();
 
     ctx.asset_mgr = &asset_manager;
@@ -297,6 +293,7 @@ static void init(void) {
         PhaseTimer timer("wallpaper load (total)");
         loadInitialWallpaper();
     }
+    releasePreparedVideoDevice();
     startCaptureSession();
     if (!x11_desktop_output.empty() && !x11PlaceDesktopWindow(x11_desktop_title, x11_desktop_output))
         LOG_TAG_W("X11", "could not make the window a desktop window on %s", x11_desktop_output.c_str());
@@ -464,7 +461,7 @@ static int listProperties() {
 
 // These flags print their result on stdout, so logs are limited to errors while they run.
 static bool printsInfoOnly() {
-    return cli.info.whoareyou || cli.info.version || cli.transition.list_transitions || cli.display.list_outputs ||
+    return cli.info.version || cli.transition.list_transitions || cli.display.list_outputs ||
            cli.wallpaper.list_properties;
 }
 
@@ -478,13 +475,9 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     mallopt(M_ARENA_MAX, 1);
     cli = CliOptions::parse(argc, argv);
     logger_init(printsInfoOnly() ? LOG_LEVEL_ERROR : cli.info.log_level);
-    // Identity probe must come before GPU work and logging so stdout stays one JSON line.
-    if (cli.info.whoareyou) {
-        lwe::identity::printEngineIdentity(stdout);
-        exit(EXIT_SUCCESS);
-    }
+    // The GUI reads this line to recognize the engine, so it must come before GPU work and logging.
     if (cli.info.version) {
-        printf("linux-wallpaperengine %s\n", lwe::identity::kVersion);
+        printf("linux-wallpaperengine %s (%s)\n", lwe::identity::kVersion, lwe::identity::kImplementation);
         exit(EXIT_SUCCESS);
     }
     if (cli.transition.list_transitions) {
@@ -514,7 +507,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     resolveEngineRoot();
     wallpaper_source = resolveWallpaperSource(cli);
     requireLoadableWallpaper();
-    selectRequestedGpu();
+    {
+        PhaseTimer timer("GPU device selection");
+        selectRequestedGpu();
+    }
 
     if (cli.sandbox) ctx.runtime_mode = RuntimeMode::Sandbox;
     ctx.cli_properties = cli.wallpaper.set_properties;
@@ -580,6 +576,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             LOG_W("[CONTROL] another instance owns %s; running without runtime control", key.c_str());
         }
     }
+
+    if (!wallpaper_source.path.empty() && !cli.sandbox)
+        prepareVideoDevice(GpuDeviceManager::instance().getSelectedDrmRenderNode(),
+                           [source = wallpaper_source] { return wallpaperHasVideo(source); });
 
     ensureGnomeExtension(cli.display.install_gnome_support);
 

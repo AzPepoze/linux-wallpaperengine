@@ -6,6 +6,7 @@
 #include "shared/core/logger.h"
 #include "shared/graphics/backend/surface.h"
 #include "shared/graphics/diagnostics/render_observer.h"
+#include "shared/graphics/pass_util.h"
 #include "shared/graphics/render.h"
 
 bool WallpaperTransition::ensureTarget(int width, int height) {
@@ -21,11 +22,11 @@ bool WallpaperTransition::ensureTarget(int width, int height) {
     image_desc.width = width;
     image_desc.height = height;
     image_desc.pixel_format = SG_PIXELFORMAT_RGBA16F;
-    image_ = sg_make_image(&image_desc);
+    image_ = makeTargetImage(image_desc);
     if (image_.id == SG_INVALID_ID) {
         // Drivers without a float attachment fall back to LDR.
         image_desc.pixel_format = SG_PIXELFORMAT_RGBA8;
-        image_ = sg_make_image(&image_desc);
+        image_ = makeTargetImage(image_desc);
     }
     if (image_.id == SG_INVALID_ID) return false;
 
@@ -140,7 +141,7 @@ void WallpaperTransition::captureStage(EngineContext& ctx) {
     image_desc.width = width;
     image_desc.height = height;
     image_desc.pixel_format = SG_PIXELFORMAT_RGBA8;
-    const sg_image image = sg_make_image(&image_desc);
+    const sg_image image = makeTargetImage(image_desc);
     if (image.id == SG_INVALID_ID) return;
     sg_view_desc texture_desc = {};
     texture_desc.texture.image = image;

@@ -90,7 +90,7 @@ void Debugger::drawDiagnosticsTab(EngineContext& ctx) {
     }
 
     UiComponents::SectionHeader("GPU & Hardware Acceleration");
-    const auto& gpu = GpuDeviceManager::instance().getSelectedGpu();
+    const auto& gpu = GpuDeviceManager::instance().selectedGpuWithVaapi();
     UiComponents::PropertyRow("Active GPU:", "[%u] %s", gpu.index, gpu.name.empty() ? "Default" : gpu.name.c_str());
     UiComponents::PropertyRow("Type / PCI:", "%s | PCI: %s", gpu.device_type.c_str(),
                               gpu.pci_bus_id.empty() ? "N/A" : gpu.pci_bus_id.c_str());

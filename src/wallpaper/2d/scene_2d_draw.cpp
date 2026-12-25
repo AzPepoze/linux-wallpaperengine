@@ -64,7 +64,7 @@ Snapshot makeSnapshot(int width, int height) {
     image_desc.width = width;
     image_desc.height = height;
     image_desc.pixel_format = SG_PIXELFORMAT_RGBA8;
-    snapshot.image = sg_make_image(&image_desc);
+    snapshot.image = makeTargetImage(image_desc);
     if (snapshot.image.id == SG_INVALID_ID) return snapshot;
 
     sg_view_desc texture_desc = {};

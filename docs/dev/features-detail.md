@@ -54,6 +54,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
   - Works
     - Container detection for mp4, webm, mkv, avi, mov and wmv, with looping
     - FFmpeg software decoding, VA-API hardware decoding, and an automatic software fallback; the chosen decode path (zero-copy, CPU copy or software) is logged at startup
+    - The VA-API driver opens on a worker thread while the graphics start, only when the first wallpaper has a video
     - GPU-native VA-API / DMA-BUF video textures, including on layer-shell surfaces, with a guarded fallback when the import fails
     - Playback rate, volume and fit (fit / fill) read from the `project.json` defaults
     - Embedded audio track, muted by the silent flags
@@ -189,6 +190,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
   - Works
     - Zoom curve and the X/Y origin curves of a visible camera object, in single, loop and mirror modes
     - Applied as zoom about the view centre plus a relative pan
+    - A keyframed zoom replaces the camera's fixed zoom value
     - `eye`, `center` and `up` keyframes drive the 3D model camera
   - Missing
     - Origin Z and multiple paths (`queuemode`, the `paths` file)
@@ -236,7 +238,7 @@ Effects load from the install (see [wallpaper-engine-assets.md](wallpaper-engine
     - A `waterwaves` pass with an opacity mask on an opaque layer copies its input through and runs only over the mask's non-zero bounds, since it leaves the input untouched wherever the mask is zero
     - Layers hidden by their own flag or by an ancestor group keep running scripts and animation but skip effect chains, puppet rendering and text rasterization until they become visible
     - `--performance-profile` also reports a GPU time per layer draw and composite (`draw/<layer>`, `composite/<layer>`) next to the per-pass spans
-    - Effect chains on layers authored larger than they are drawn (including puppets and multi-target effects such as shine) run at the on-screen size; shaders still see the authored size in `g_TextureNResolution`, `g_Screen` and `g_TexelSize`, so texel-offset blurs keep their look. Shaders that read the pixel position (`gl_FragCoord`, derivatives) and full-screen layers keep the full size. Puppet and model targets follow the same setting. `--resolution native` disables the reduction, and `--resolution WxH` sizes the targets as if the output were that size
+    - Effect chains on layers authored larger than they are drawn (including puppets and multi-target effects such as shine) run at the on-screen size; shaders still see the authored size in `g_TextureNResolution`, `g_Screen` and `g_TexelSize`, so texel-offset blurs keep their look. Shaders that read the pixel position (`gl_FragCoord`, derivatives) and full-screen layers keep the full size. Puppet, model and compose layer targets follow the same setting. `--resolution native` disables the reduction, and `--resolution WxH` sizes the targets as if the output were that size
     - Vertex inputs are bound by the pipeline layout order, so shaders may declare attributes in any order (the native rope particle shader does)
     - Shaders that write their fragment inputs (for example `v_TexCoord.xz *= v_reciprocalAspect;`) work: a written input becomes a global copy seeded from the input at the start of `main`
   - Missing
@@ -501,9 +503,8 @@ Reference: [SceneScript documentation](https://docs.wallpaperengine.io/en/scene/
 ## Platform, command line and tooling
 
 - [x] Vulkan renderer (sokol) with GPU selection (`--list-gpus`, `--gpu`), frame cap (`-f`/`--fps`) and scaling (`--scaling default|fit|fill|stretch`)
-- [x] `--whoareyou` prints a one-line JSON identity (name, implementation, version, control socket and feature list) for GUI detection; no GPU work or logs run on that path
 - [x] Compatibility with upstream launcher flags: unsupported options (for example `--noautomute`, `--screen-span`) are recognized and value-parsed so they never become the wallpaper path, then logged as `ignoring unsupported option`
-- [x] Info and listing flags: `-V`/`--version`, `--list-outputs` (Wayland or X11 output names for `-r`), `--list-transitions`, `-l`/`--list-properties` (same layout as upstream, with `--set-property` and GUI-saved values applied)
+- [x] Info and listing flags: `-V`/`--version` (also names the build, `azpepoze`; the GUI reads it to recognize the engine), `--list-outputs` (Wayland or X11 output names for `-r`), `--list-transitions`, `-l`/`--list-properties` (same layout as upstream, with `--set-property` and GUI-saved values applied)
 - [x] Logging and config flags: `--log-level debug|info|warn|error`, `-q`/`--quiet`, and `--config <path>` to read a `config.json` from another place
 - [x] `--disable-parallax` turns camera parallax off; `--disable-mouse` keeps the wallpaper from receiving mouse input or reading the global pointer
 - [-] Wayland wlr-layer-shell backend (`-r`/`--screen-root`, `--layer`; debug builds also `--layer-size`, `--layer-anchor`)
