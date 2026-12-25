@@ -44,11 +44,11 @@ It prints `wayland` or `x11`.
 
 ## Install
 
-<details>
-<summary><h3>One command (install script)</h3></summary>
-
 > [!TIP]
 > Prefer your distro's section below if possible.
+
+<details>
+<summary><h3>One command (install script)</h3></summary>
 
 Run the install script as your normal user, not as root. It downloads the [latest release](https://github.com/AzPepoze/linux-wallpaperengine/releases/latest) and installs it. It asks for your password when it needs `sudo`:
 
