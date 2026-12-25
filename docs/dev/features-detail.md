@@ -189,6 +189,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
   - Works
     - Zoom curve and the X/Y origin curves of a visible camera object, in single, loop and mirror modes
     - Applied as zoom about the view centre plus a relative pan
+    - A keyframed zoom replaces the camera's fixed zoom value
     - `eye`, `center` and `up` keyframes drive the 3D model camera
   - Missing
     - Origin Z and multiple paths (`queuemode`, the `paths` file)
