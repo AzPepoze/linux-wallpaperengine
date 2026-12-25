@@ -99,10 +99,9 @@ static bool loadSandboxPreviewScene(const char* scene_path) {
 
 static void logActiveGpu() {
     const auto& active_gpu = GpuDeviceManager::instance().getSelectedGpu();
-    LOG_I("[GPU] Active GPU [%u]: %s (%s, PCI: %s, DRM: %s, VA-API: %s)", active_gpu.index, active_gpu.name.c_str(),
+    LOG_I("[GPU] Active GPU [%u]: %s (%s, PCI: %s, DRM: %s)", active_gpu.index, active_gpu.name.c_str(),
           active_gpu.device_type.c_str(), active_gpu.pci_bus_id.empty() ? "N/A" : active_gpu.pci_bus_id.c_str(),
-          active_gpu.drm_render_node.empty() ? "N/A" : active_gpu.drm_render_node.c_str(),
-          active_gpu.vaapi_supported ? "Supported" : "N/A");
+          active_gpu.drm_render_node.empty() ? "N/A" : active_gpu.drm_render_node.c_str());
 }
 
 static void initAudio() {
@@ -251,10 +250,6 @@ static void init(void) {
     web_renderer::startProbe();
 #endif
     stm_setup();
-    {
-        PhaseTimer timer("GPU device selection");
-        GpuDeviceManager::instance().init();
-    }
     logActiveGpu();
 
     ctx.asset_mgr = &asset_manager;
@@ -510,7 +505,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     resolveEngineRoot();
     wallpaper_source = resolveWallpaperSource(cli);
     requireLoadableWallpaper();
-    selectRequestedGpu();
+    {
+        PhaseTimer timer("GPU device selection");
+        selectRequestedGpu();
+    }
 
     if (cli.sandbox) ctx.runtime_mode = RuntimeMode::Sandbox;
     ctx.cli_properties = cli.wallpaper.set_properties;

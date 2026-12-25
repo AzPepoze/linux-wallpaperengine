@@ -20,6 +20,7 @@ struct GpuDeviceInfo {
     std::string drm_render_node;
     std::string vaapi_driver;
     bool vaapi_supported = false;
+    bool vaapi_checked = false;
     VkPhysicalDevice physical_device = VK_NULL_HANDLE;
 };
 
@@ -31,14 +32,17 @@ class LWE_HOST_API GpuDeviceManager {
     const std::vector<GpuDeviceInfo>& getDevices() const;
     bool selectGpu(const std::string& selector);
     const GpuDeviceInfo& getSelectedGpu() const;
+    // Starts the video driver on the first call, which takes about 0.3 s, so keep it out of the start path.
+    const GpuDeviceInfo& selectedGpuWithVaapi();
     const std::string& getSelectedDrmRenderNode() const;
-    void printGpuList() const;
+    void printGpuList();
 
    private:
     GpuDeviceManager();
     ~GpuDeviceManager();
 
-    void probeDrmAndVaapi(GpuDeviceInfo& info);
+    void findDrmNode(GpuDeviceInfo& info);
+    void checkVaapi(GpuDeviceInfo& info);
     void applyEnvironmentVars(bool explicit_selection = false);
 
     VkInstance instance_ = VK_NULL_HANDLE;

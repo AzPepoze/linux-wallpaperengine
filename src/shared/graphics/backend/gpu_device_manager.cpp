@@ -56,7 +56,7 @@ GpuDeviceManager::~GpuDeviceManager() {
     }
 }
 
-void GpuDeviceManager::probeDrmAndVaapi(GpuDeviceInfo& info) {
+void GpuDeviceManager::findDrmNode(GpuDeviceInfo& info) {
     DIR* dir = opendir("/dev/dri");
     if (!dir) return;
 
@@ -93,17 +93,6 @@ void GpuDeviceManager::probeDrmAndVaapi(GpuDeviceInfo& info) {
 
             if (matches) {
                 info.drm_render_node = node_path;
-                VADisplay va_disp = vaGetDisplayDRM(fd);
-                if (va_disp) {
-                    int major = 0;
-                    int minor = 0;
-                    if (vaInitialize(va_disp, &major, &minor) == VA_STATUS_SUCCESS) {
-                        const char* driver_str = vaQueryVendorString(va_disp);
-                        if (driver_str) info.vaapi_driver = driver_str;
-                        info.vaapi_supported = true;
-                        vaTerminate(va_disp);
-                    }
-                }
                 drmFreeDevice(&drm_dev);
                 close(fd);
                 break;
@@ -112,6 +101,25 @@ void GpuDeviceManager::probeDrmAndVaapi(GpuDeviceInfo& info) {
         }
         close(fd);
     }
+}
+
+void GpuDeviceManager::checkVaapi(GpuDeviceInfo& info) {
+    if (info.vaapi_checked) return;
+    info.vaapi_checked = true;
+    if (info.drm_render_node.empty()) return;
+
+    const int fd = open(info.drm_render_node.c_str(), O_RDWR | O_CLOEXEC);
+    if (fd < 0) return;
+    VADisplay va_disp = vaGetDisplayDRM(fd);
+    int major = 0;
+    int minor = 0;
+    if (va_disp && vaInitialize(va_disp, &major, &minor) == VA_STATUS_SUCCESS) {
+        const char* driver_str = vaQueryVendorString(va_disp);
+        if (driver_str) info.vaapi_driver = driver_str;
+        info.vaapi_supported = true;
+        vaTerminate(va_disp);
+    }
+    close(fd);
 }
 
 namespace {
@@ -189,7 +197,7 @@ void GpuDeviceManager::init() {
             info.pci_bus_id = pci_str;
         }
 
-        probeDrmAndVaapi(info);
+        findDrmNode(info);
         devices_.push_back(info);
     }
 
@@ -275,12 +283,18 @@ const GpuDeviceInfo& GpuDeviceManager::getSelectedGpu() const {
     return devices_[0];
 }
 
+const GpuDeviceInfo& GpuDeviceManager::selectedGpuWithVaapi() {
+    if (!devices_.empty()) checkVaapi(const_cast<GpuDeviceInfo&>(getSelectedGpu()));
+    return getSelectedGpu();
+}
+
 const std::string& GpuDeviceManager::getSelectedDrmRenderNode() const {
     const auto& gpu = getSelectedGpu();
     return gpu.drm_render_node;
 }
 
-void GpuDeviceManager::printGpuList() const {
+void GpuDeviceManager::printGpuList() {
+    for (GpuDeviceInfo& device : devices_) checkVaapi(device);
     printf("Available GPUs:\n");
     printf("----------------------------------------------------------------------------------------------------\n");
     printf(" [%-3s] %-30s | %-14s | %-14s | %-18s | %s\n", "ID", "Device Name", "Type", "PCI Bus ID", "DRM Render Node",
