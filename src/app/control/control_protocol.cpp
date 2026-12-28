@@ -42,6 +42,9 @@ std::string encodeSwitchRequest(const SwitchRequest& request) {
     if (!request.audio_device.empty()) cJSON_AddStringToObject(root, "audio_device", request.audio_device.c_str());
     if (request.has_audio_processing) cJSON_AddBoolToObject(root, "audio_processing", request.audio_processing);
     if (request.has_fps) cJSON_AddNumberToObject(root, "fps", request.fps);
+    if (request.has_paused) cJSON_AddBoolToObject(root, "paused", request.paused);
+    if (request.has_disable_mouse) cJSON_AddBoolToObject(root, "disable_mouse", request.disable_mouse);
+    if (request.has_disable_parallax) cJSON_AddBoolToObject(root, "disable_parallax", request.disable_parallax);
     if (request.toggle_debug_ui) cJSON_AddBoolToObject(root, "toggle_debug_ui", true);
 
     std::string result = printAndFree(root);
@@ -114,21 +117,36 @@ bool decodeSwitchRequest(const std::string& json, SwitchRequest& out, std::strin
         parsed.audio_processing = cJSON_IsTrue(processing);
         parsed.has_audio_processing = true;
     }
-
-    // A path is required unless the request only changes audio or volume settings.
-    const bool has_settings =
-        parsed.has_volume || parsed.has_muted || parsed.has_audio_processing || !parsed.audio_device.empty();
-    if (parsed.path.empty() && !has_settings) {
-        cJSON_Delete(root);
-        error = "missing path";
-        return false;
-    }
     if (const cJSON* fps = cJSON_GetObjectItemCaseSensitive(root, "fps"); cJSON_IsNumber(fps)) {
         parsed.fps = static_cast<int>(fps->valuedouble);
         parsed.has_fps = true;
     }
+    if (const cJSON* paused = cJSON_GetObjectItemCaseSensitive(root, "paused"); cJSON_IsBool(paused)) {
+        parsed.paused = cJSON_IsTrue(paused);
+        parsed.has_paused = true;
+    }
+    if (const cJSON* disable_mouse = cJSON_GetObjectItemCaseSensitive(root, "disable_mouse");
+        cJSON_IsBool(disable_mouse)) {
+        parsed.disable_mouse = cJSON_IsTrue(disable_mouse);
+        parsed.has_disable_mouse = true;
+    }
+    if (const cJSON* disable_parallax = cJSON_GetObjectItemCaseSensitive(root, "disable_parallax");
+        cJSON_IsBool(disable_parallax)) {
+        parsed.disable_parallax = cJSON_IsTrue(disable_parallax);
+        parsed.has_disable_parallax = true;
+    }
     if (const cJSON* toggle = cJSON_GetObjectItemCaseSensitive(root, "toggle_debug_ui"); cJSON_IsBool(toggle)) {
         parsed.toggle_debug_ui = cJSON_IsTrue(toggle);
+    }
+
+    // A path is required unless the request only changes settings or the debug panel.
+    const bool has_settings = parsed.has_volume || parsed.has_muted || parsed.has_audio_processing ||
+                              !parsed.audio_device.empty() || parsed.has_fps || parsed.has_paused ||
+                              parsed.has_disable_mouse || parsed.has_disable_parallax || parsed.toggle_debug_ui;
+    if (parsed.path.empty() && !has_settings) {
+        cJSON_Delete(root);
+        error = "missing path";
+        return false;
     }
 
     cJSON_Delete(root);

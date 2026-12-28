@@ -95,14 +95,16 @@ void ControlServer::poll(std::vector<SwitchRequest>& out) {
         if (received > 0) {
             SwitchRequest request;
             std::string error;
-            if (decodeSwitchRequest(std::string(buffer, (size_t)received), request, error)) {
-                out.push_back(std::move(request));
-                const std::string reply = encodeReply(true);
-                (void)::send(client, reply.data(), reply.size(), MSG_NOSIGNAL);
+            std::string reply;
+            if (!decodeSwitchRequest(std::string(buffer, (size_t)received), request, error)) {
+                reply = encodeReply(false, error);
+            } else if (request.toggle_debug_ui && !debug_allowed_) {
+                reply = encodeReply(false, "this wallpaper was started without --debug");
             } else {
-                const std::string reply = encodeReply(false, error);
-                (void)::send(client, reply.data(), reply.size(), MSG_NOSIGNAL);
+                out.push_back(std::move(request));
+                reply = encodeReply(true);
             }
+            (void)::send(client, reply.data(), reply.size(), MSG_NOSIGNAL);
         }
         ::close(client);
     }
@@ -117,4 +119,8 @@ void ControlServer::close() {
         ::unlink(path_.c_str());
         path_.clear();
     }
+}
+
+void ControlServer::setDebugAllowed(bool allowed) {
+    debug_allowed_ = allowed;
 }

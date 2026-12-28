@@ -26,6 +26,12 @@ struct SwitchRequest {
     bool has_audio_processing = false;
     int fps = 0;
     bool has_fps = false;
+    bool paused = false;
+    bool has_paused = false;
+    bool disable_mouse = false;
+    bool has_disable_mouse = false;
+    bool disable_parallax = false;
+    bool has_disable_parallax = false;
 
     // Flips the debug panel of the running wallpaper; no switch happens.
     bool toggle_debug_ui = false;
