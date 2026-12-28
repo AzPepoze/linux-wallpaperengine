@@ -340,7 +340,7 @@ void Debugger::drawSceneTab(EngineContext& ctx) {
 
 void Debugger::drawSandbox(EngineContext& ctx) {
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2((float)surface::width(), (float)surface::height()), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
     ImGui::SetNextWindowBgAlpha(0.0f);
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                    ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings;
@@ -404,7 +404,7 @@ void Debugger::draw(EngineContext& ctx) {
             drawSandbox(ctx);
         } else {
             ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-            ImGui::SetNextWindowSize(ImVec2((float)surface::width(), (float)surface::height()), ImGuiCond_Always);
+            ImGui::SetNextWindowSize(ImGui::GetIO().DisplaySize, ImGuiCond_Always);
             ImGui::SetNextWindowBgAlpha(0.0f);
             const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                                            ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings |
@@ -414,12 +414,13 @@ void Debugger::draw(EngineContext& ctx) {
             ImGui::End();
 
             if (g_logs_open) {
-                const float max_width = std::max(360.0f, (float)surface::width() - 32.0f);
-                const float max_height = std::max(240.0f, (float)surface::height() - 32.0f);
+                const ImVec2 display = ImGui::GetIO().DisplaySize;
+                const float max_width = std::max(360.0f, display.x - 32.0f);
+                const float max_height = std::max(240.0f, display.y - 32.0f);
                 const ImVec2 log_window_size(std::min(720.0f, max_width), std::min(420.0f, max_height));
-                ImGui::SetNextWindowPos(ImVec2(((float)surface::width() - log_window_size.x) * 0.5f,
-                                               ((float)surface::height() - log_window_size.y) * 0.5f),
-                                        ImGuiCond_Appearing);
+                ImGui::SetNextWindowPos(
+                    ImVec2((display.x - log_window_size.x) * 0.5f, (display.y - log_window_size.y) * 0.5f),
+                    ImGuiCond_Appearing);
                 ImGui::SetNextWindowSize(log_window_size, ImGuiCond_Appearing);
                 ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f, 240.0f), ImVec2(max_width, max_height));
                 if (ImGui::Begin("Logs", &g_logs_open)) {
