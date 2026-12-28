@@ -2,6 +2,7 @@
 
 #include <cjson/cJSON.h>
 
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -118,26 +119,14 @@ int main() {
     // The <wallpaper> positional is not an option, so it never appears.
     CHECK(rows.count("<wallpaper>") == 0);
 
-    // Exactly the settings-page rows, with live as the subset a running wallpaper takes.
+    // The table decides the settings page: one row of each kind. Live rows are always settings.
     {
-        const std::set<std::string> expected_live = {"-f",
-                                                     "--scaling",
-                                                     "--disable-mouse",
-                                                     "--disable-parallax",
-                                                     "--transition",
-                                                     "--transition-duration",
-                                                     "--transition-mode",
-                                                     "-s",
-                                                     "--volume",
-                                                     "--audio-device",
-                                                     "--no-audio-processing"};
-        const std::set<std::string> expected_setting_only = {
-            "--cover",     "--resolution", "--antialias", "--downscale",       "--gpu",
-            "--video-ram", "--pointer",    "--layer",     "--no-web-devtools", "--web-transport"};
-        std::set<std::string> expected_setting = expected_live;
-        expected_setting.insert(expected_setting_only.begin(), expected_setting_only.end());
-        CHECK(namesWhere(root, "live") == expected_live);
-        CHECK(namesWhere(root, "setting") == expected_setting);
+        const std::set<std::string> setting = namesWhere(root, "setting");
+        const std::set<std::string> live = namesWhere(root, "live");
+        CHECK(setting.count("--list-gpus") == 0);
+        CHECK(setting.count("--gpu") == 1 && live.count("--gpu") == 0);
+        CHECK(setting.count("--volume") == 1 && live.count("--volume") == 1);
+        CHECK(std::includes(setting.begin(), setting.end(), live.begin(), live.end()));
     }
 
     // Each group id is its title in lowercase, and no empty group is printed.

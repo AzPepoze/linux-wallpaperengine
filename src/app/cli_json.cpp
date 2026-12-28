@@ -93,8 +93,8 @@ cJSON* optionJson(const cli_args::CliOption& option, const cli_args::DetectedCho
     else if (!found.empty())
         cJSON_AddItemToObject(node, "choices", choicesJson(found));
     cJSON_AddStringToObject(node, "description", option.description);
-    cJSON_AddBoolToObject(node, "setting", option.setting);
-    cJSON_AddBoolToObject(node, "live", option.live);
+    cJSON_AddBoolToObject(node, "setting", option.page != cli_args::SettingsPage::Hidden);
+    cJSON_AddBoolToObject(node, "live", option.page == cli_args::SettingsPage::ShownLive);
     return node;
 }
 

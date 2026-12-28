@@ -484,7 +484,7 @@ static void checkDebugOnlyOptions(const std::vector<std::string>& args) {
 // The values --help and --help-json can only know by looking at this machine.
 static cli_args::DetectedChoices detectedChoices() {
     GpuDeviceManager::instance().init();
-    return {{"gpu", GpuDeviceManager::instance().selectors()}};
+    return {{"gpu", GpuDeviceManager::instance().selectors()}, {"audio_device", AudioEngine::playbackDeviceNames()}};
 }
 
 extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {

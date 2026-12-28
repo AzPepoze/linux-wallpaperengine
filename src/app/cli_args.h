@@ -32,19 +32,26 @@ enum class CliBuild { All, Debug };
 // How an option's value is read by the single resolve pass in cli_options.
 enum class OptionKind { Flag, String, Int, Real, Enum, Repeat };
 
+// Whether a GUI settings page offers the option. Each row must pick one, or the build fails.
+enum class SettingsPage {
+    Undecided,
+    Hidden,     // one-time commands, and values the GUI passes itself
+    Shown,      // a change restarts the wallpaper
+    ShownLive,  // a running wallpaper takes the change
+};
+
 struct CliOption {
     const char* names[5];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
+    SettingsPage page = SettingsPage::Undecided;
     bool ignored = false;       // recognized for compatibility but reported as unsupported
     const char* key = nullptr;  // config/record key; nullptr when never bound or recorded
     OptionKind kind = OptionKind::Flag;
     const char* def = nullptr;              // default text; nullptr => not part of the resolve/record pass
     const char* choices = nullptr;          // pipe-separated Enum choices; nullptr otherwise
     std::string (*choices_fn)() = nullptr;  // pipe-separated Enum choices built from code, e.g. the transition catalog
-    bool setting = false;                   // belongs on a settings page
-    bool live = false;                      // a running wallpaper can take it
     bool stops_without_debug = false;       // a debug-only row that ends the run when used without --debug
 };
 

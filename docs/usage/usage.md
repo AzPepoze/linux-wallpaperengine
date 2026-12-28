@@ -202,7 +202,7 @@ See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 | --- | --- | --- |
 | `-s --silent` | off | Mute. The visualizer keeps working. `--mute` and `--no-audio` also work |
 | `--volume <n>` | 100 | Volume, from `0` to `100` |
-| `--audio-device <name>` | system output | Output to play on. Part of the name is enough. `default` means the system output. While the named output is missing, sound plays on the system output; it returns to the named output when that comes back |
+| `--audio-device <name>` | system output | Output to play on. `--help` shows the names of your outputs; part of the name is enough. `default` means the system output. While the named output is missing, sound plays on the system output; it returns to the named output when that comes back |
 | `--list-audio-devices` | | List outputs, then exit |
 | `--no-audio-processing` | off | Stop reading the sound for the visualizer. The visualizer stays at zero and uses less CPU. Sound still plays |
 
