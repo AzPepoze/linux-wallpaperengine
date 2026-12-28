@@ -260,18 +260,14 @@ The options that print and exit (`--version`, `--list-*`) print only their resul
 
 Save your options in a `config.json` file, so you don't type them every time.
 
-<details>
-<summary><h3>Where it goes</h3></summary>
+### Where it goes
 
 - The program reads `config.json` from the folder you run it in, or from one of its parents.
 - `--config` names a file to read instead.
 - `config.example.json` is a template. Every key is optional.
 - With `--log-level debug`, each option is logged at start, with where it came from: `OPTIONS backend=gnome (cli)`. The source is `cli`, `config` or `default`.
 
-</details>
-
-<details>
-<summary><h3>Keys</h3></summary>
+### Keys
 
 These keys do the same as an option:
 
@@ -305,18 +301,13 @@ These keys have no option:
 | `parallax_smoothing` | 0.1 | How fast parallax follows the mouse, in seconds |
 | `parallax_scale` | 50.0 | Particle parallax strength |
 
-</details>
-
-<details>
-<summary><h3>Environment variables</h3></summary>
+### Environment variables
 
 | Variable | Description |
 | --- | --- |
 | `WALLPAPER_ENGINE_PATH` | Wallpaper Engine install folder |
 | `DEFAULT_WALLPAPER_PATH` or `WALLPAPER_PATH` | Wallpaper to open when none is given |
 | `LWE_PLUGIN_DIR` | Extra folder to look for optional feature files in |
-
-</details>
 
 ## More
 
