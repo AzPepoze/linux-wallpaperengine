@@ -24,6 +24,7 @@ local PACKAGES = {
     arch = {
         "clang", "lld", "gcc", "pkgconf", "git", "cmake",
         "vulkan-icd-loader", "shader-slang",
+        "cjson", "lz4",
         "libx11", "libxcursor", "libxi",
         "ffmpeg", "libva", "libdrm",
         "wayland", "wayland-protocols", "libxkbcommon",
