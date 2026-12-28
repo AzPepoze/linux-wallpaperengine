@@ -21,7 +21,7 @@ For other desktops, see [Platforms](platforms.md). Back to the [README](../../RE
 
    GNOME loads new extensions only when you log in.
 
-3. **Show the wallpaper**
+3. **Test that it works**
 
    1. Find the name of your screen:
 
@@ -35,7 +35,11 @@ For other desktops, see [Platforms](platforms.md). Back to the [README](../../RE
       linux-wallpaperengine /path/to/wallpaper -r <display-name>
       ```
 
-   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen. The wallpaper appears behind your windows.
+   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen. The wallpaper appears behind your windows. Press Ctrl+C in the terminal to stop the test.
+
+## [➜ It works? Start using it](../usage/usage.md)
+
+Mute the sound, change wallpaper settings, switch wallpapers, and more.
 
 ## Common problems
 

@@ -191,7 +191,7 @@ Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behin
 
    GNOME loads new extensions only when you log in.
 
-3. **Show the wallpaper**
+3. **Test that it works**
 
    1. Find the name of your screen:
 
@@ -205,9 +205,11 @@ Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behin
       linux-wallpaperengine /path/to/wallpaper -r <display-name>
       ```
 
-   The wallpaper appears behind your windows.
+   The wallpaper appears behind your windows. Press Ctrl+C in the terminal to stop the test.
 
-For more help, see the [GNOME guide](docs/desktops/gnome.md).
+If it does not show, see the [GNOME guide](docs/desktops/gnome.md).
+
+### [➜ It works? Start using it](docs/usage/usage.md)
 
 </details>
 
