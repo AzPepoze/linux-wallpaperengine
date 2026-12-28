@@ -249,7 +249,7 @@ To use the same output every time, set `audio_device` in `config.json`.
 | Option | Default | Description |
 | --- | --- | --- |
 | `-h --help` | | Print every option, then exit |
-| `-V --version` | | Print the version and whose build it is, for example `linux-wallpaperengine 0.4.0 (azpepoze)`, then exit |
+| `-V --version` | | Print the version and whose build it is, for example `linux-wallpaperengine 0.3.1 (azpepoze)`, then exit |
 | `--config <path>` | — | Read this `config.json` instead of searching for one |
 | `--log-level <level>` | `info` | Lowest log level to print: `debug`, `info`, `warn` or `error`. Debug builds use `debug` by default |
 | `-q --quiet` | off | Print only errors. Wins over `--log-level` |

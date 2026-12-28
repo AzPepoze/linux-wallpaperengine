@@ -43,6 +43,6 @@ body:
   - type: input
     attributes:
       label: Version and distro
-      description: "Output of `linux-wallpaperengine --version`, and your distro. Example: `0.4.0 (azpepoze), Arch Linux`"
+      description: "Output of `linux-wallpaperengine --version`, and your distro. Example: `0.3.1 (azpepoze), Arch Linux`"
     validations:
       required: true
