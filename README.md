@@ -123,6 +123,8 @@ Download a file from the [Releases page](https://github.com/AzPepoze/linux-wallp
 To build the latest code from `main` instead of the release, add `--git`. The script downloads the code to a temporary folder, installs the libraries it needs (it asks first), builds and installs the program, then deletes the folder:
 
 ```bash
+To build it by hand and pick the build options yourself, follow [Build](docs/dev/build.md).
+
 curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
 ```
 
