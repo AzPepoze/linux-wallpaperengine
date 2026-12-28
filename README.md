@@ -199,10 +199,10 @@ Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behin
       linux-wallpaperengine --list-outputs
       ```
 
-   2. Show the wallpaper on it. Replace `DP-4` with the name of your screen:
+   2. Show the wallpaper on it. Replace `<display-name>` with the name of your screen:
 
       ```bash
-      linux-wallpaperengine /path/to/wallpaper -r DP-4
+      linux-wallpaperengine /path/to/wallpaper -r <display-name>
       ```
 
    The wallpaper appears behind your windows.
@@ -221,15 +221,15 @@ Show a wallpaper as your desktop background. The program draws it on the screen 
    linux-wallpaperengine --list-outputs
    ```
 
-   It prints the name of each connected screen, for example `DP-4`.
+   It prints the name of each connected screen.
 
 2. **Show the wallpaper**
 
    ```bash
-   linux-wallpaperengine /path/to/wallpaper -r DP-4
+   linux-wallpaperengine /path/to/wallpaper -r <display-name>
    ```
 
-   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `DP-4` with the name of your screen. The wallpaper appears behind your windows.
+   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen. The wallpaper appears behind your windows.
 
 3. **Stop the wallpaper**
 

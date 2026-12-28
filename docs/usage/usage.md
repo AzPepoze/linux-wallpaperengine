@@ -10,13 +10,13 @@ Stop the wallpaper with Ctrl+C in the terminal.
 
 ### On the desktop background
 
-`-r` picks the screen. This example uses the screen `DP-4`:
+`-r` picks the screen. Give it the name of your screen:
 
 ```bash
-linux-wallpaperengine /path/to/wallpaper -r DP-4
+linux-wallpaperengine /path/to/wallpaper -r <display-name>
 ```
 
-Replace `DP-4` with the name of your screen. To list the names:
+Replace `<display-name>` with the name of your screen. To list the names:
 
 ```bash
 linux-wallpaperengine --list-outputs
@@ -82,7 +82,7 @@ For the full list of live settings, see [Features](../dev/features-detail.md).
 Run the new one on the same screen:
 
 ```bash
-linux-wallpaperengine /path/to/other-wallpaper -r DP-4
+linux-wallpaperengine /path/to/other-wallpaper -r <display-name>
 ```
 
 The running wallpaper takes over the change, and the new command exits.
