@@ -556,6 +556,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             request.has_audio_processing = true;
             request.fps = cli.graphics.fps_limit;
             request.has_fps = cli.graphics.fps_limit > 0;
+            request.disable_mouse = cli.graphics.disable_mouse;
+            request.has_disable_mouse = true;
+            request.disable_parallax = cli.graphics.disable_parallax;
+            request.has_disable_parallax = true;
             request.toggle_debug_ui = cli.control.toggle_debug_ui;
 
             bool continue_previous = false;
