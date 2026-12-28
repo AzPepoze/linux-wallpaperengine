@@ -2,8 +2,6 @@
 
 Shows animated wallpapers from Wallpaper Engine on Linux.
 
-> **Beta.** Expect rough edges. Please report problems in the issues.
-
 > [!TIP]
 > For a GUI, consider using [linux-wallpaperengine-gui](https://github.com/AzPepoze/linux-wallpaperengine-gui). It is my GUI for this project.
 
