@@ -148,19 +148,35 @@ curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main
 
 ## Usage
 
-Show a wallpaper as the desktop background on the screen `DP-4`:
+Show a wallpaper as your desktop background. The program draws it on the screen you choose, until you stop it. You need the folder of a wallpaper project.
+
+1. **Find the name of your screen**
+
+   ```bash
+   linux-wallpaperengine --list-outputs
+   ```
+
+   It prints the name of each connected screen, for example `DP-4`.
+
+2. **Show the wallpaper**
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper -r DP-4
+   ```
+
+   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `DP-4` with the name of your screen. The wallpaper appears behind your windows.
+
+3. **Stop the wallpaper**
+
+   Press Ctrl+C in the terminal.
+
+### Command usage
 
 ```bash
-linux-wallpaperengine /path/to/wallpaper -r DP-4
+linux-wallpaperengine [wallpaper] [options]
 ```
 
-Replace `/path/to/wallpaper` with your wallpaper project, and `DP-4` with the name of your screen. To list the screen names:
-
-```bash
-linux-wallpaperengine --list-outputs
-```
-
-Stop the wallpaper with Ctrl+C in the terminal.
+`[wallpaper]` is the folder or `.pkg` file of a wallpaper project. `[options]` change how it is shown.
 
 > [!TIP]
 > For a window instead of the background, mute, settings, switching wallpapers, the mouse and every option, read [Usage](docs/usage/usage.md).
