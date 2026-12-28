@@ -19,6 +19,7 @@ struct QuickWebView {
     std::unique_ptr<QQmlEngine> engine;
     std::unique_ptr<QQmlComponent> component;
     QQuickItem* item = nullptr;
+    bool audio_muted_before_pause = false;
 };
 
 // Creates the QML WebEngineView with the Wallpaper Engine shim installed; empty on failure.
@@ -31,6 +32,13 @@ void renderQuickFrame(QQuickRenderControl& control);
 
 // Forwards a control message to the window.
 void sendQuickInput(QQuickWindow& window, const WebInputMessage& msg, uint32_t width, uint32_t height);
+
+// Pausing mutes the page, hides it and sets the Frozen lifecycle; resuming restores the active state
+// and the mute state.
+void setQuickViewPaused(QuickWebView& view, bool paused);
+
+// True when the page reports the Frozen lifecycle state.
+bool quickViewFrozen(const QuickWebView& view);
 
 }  // namespace web_renderer
 

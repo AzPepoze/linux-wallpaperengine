@@ -67,16 +67,16 @@ int main() {
     ring->buffer_count = kWebDmaBufBuffers;
     pthread_mutex_init(&ring->mutex, nullptr);
 
-    CHECK(web_renderer::acquireDmaBuf(ring) == 0);
+    CHECK(web_renderer::acquireDmaBuf(ring, []() { return true; }) == 0);
     web_renderer::publishDmaBuf(ring, 0);
     CHECK(ring->published_frame.load() == 1);
     CHECK(ring->published_index.load() == 0);
-    CHECK(web_renderer::acquireDmaBuf(ring) == 1);
+    CHECK(web_renderer::acquireDmaBuf(ring, []() { return true; }) == 1);
 
     web_renderer::publishDmaBuf(ring, 1);
     web_renderer::publishDmaBuf(ring, 2);
     ring->consumed_frame.store(1);
-    CHECK(web_renderer::acquireDmaBuf(ring) == 0);
+    CHECK(web_renderer::acquireDmaBuf(ring, []() { return true; }) == 0);
 
     pthread_mutex_destroy(&ring->mutex);
 
@@ -176,6 +176,44 @@ int main() {
     CHECK(web_renderer::frameHasVisiblePixels(painted, sizeof(painted)));
     const uint8_t blue_only[] = {9, 0, 0, 0};
     CHECK(web_renderer::frameHasVisiblePixels(blue_only, sizeof(blue_only)));
+
+    // Pause and resume decode to their own kinds; shutdown keeps decoding while paused.
+    CHECK(WEB_INPUT_PAUSE == 8 && WEB_INPUT_RESUME == 9);
+    WebInputMessage pause_msg = {};
+    pause_msg.type = WEB_INPUT_PAUSE;
+    CHECK(web_renderer::decodeInput(pause_msg).kind == web_renderer::EventKind::Pause);
+    WebInputMessage resume_msg = {};
+    resume_msg.type = WEB_INPUT_RESUME;
+    CHECK(web_renderer::decodeInput(resume_msg).kind == web_renderer::EventKind::Resume);
+
+    // A repeated pause or resume changes nothing.
+    web_renderer::PauseState pause_state;
+    CHECK(!pause_state.paused());
+    CHECK(!pause_state.set(false));
+    CHECK(pause_state.set(true) && pause_state.paused());
+    CHECK(!pause_state.set(true) && pause_state.paused());
+    CHECK(pause_state.set(false) && !pause_state.paused());
+    CHECK(!pause_state.set(false) && !pause_state.paused());
+
+    // Every slot in flight: the wait ends with -1 once keep_waiting says stop, so a pause cannot hang it.
+    std::vector<uint8_t> full_storage(sizeof(WebFrameBuffer));
+    std::memset(full_storage.data(), 0, full_storage.size());
+    auto* full = reinterpret_cast<WebFrameBuffer*>(full_storage.data());
+    new (&full->published_frame) std::atomic<uint64_t>(kWebDmaBufBuffers);
+    new (&full->consumed_frame) std::atomic<uint64_t>(0);
+    full->buffer_count = kWebDmaBufBuffers;
+    int spins = 0;
+    CHECK(web_renderer::acquireDmaBuf(full, [&spins]() { return ++spins < 3; }) == -1);
+    CHECK(spins == 3);
+
+    // A free slot is returned without asking keep_waiting.
+    bool asked = false;
+    full->consumed_frame.store(1);
+    CHECK(web_renderer::acquireDmaBuf(full, [&asked]() {
+              asked = true;
+              return false;
+          }) == 0);
+    CHECK(!asked);
 
     return test::finish("web renderer shared checks");
 }

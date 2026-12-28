@@ -114,6 +114,7 @@ struct VulkanBackend::Impl {
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t fps = 60;
+    PauseState pause_state;
 
     Impl(WebFrameBuffer* buffer, uint32_t w, uint32_t h, uint32_t rate)
         : frame(buffer), width(w), height(h), fps(rate) {}
@@ -134,7 +135,8 @@ struct VulkanBackend::Impl {
 
     void tick();
     void quit();
-    void pollInput();
+    bool pollInput();
+    void setPaused(bool paused);
 };
 
 void VulkanBackend::Impl::quit() {
@@ -142,35 +144,49 @@ void VulkanBackend::Impl::quit() {
     qApp->quit();
 }
 
-void VulkanBackend::Impl::pollInput() {
-    if (ctrl_fd < 0) return;
+// Returns false once the helper must quit.
+bool VulkanBackend::Impl::pollInput() {
+    if (ctrl_fd < 0) return true;
     for (;;) {
         WebInputMessage msg;
         const ssize_t n = ::recv(ctrl_fd, &msg, sizeof(msg), MSG_DONTWAIT);
         if (n < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK) return;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) return true;
             quit();
-            return;
+            return false;
         }
         if (n == 0) {
             quit();
-            return;
+            return false;
         }
         if (n != static_cast<ssize_t>(sizeof(msg))) continue;
 
-        if (decodeInput(msg).kind == EventKind::Shutdown) {
+        const EventKind kind = decodeInput(msg).kind;
+        if (kind == EventKind::Shutdown) {
             quit();
-            return;
+            return false;
+        }
+        if (kind == EventKind::Pause || kind == EventKind::Resume) {
+            setPaused(kind == EventKind::Pause);
+            continue;
         }
         sendQuickInput(*window, msg, width, height);
     }
 }
 
+void VulkanBackend::Impl::setPaused(bool paused) {
+    if (!pause_state.set(paused)) return;
+    setQuickViewPaused(view, paused);
+    if (paused) reportPauseLifecycle("DMA-BUF", quickViewFrozen(view));
+}
+
 void VulkanBackend::Impl::tick() {
-    pollInput();
+    if (!pollInput() || pause_state.paused()) return;
     if (!window) return;
 
-    const int slot = acquireDmaBuf(frame);
+    // A pause that arrives while every slot is in flight ends the wait, so the helper keeps polling input.
+    const int slot = acquireDmaBuf(frame, [this]() { return pollInput() && !pause_state.paused(); });
+    if (slot < 0) return;
     window->setRenderTarget(
         QQuickRenderTarget::fromVulkanImage(images[slot].image, VK_IMAGE_LAYOUT_UNDEFINED, VK_FORMAT_B8G8R8A8_UNORM,
                                             QSize(static_cast<int>(width), static_cast<int>(height))));

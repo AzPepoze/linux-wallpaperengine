@@ -70,6 +70,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
     - Frames stream to the engine with automatic fallback: a zero-copy DMA-BUF the engine samples directly, else an offscreen render-control target with asynchronous readback, else an in-process widget grab
     - `--web-transport auto|dma-buf|off-screen|snapshot` (or the `web_transport` key in `config.json`) selects the transport; the CLI flag overrides the config
     - Sends the `project.json` user properties (defaults) to the page as JSON
+    - Pausing freezes the page: it is hidden, muted and set to Qt's Frozen lifecycle state (no scripts, timers, animation or sound); resuming restores the active state and the earlier mute state
   - Missing
     - Not built by default; without the flag a web wallpaper fails to load
     - File and directory properties, live property changes

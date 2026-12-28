@@ -55,6 +55,8 @@ enum WebInputType : uint32_t {
     WEB_INPUT_KEY_DOWN = 5,
     WEB_INPUT_KEY_UP = 6,
     WEB_INPUT_SHUTDOWN = 7,
+    WEB_INPUT_PAUSE = 8,
+    WEB_INPUT_RESUME = 9,
 };
 
 enum WebMessageType : uint32_t {

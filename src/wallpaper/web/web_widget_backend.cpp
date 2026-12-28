@@ -59,7 +59,7 @@ bool WidgetBackend::start(const std::string& entry_url, const std::string& user_
     render_timer_->setInterval(static_cast<int>(1000 / (fps_ > 0 ? fps_ : 60)));
     QObject::connect(render_timer_, &QTimer::timeout, [this]() {
         pollInput();
-        capture();
+        if (!pause_state_.paused()) capture();
     });
     render_timer_->start();
 
@@ -93,10 +93,30 @@ void WidgetBackend::pollInput() {
     }
 }
 
+void WidgetBackend::setPaused(bool paused) {
+    if (!pause_state_.set(paused)) return;
+    QWebEnginePage* page = view_->page();
+    if (!paused) {
+        page->setLifecycleState(QWebEnginePage::LifecycleState::Active);
+        view_->show();
+        page->setAudioMuted(audio_muted_before_pause_);
+        return;
+    }
+    audio_muted_before_pause_ = page->isAudioMuted();
+    page->setAudioMuted(true);
+    view_->hide();
+    page->setLifecycleState(QWebEnginePage::LifecycleState::Frozen);
+    reportPauseLifecycle("widget", page->lifecycleState() == QWebEnginePage::LifecycleState::Frozen);
+}
+
 void WidgetBackend::handleInput(const WebInputMessage& msg) {
     const RenderEvent event = decodeInput(msg);
     if (event.kind == EventKind::Shutdown) {
         quit();
+        return;
+    }
+    if (event.kind == EventKind::Pause || event.kind == EventKind::Resume) {
+        setPaused(event.kind == EventKind::Pause);
         return;
     }
 

@@ -49,6 +49,7 @@ struct RenderControlBackend::Impl {
     uint32_t width = 0;
     uint32_t height = 0;
     uint32_t fps = 60;
+    PauseState pause_state;
 
     Impl(WebFrameBuffer* buffer, uint32_t w, uint32_t h, uint32_t rate)
         : frame(buffer), width(w), height(h), fps(rate) {}
@@ -71,7 +72,8 @@ struct RenderControlBackend::Impl {
 
     void tick();
     void quit();
-    void pollInput();
+    bool pollInput();
+    void setPaused(bool paused);
 };
 
 void RenderControlBackend::Impl::quit() {
@@ -79,32 +81,44 @@ void RenderControlBackend::Impl::quit() {
     qApp->quit();
 }
 
-void RenderControlBackend::Impl::pollInput() {
-    if (ctrl_fd < 0) return;
+// Returns false once the helper must quit.
+bool RenderControlBackend::Impl::pollInput() {
+    if (ctrl_fd < 0) return true;
     for (;;) {
         WebInputMessage msg;
         const ssize_t n = ::recv(ctrl_fd, &msg, sizeof(msg), MSG_DONTWAIT);
         if (n < 0) {
-            if (errno == EAGAIN || errno == EWOULDBLOCK) return;
+            if (errno == EAGAIN || errno == EWOULDBLOCK) return true;
             quit();
-            return;
+            return false;
         }
         if (n == 0) {
             quit();
-            return;
+            return false;
         }
         if (n != static_cast<ssize_t>(sizeof(msg))) continue;
 
-        if (decodeInput(msg).kind == EventKind::Shutdown) {
+        const EventKind kind = decodeInput(msg).kind;
+        if (kind == EventKind::Shutdown) {
             quit();
-            return;
+            return false;
+        }
+        if (kind == EventKind::Pause || kind == EventKind::Resume) {
+            setPaused(kind == EventKind::Pause);
+            continue;
         }
         sendQuickInput(*window, msg, width, height);
     }
 }
 
+void RenderControlBackend::Impl::setPaused(bool paused) {
+    if (!pause_state.set(paused)) return;
+    setQuickViewPaused(view, paused);
+    if (paused) reportPauseLifecycle("render-control", quickViewFrozen(view));
+}
+
 void RenderControlBackend::Impl::tick() {
-    pollInput();
+    if (!pollInput() || pause_state.paused()) return;
     if (!window || !context || !surface || !fbo || !gl) return;
 
     context->makeCurrent(surface.get());
