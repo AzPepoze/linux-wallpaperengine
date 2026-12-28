@@ -485,6 +485,7 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         exit(EXIT_SUCCESS);
     }
     if (cli.display.list_outputs) exit(listOutputs());
+    if (cli.display.install_gnome_support) exit(ensureGnomeExtension(true) ? EXIT_SUCCESS : EXIT_FAILURE);
     if (cli.info.help) {
         cli_args::printHelp(stdout);
         exit(EXIT_SUCCESS);
@@ -581,7 +582,7 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         prepareVideoDevice(GpuDeviceManager::instance().getSelectedDrmRenderNode(),
                            [source = wallpaper_source] { return wallpaperHasVideo(source); });
 
-    ensureGnomeExtension(cli.display.install_gnome_support);
+    ensureGnomeExtension(false);
 
     if (wantsX11Desktop()) {
         LOG_D("[APP] drawing on an X11 desktop window");

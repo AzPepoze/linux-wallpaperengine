@@ -182,10 +182,10 @@ Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behin
 1. **Install the extension**
 
    ```bash
-   linux-wallpaperengine /path/to/wallpaper --install-gnome-support
+   linux-wallpaperengine --install-gnome-support
    ```
 
-   Replace `/path/to/wallpaper` with the folder of your wallpaper project. It prints `Log out and log back in`, then starts the wallpaper. Press Ctrl+C to stop it.
+   It prints `Log out and log back in`.
 
 2. **Log out and log back in**
 
@@ -199,7 +199,7 @@ Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behin
       linux-wallpaperengine --list-outputs
       ```
 
-   2. Show the wallpaper on it. Replace `<display-name>` with the name of your screen:
+   2. Show the wallpaper on it. Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen:
 
       ```bash
       linux-wallpaperengine /path/to/wallpaper -r <display-name>

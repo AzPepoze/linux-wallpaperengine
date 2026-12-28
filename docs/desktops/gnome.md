@@ -39,7 +39,7 @@ After an update of the program, it checks the extension again. If the new versio
 If the program does not detect GNOME (for example, a custom session), force the install with `--install-gnome-support`, then log out and log back in:
 
 ```bash
-linux-wallpaperengine /path/to/wallpaper --install-gnome-support
+linux-wallpaperengine --install-gnome-support
 ```
 
 ## Step 2: Run it

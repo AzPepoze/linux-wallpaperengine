@@ -152,7 +152,7 @@ linux-wallpaperengine [wallpaper] [options]
 | `--gnome` | off | Same as `--backend gnome` |
 | `--layer <name>` | `background` | Which layer to draw on: `background`, `bottom`, `top` or `overlay`. An invalid value warns and uses `background` |
 | `--window <XxYxWxH>` | 1280x720 | Window size. The X,Y position is not applied. Ignored with `-r` or `--layer` |
-| `--install-gnome-support` | off | Install or update the GNOME Shell extension even when GNOME is not detected. Log out and back in afterwards. See [GNOME](../desktops/gnome.md) |
+| `--install-gnome-support` | | Install or update the GNOME Shell extension, even when GNOME is not detected, then exit. Log out and back in afterwards. See [GNOME](../desktops/gnome.md) |
 
 How `-r` draws depends on your desktop:
 

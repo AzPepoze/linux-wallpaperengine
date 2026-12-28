@@ -128,31 +128,32 @@ void logUpdated(int version) {
 // Entry point
 // ============================
 
-void ensureGnomeExtension(bool force) {
-    if (!force && !gnomeSessionDetected()) return;
+bool ensureGnomeExtension(bool force) {
+    if (!force && !gnomeSessionDetected()) return true;
 
     const std::filesystem::path source = bundledExtensionDir();
     const int source_version = readExtensionVersion(source);
     if (source_version < 0) {
         LOG_W("[GNOME] extension files not found at %s; reinstall linux-wallpaperengine", source.string().c_str());
-        return;
+        return false;
     }
 
     const std::filesystem::path data_home = userDataHome();
     if (data_home.empty()) {
         LOG_W("[GNOME] neither XDG_DATA_HOME nor HOME is set; cannot install the GNOME Shell extension");
-        return;
+        return false;
     }
     const std::filesystem::path target = data_home / "gnome-shell" / "extensions" / kExtensionUuid;
     const bool existed = std::filesystem::exists(target);
     const int installed_version = existed ? readExtensionVersion(target) : -1;
-    if (existed && installed_version >= source_version && !force) return;
+    if (existed && installed_version >= source_version && !force) return true;
 
-    if (!copyExtension(source, target)) return;
+    if (!copyExtension(source, target)) return false;
     enableExtension();
     if (existed) {
         logUpdated(source_version);
     } else {
         logInstalled(source_version);
     }
+    return true;
 }

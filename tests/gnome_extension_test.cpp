@@ -57,7 +57,7 @@ int main() {
     ensureGnomeExtension(false);
     CHECK(!fs::exists(target));
 
-    ensureGnomeExtension(true);
+    CHECK(ensureGnomeExtension(true));
     CHECK(fs::exists(target / "metadata.json"));
     CHECK(readFile(target / "extension.js") == "bundled 2");
 
@@ -80,6 +80,9 @@ int main() {
     writeFile(target / "extension.js", "old");
     ensureGnomeExtension(false);
     CHECK(readFile(target / "extension.js") == "bundled 2");
+
+    fs::remove_all(bundled);
+    CHECK(!ensureGnomeExtension(true));
 
     fs::remove_all(base);
     return test::finish("gnome extension");
