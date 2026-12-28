@@ -223,6 +223,18 @@ Pick and apply wallpapers in a window.
 
 Every command and option.
 
+## Make your own GUI
+
+This program is not tied to my GUI. You can build your own, and it is welcome here.
+
+Your GUI can ask the program for its options:
+
+```bash
+linux-wallpaperengine --help-json
+```
+
+It prints every option as JSON: its names, description, default and choices, and the order for a settings page. An option added in a later version is in the list too, so your settings page can show it without a change. See [Info and logs](docs/usage/usage.md#info-and-logs) for what the JSON holds.
+
 ## Credits
 
 Some references come from these projects:
