@@ -20,6 +20,8 @@ depends=(
     'libxkbcommon'
     'systemd-libs'
     'ffmpeg'
+    'cjson'
+    'lz4'
     'shader-slang'
 )
 optdepends=('qt6-webengine: web wallpapers')

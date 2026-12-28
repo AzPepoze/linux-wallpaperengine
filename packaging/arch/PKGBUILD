@@ -21,6 +21,8 @@ depends=(
     'libxcursor'
     'libxi'
     'ffmpeg'
+    'cjson'
+    'lz4'
     'libva'
     'libdrm'
 )
