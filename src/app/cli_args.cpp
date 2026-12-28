@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <string>
+#include <string_view>
 
 #include "shared/core/debug_mode.h"
 #include "wallpaper/transition/transition_catalog.h"
@@ -232,6 +233,68 @@ constexpr bool everyOptionDecidesSettingsPage() {
 static_assert(everyOptionDecidesSettingsPage(), "every option needs a SettingsPage value");
 
 // ============================
+// Settings layout
+// ============================
+constexpr const char* kPictureKeys[] = {"fps_limit", "scaling_mode", "cover", "layer", nullptr};
+constexpr const char* kQualityKeys[] = {"antialias", "resolution", "downscale", nullptr};
+constexpr const char* kTransitionKeys[] = {"transition", "transition_duration_ms", "transition_mode", nullptr};
+constexpr const char* kStartKeys[] = {"intro_zoom", "intro_duration", nullptr};
+constexpr const char* kAudioKeys[] = {"silent", "volume", "audio_device", "no_audio_processing", nullptr};
+constexpr const char* kInteractionKeys[] = {"disable_mouse", "disable_parallax", "pointer", nullptr};
+constexpr const char* kSystemKeys[] = {"gpu", "video_ram", "backend", nullptr};
+constexpr const char* kWebKeys[] = {"web_transport", "no_web_devtools", "web_devtools_port", "web_devtools_browser", nullptr};
+constexpr const char* kDebugKeys[] = {"debug", "log_level", "performance_profile", "script_profile", "particle_debug", "particle_debug_velocity", "particle_debug_velocity_scale", "particle_debug_max_particles", nullptr};
+
+constexpr SettingsGroupDef kSettingsGroups[] = {
+    {SettingsSection::General, "Picture", kPictureKeys},
+    {SettingsSection::General, "Quality", kQualityKeys},
+    {SettingsSection::General, "Transition", kTransitionKeys},
+    {SettingsSection::General, "Start", kStartKeys},
+    {SettingsSection::Audio, "", kAudioKeys},
+    {SettingsSection::Interaction, "", kInteractionKeys},
+    {SettingsSection::Advanced, "System", kSystemKeys},
+    {SettingsSection::Advanced, "Web", kWebKeys},
+    {SettingsSection::Advanced, "Debug", kDebugKeys},
+};
+
+constexpr bool sameText(const char* left, const char* right) {
+    return std::string_view(left) == std::string_view(right);
+}
+
+constexpr const CliOption* findKey(const char* key) {
+    for (const CliGroupDef& def : kGroups)
+        for (const CliOption* option = def.options; option->names[0]; ++option)
+            if (option->key && sameText(option->key, key)) return option;
+    return nullptr;
+}
+
+constexpr size_t settingsCountOf(const char* key) {
+    size_t count = 0;
+    for (const SettingsGroupDef& group : kSettingsGroups)
+        for (const char* const* listed = group.keys; *listed; ++listed)
+            if (sameText(*listed, key)) ++count;
+    return count;
+}
+
+constexpr bool everySettingKeyIsShown() {
+    for (const SettingsGroupDef& group : kSettingsGroups)
+        for (const char* const* key = group.keys; *key; ++key) {
+            const CliOption* option = findKey(*key);
+            if (!option || option->page == SettingsPage::Hidden) return false;
+        }
+    return true;
+}
+static_assert(everySettingKeyIsShown(), "every settings key must name an option that is not Hidden");
+
+constexpr bool everyShownRowIsInOneSettingsGroup() {
+    for (const CliGroupDef& def : kGroups)
+        for (const CliOption* option = def.options; option->names[0]; ++option)
+            if (option->page != SettingsPage::Hidden && (!option->key || settingsCountOf(option->key) != 1)) return false;
+    return true;
+}
+static_assert(everyShownRowIsInOneSettingsGroup(), "every option not Hidden must be in exactly one settings group");
+
+// ============================
 // Helpers
 // ============================
 
@@ -272,6 +335,32 @@ const CliOption* findOption(const std::string& arg, std::string* matched_name, s
 
 const CliGroupDef* cliGroups() {
     return kGroups;
+}
+
+const char* settingsSectionId(SettingsSection section) {
+    switch (section) {
+        case SettingsSection::General:
+            return "general";
+        case SettingsSection::Audio:
+            return "audio";
+        case SettingsSection::Interaction:
+            return "interaction";
+        case SettingsSection::Advanced:
+            return "advanced";
+    }
+    return "general";
+}
+
+const SettingsGroupDef* settingsGroups() {
+    return kSettingsGroups;
+}
+
+size_t settingsGroupCount() {
+    return sizeof(kSettingsGroups) / sizeof(kSettingsGroups[0]);
+}
+
+const CliOption* optionForKey(const char* key) {
+    return findKey(key);
 }
 
 bool visible(const CliOption& option) {

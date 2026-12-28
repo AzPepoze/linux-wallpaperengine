@@ -77,6 +77,12 @@ cJSON* choicesJson(const std::vector<std::string>& values) {
     return choices;
 }
 
+std::string longName(const cli_args::CliOption& option) {
+    for (int i = 0; option.names[i]; ++i)
+        if (std::string(option.names[i]).rfind("--", 0) == 0) return option.names[i];
+    return "";
+}
+
 // ============================
 // Writer
 // ============================
@@ -114,6 +120,16 @@ cJSON* groupJson(const cli_args::CliGroupDef& group, const cli_args::DetectedCho
     return node;
 }
 
+cJSON* settingsGroupJson(const cli_args::SettingsGroupDef& group) {
+    cJSON* node = cJSON_CreateObject();
+    cJSON_AddStringToObject(node, "section", cli_args::settingsSectionId(group.section));
+    cJSON_AddStringToObject(node, "heading", group.heading);
+    cJSON* options = cJSON_AddArrayToObject(node, "options");
+    for (const char* const* key = group.keys; *key; ++key)
+        cJSON_AddItemToArray(options, cJSON_CreateString(longName(*cli_args::optionForKey(*key)).c_str()));
+    return node;
+}
+
 }  // namespace
 
 std::string cliOptionsJson(const char* version, const cli_args::DetectedChoices& detected) {
@@ -126,6 +142,10 @@ std::string cliOptionsJson(const char* version, const cli_args::DetectedChoices&
         cJSON* group = groupJson(table[g], detected);
         if (group) cJSON_AddItemToArray(groups, group);
     }
+    cJSON* settings = cJSON_AddArrayToObject(root, "settings");
+    const cli_args::SettingsGroupDef* layout = cli_args::settingsGroups();
+    for (size_t g = 0; g < cli_args::settingsGroupCount(); ++g)
+        cJSON_AddItemToArray(settings, settingsGroupJson(layout[g]));
     char* printed = cJSON_Print(root);
     const std::string text = printed;
     cJSON_free(printed);

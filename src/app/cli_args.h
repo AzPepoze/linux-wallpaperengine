@@ -65,6 +65,21 @@ struct CliGroupDef {
 // The single declaration site, indexed by CliGroup; length is (int)CliGroup::Count.
 const CliGroupDef* cliGroups();
 
+enum class SettingsSection { General, Audio, Interaction, Advanced };
+
+const char* settingsSectionId(SettingsSection section);
+
+struct SettingsGroupDef {
+    SettingsSection section;
+    const char* heading;
+    const char* const* keys;
+};
+
+const SettingsGroupDef* settingsGroups();
+size_t settingsGroupCount();
+
+const CliOption* optionForKey(const char* key);
+
 // Values found on this machine, by option key, e.g. "gpu" -> GPU names. The caller fills it, so this file stays free of
 // GPU code.
 using DetectedChoices = std::map<std::string, std::vector<std::string>>;

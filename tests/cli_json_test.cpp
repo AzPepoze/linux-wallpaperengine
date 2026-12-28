@@ -139,6 +139,31 @@ int main() {
         CHECK(ids.count("diagnostics") == 1);
     }
 
+    {
+        const cJSON* settings = cJSON_GetObjectItemCaseSensitive(root, "settings");
+        std::vector<std::string> ordered;
+        for (const cJSON* group = settings->child; group; group = group->next)
+            for (const std::string& name : stringsOf(cJSON_GetObjectItemCaseSensitive(group, "options")))
+                ordered.push_back(name);
+        const std::set<std::string> listed(ordered.begin(), ordered.end());
+        CHECK(listed.size() == ordered.size());
+
+        std::set<std::string> flagged;
+        for (const auto& [name, row] : rows)
+            if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(row, "setting")))
+                for (const std::string& spelling : stringsOf(cJSON_GetObjectItemCaseSensitive(row, "names")))
+                    if (spelling.rfind("--", 0) == 0) {
+                        flagged.insert(spelling);
+                        break;
+                    }
+        CHECK(listed == flagged);
+
+        const cJSON* first = settings->child;
+        CHECK(textOf(first, "section") == "general");
+        CHECK(textOf(first, "heading") == "Picture");
+        CHECK(stringsOf(cJSON_GetObjectItemCaseSensitive(first, "options")).front() == "--fps");
+    }
+
     cJSON_Delete(root);
     return test::finish("cli json checks");
 }
