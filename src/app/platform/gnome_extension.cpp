@@ -97,7 +97,8 @@ bool copyExtension(const std::filesystem::path& source, const std::filesystem::p
 
 // Runs `gnome-extensions enable <uuid>` without a shell. A failure is only logged.
 void enableExtension() {
-    std::vector<char*> argv = {const_cast<char*>(kEnableCommand), const_cast<char*>(kExtensionUuid), nullptr};
+    std::vector<char*> argv = {const_cast<char*>(kEnableCommand), const_cast<char*>("enable"),
+                               const_cast<char*>(kExtensionUuid), nullptr};
     pid_t pid = 0;
     const int spawn_error = posix_spawnp(&pid, kEnableCommand, nullptr, nullptr, argv.data(), environ);
     if (spawn_error != 0) {

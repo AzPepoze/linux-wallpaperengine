@@ -81,6 +81,14 @@ int main() {
     ensureGnomeExtension(false);
     CHECK(readFile(target / "extension.js") == "bundled 2");
 
+    const fs::path command = base / "stub-bin" / "gnome-extensions";
+    const fs::path command_log = base / "command-args";
+    writeFile(command, "#!/bin/sh\necho \"$*\" > '" + command_log.string() + "'\n");
+    fs::permissions(command, fs::perms::owner_all);
+    setenv("PATH", command.parent_path().c_str(), 1);
+    CHECK(ensureGnomeExtension(true));
+    CHECK(readFile(command_log) == "enable lwe-gnome@azpepoze\n");
+
     fs::remove_all(bundled);
     CHECK(!ensureGnomeExtension(true));
 
