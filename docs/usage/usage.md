@@ -142,8 +142,7 @@ linux-wallpaperengine [wallpaper] [options]
 - `[wallpaper]` is the folder or `.pkg` file of a wallpaper project. It can come before or after the options.
 - Options on the command line win over `config.json`.
 
-<details>
-<summary><h3>Screen and window</h3></summary>
+### Screen and window
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -166,10 +165,7 @@ How `-r` draws depends on your desktop:
 
 See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 
-</details>
-
-<details>
-<summary><h3>Picture</h3></summary>
+### Picture
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -198,10 +194,7 @@ See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 
 `box` and `lanczos` only shrink RGBA8 textures; other formats stay full size. When the screen size changes, the wallpaper reloads so the shrunk textures match.
 
-</details>
-
-<details>
-<summary><h3>Sound</h3></summary>
+### Sound
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -213,10 +206,7 @@ See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 
 To use the same output every time, set `audio_device` in `config.json`.
 
-</details>
-
-<details>
-<summary><h3>Mouse</h3></summary>
+### Mouse
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -224,10 +214,7 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `--disable-mouse` | off | Ignore the mouse. Parallax rests at the centre |
 | `--disable-parallax` | off | Turn off camera parallax |
 
-</details>
-
-<details>
-<summary><h3>Switching</h3></summary>
+### Switching
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -237,10 +224,7 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `--list-transitions` | | Print the effect names, then exit |
 | `--no-control` | off | Start a separate wallpaper instead of handing off to the running one |
 
-</details>
-
-<details>
-<summary><h3>Wallpaper files</h3></summary>
+### Wallpaper files
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -251,10 +235,7 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `--extract-only` | off | Extract the package, then exit |
 | `--extract-dir <path>` | — | Where `--extract-only` extracts to |
 
-</details>
-
-<details>
-<summary><h3>Web wallpapers</h3></summary>
+### Web wallpapers
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -263,10 +244,7 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `--web-devtools-port <port>` | 9222 | DevTools port |
 | `--web-devtools-browser <cmd>` | `xdg-open` | Browser that opens DevTools |
 
-</details>
-
-<details>
-<summary><h3>Info and logs</h3></summary>
+### Info and logs
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -277,8 +255,6 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `-q --quiet` | off | Print only errors. Wins over `--log-level` |
 
 The options that print and exit (`--version`, `--list-*`) print only their result. Logs are limited to errors while they run.
-
-</details>
 
 ## Config file
 
