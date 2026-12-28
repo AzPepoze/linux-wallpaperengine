@@ -55,7 +55,7 @@ Find your desktop in this table to see if it needs an extra step:
 For every other desktop, see [Platforms](docs/desktops/platforms.md).
 
 > [!NOTE]
-> If you find a problem on any desktop, please [create an issue](https://github.com/AzPepoze/linux-wallpaperengine/issues/new/choose).
+> Tested it on a desktop marked "not tested yet"? Please [create an issue](https://github.com/AzPepoze/linux-wallpaperengine/issues/new/choose), even if it works fine, so this table can be updated. If you find a problem on any desktop, please create one too.
 
 ## Check the libraries you need
 
