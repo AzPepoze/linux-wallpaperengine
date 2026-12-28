@@ -30,6 +30,12 @@ For coding agents. People start with [CONTRIBUTING.md](CONTRIBUTING.md).
   python3 .agents/wallpaper-sweep/wallpaper_sweep.py --root <wallpapers-dir> --assets-dir <wallpaper-engine-dir> --out <output-dir>
   ```
 
+- `.agents/wallpaper-run/wallpaper-run.sh` runs a wallpaper in a small rectangle on the real Hyprland desktop, then takes screenshots, compares them, and measures CPU. Your own wallpapers are not touched. See [.agents/wallpaper-run/README.md](.agents/wallpaper-run/README.md).
+
+  ```bash
+  .agents/wallpaper-run/wallpaper-run.sh start <wallpaper-dir>
+  ```
+
 ## Generated files
 
 - `docs/dev/scene-schema.md` comes from `utils/scene_schema_audit.py`. Never edit it by hand.
