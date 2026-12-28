@@ -29,7 +29,6 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 | Wallpaper project | A folder with a `project.json` file, or a `.pkg` file, from Wallpaper Engine |
 | Desktop background | The picture behind your windows |
 | Wayland, X11 | The two main display systems on Linux |
-| Optional feature | A part you can leave out. If you leave it out, only that feature is off |
 | Pointer | Your mouse position |
 
 To check which display system you use, run:
@@ -121,10 +120,10 @@ Download a file from the [Releases page](https://github.com/AzPepoze/linux-wallp
 To build the latest code from `main` instead of the release, add `--git`. The script downloads the code to a temporary folder, installs the libraries it needs (it asks first), builds and installs the program, then deletes the folder:
 
 ```bash
-To build it by hand and pick the build options yourself, follow [Build](docs/dev/build.md).
-
 curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
 ```
+
+To build it by hand and pick the build options yourself, follow [Build](docs/dev/build.md).
 
 </details>
 
@@ -181,21 +180,51 @@ linux-wallpaperengine [wallpaper] [options]
 > [!TIP]
 > For a window instead of the background, mute, settings, switching wallpapers, the mouse and every option, read [Usage](docs/usage/usage.md).
 
-## Optional features
+## Check your desktop
 
-Each feature below needs its own libraries. Install only the ones you want.
+Find your desktop in this table to see if it needs an extra step:
 
-| Feature | What it adds | Libraries it needs |
+| Desktop | Status | What you need to do |
 | --- | --- | --- |
-| `wayland` | Desktop background on Wayland | libwayland-client, libxkbcommon |
-| `x11` | Desktop window on X11 | libXrandr |
-| `mpris` | Lets wallpapers read the current song (title, artist, album) from music players | libsystemd |
-| Web | Web wallpapers (projects that show a web page) | Qt6 WebEngine |
-| GNOME Shell extension | Desktop background on GNOME | None; needs GNOME 48-51 and XWayland (see [GNOME](docs/desktops/gnome.md)) |
+| Hyprland | Works, tested | Nothing |
+| GNOME 48-51 | Works with an extension | Follow the [GNOME guide](docs/desktops/gnome.md) |
+| KDE Plasma (Wayland), Sway, niri, COSMIC, Wayfire, labwc | Should work, not tested yet | Nothing |
+| Openbox, Fluxbox, IceWM | Should work, not tested yet | Nothing |
+| i3, bspwm, Awesome, herbstluftwm | May work, not tested yet | Add a rule, see [Platforms](docs/desktops/platforms.md#tier-2-works-with-a-user-rule-or-a-caveat) |
+| KDE Plasma (X11), Xfce, Cinnamon, MATE | May work, not tested yet | The wallpaper can cover your desktop icons, see [Platforms](docs/desktops/platforms.md#tier-2-works-with-a-user-rule-or-a-caveat) |
+| Pantheon (elementary OS), Weston | No desktop background, only a normal window | Nothing |
 
-## Notes
+For every other desktop, see [Platforms](docs/desktops/platforms.md).
 
-- Only Arch Linux has been tested.
+> [!NOTE]
+> If you find a problem on any desktop, please [create an issue](https://github.com/AzPepoze/linux-wallpaperengine/issues/new/choose).
+
+## Check the libraries you need
+
+Some features need extra libraries. Most installs bring them for you, so check this table only for the features you use:
+
+| Feature | Libraries | When you need to install them yourself |
+| --- | --- | --- |
+| Desktop background on Wayland | libwayland-client, libxkbcommon | Arch release package, `.AppImage`, `.tar.gz` |
+| Desktop background on X11 | libXrandr | Arch release package, `.AppImage`, `.tar.gz` |
+| Current song (title, artist, album) in wallpapers | libsystemd | `.AppImage`, `.tar.gz` |
+| Web wallpapers (projects that show a web page) | Qt6 WebEngine | Every install on Arch, `.AppImage`, `.tar.gz` |
+
+The Arch release package is the `.pkg.tar.zst` file. On openSUSE, the install script installs these libraries for the `.tar.gz`.
+
+On Arch, install the desktop background libraries with:
+
+```bash
+sudo pacman -S --needed wayland libxkbcommon libxrandr
+```
+
+And for web wallpapers:
+
+```bash
+sudo pacman -S --needed qt6-webengine
+```
+
+`--needed` skips the ones you already have.
 
 ## Credits
 
