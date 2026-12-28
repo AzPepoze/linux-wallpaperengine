@@ -504,7 +504,7 @@ Reference: [SceneScript documentation](https://docs.wallpaperengine.io/en/scene/
 
 - [x] Vulkan renderer (sokol) with GPU selection (`--list-gpus`, `--gpu`), frame cap (`-f`/`--fps`) and scaling (`--scaling default|fit|fill|stretch`)
 - [x] Compatibility with upstream launcher flags: unsupported options (for example `--noautomute`, `--screen-span`) are recognized and value-parsed so they never become the wallpaper path, then logged as `ignoring unsupported option`
-- [x] Info and listing flags: `-V`/`--version` (also names the build, `azpepoze`; the GUI reads it to recognize the engine), `--list-outputs` (Wayland or X11 output names for `-r`), `--list-transitions`, `-l`/`--list-properties` (same layout as upstream, with `--set-property` and GUI-saved values applied)
+- [x] Info and listing flags: `-V`/`--version` (also names the build, `azpepoze`; the GUI reads it to recognize the engine), `--help-json` (every option as JSON for a settings page), `--list-outputs` (Wayland or X11 output names for `-r`), `--list-transitions`, `-l`/`--list-properties` (same layout as upstream, with `--set-property` and GUI-saved values applied)
 - [x] Logging and config flags: `--log-level debug|info|warn|error`, `-q`/`--quiet`, and `--config <path>` to read a `config.json` from another place
 - [x] `--disable-parallax` turns camera parallax off; `--disable-mouse` keeps the wallpaper from receiving mouse input or reading the global pointer
 - [-] Wayland wlr-layer-shell backend (`-r`/`--screen-root`, `--layer`; debug builds also `--layer-size`, `--layer-anchor`)

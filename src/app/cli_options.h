@@ -125,6 +125,7 @@ struct ParticleOptions {
 struct InfoOptions {
     bool help = false;
     bool version = false;       // --version
+    bool help_json = false;     // --help-json
     std::string config_path;    // --config
     log_level_t log_level = LOG_LEVEL_INFO;  // --log-level, --quiet
 };

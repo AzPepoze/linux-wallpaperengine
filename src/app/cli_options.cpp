@@ -418,7 +418,7 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     // Bind: audio
     // ============================
-    opts.audio.silent = flag("no_audio") || flag("silent");
+    opts.audio.silent = flag("silent");
     opts.audio.no_audio = opts.no_ui;
     opts.audio.no_audio_processing = flag("no_audio_processing");
     opts.audio.list_audio_devices = flag("list_audio_devices");
@@ -528,6 +528,7 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     opts.info.help = cli_args::hasFlag(args, {"-h", "--help"});
     opts.info.version = flag("version");
+    opts.info.help_json = flag("help_json");
     {
         const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;
         if (!parseLogLevel(text("log_level"), opts.info.log_level)) {

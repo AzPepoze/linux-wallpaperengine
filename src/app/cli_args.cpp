@@ -6,6 +6,7 @@
 #include <string>
 
 #include "shared/core/build_config.h"
+#include "wallpaper/transition/transition_catalog.h"
 
 namespace cli_args {
 namespace {
@@ -40,9 +41,11 @@ constexpr CliOption kGraphics[] = {
      "Layer render size: auto follows the output, native the authored size, WxH a fixed reference output",
      false,
      "resolution",
-     OptionKind::Enum,
+     OptionKind::String,
      "auto",
-     "auto|native|WxH"},
+     nullptr,
+     nullptr,
+     true},
     {{"--antialias", nullptr},
      "<off|fxaa|smaa|msaa2|msaa4|msaa8>",
      CliBuild::All,
@@ -51,7 +54,9 @@ constexpr CliOption kGraphics[] = {
      "antialias",
      OptionKind::Enum,
      "off",
-     "off|fxaa|smaa|msaa2|msaa4|msaa8"},
+     "off|fxaa|smaa|msaa2|msaa4|msaa8",
+     nullptr,
+     true},
     {{"--downscale", nullptr},
      "<off|auto|mipmap|aniso|box|lanczos>",
      CliBuild::All,
@@ -60,24 +65,26 @@ constexpr CliOption kGraphics[] = {
      "downscale",
      OptionKind::Enum,
      "auto",
-     "off|auto|mipmap|aniso|box|lanczos"},
-    {{"--gpu", nullptr}, "<id>", CliBuild::All, "Select a GPU by index or name", false, "gpu", OptionKind::String, ""},
+     "off|auto|mipmap|aniso|box|lanczos",
+     nullptr,
+     true},
+    {{"--gpu", nullptr}, "<id>", CliBuild::All, "Select a GPU by index or name", false, "gpu", OptionKind::String, "", nullptr, nullptr, true},
     {{"--list-gpus", nullptr}, nullptr, CliBuild::All, "List available GPUs and exit", false, "list_gpus", OptionKind::Flag, ""},
-    {{"-f", "--fps", nullptr}, "<n>", CliBuild::All, "Frame-rate cap; 0 or omitted follows the display", false, "fps_limit", OptionKind::Int, "0"},
-    {{"--scaling", nullptr}, "<default|fit|fill|stretch>", CliBuild::All, "fill crops to cover, fit letterboxes", false, "scaling_mode", OptionKind::Enum, "", "default|fit|fill|stretch"},
-    {{"--pointer", nullptr}, "<auto|x11|hyprland|surface|evdev>", CliBuild::All, "Where the mouse position comes from", false, "pointer", OptionKind::Enum, "auto", "auto|x11|hyprland|surface|evdev"},
-    {{"--disable-mouse", nullptr}, nullptr, CliBuild::All, "Ignore the mouse; the wallpaper never reacts to it", false, "disable_mouse", OptionKind::Flag, ""},
-    {{"--disable-parallax", nullptr}, nullptr, CliBuild::All, "Turn off camera parallax", false, "disable_parallax", OptionKind::Flag, ""},
+    {{"-f", "--fps", nullptr}, "<n>", CliBuild::All, "Frame-rate cap; 0 or omitted follows the display", false, "fps_limit", OptionKind::Int, "0", nullptr, nullptr, true, true},
+    {{"--scaling", nullptr}, "<default|fit|fill|stretch>", CliBuild::All, "fill crops to cover, fit letterboxes", false, "scaling_mode", OptionKind::Enum, "", "default|fit|fill|stretch", nullptr, true, true},
+    {{"--pointer", nullptr}, "<auto|x11|hyprland|surface|evdev>", CliBuild::All, "Where the mouse position comes from", false, "pointer", OptionKind::Enum, "auto", "auto|x11|hyprland|surface|evdev", nullptr, true},
+    {{"--disable-mouse", nullptr}, nullptr, CliBuild::All, "Ignore the mouse; the wallpaper never reacts to it", false, "disable_mouse", OptionKind::Flag, "", nullptr, nullptr, true, true},
+    {{"--disable-parallax", nullptr}, nullptr, CliBuild::All, "Turn off camera parallax", false, "disable_parallax", OptionKind::Flag, "", nullptr, nullptr, true, true},
     {{"--clamp", "--clamping", nullptr}, "<mode>", CliBuild::All, "Accepted and ignored", false, "clamp", OptionKind::String, ""},
-    {{"--cover", nullptr}, nullptr, CliBuild::All, "Force cover scaling, ignoring the project's fit", false, "cover", OptionKind::Flag, ""},
-    {{"--video-ram", nullptr}, nullptr, CliBuild::All, "Load video files fully into RAM instead of streaming", false, "video_ram", OptionKind::Flag, ""},
+    {{"--cover", nullptr}, nullptr, CliBuild::All, "Force cover scaling, ignoring the project's fit", false, "cover", OptionKind::Flag, "", nullptr, nullptr, true},
+    {{"--video-ram", nullptr}, nullptr, CliBuild::All, "Load video files fully into RAM instead of streaming", false, "video_ram", OptionKind::Flag, "", nullptr, nullptr, true},
     {{"--script-profile", nullptr}, nullptr, CliBuild::All, "Log the most expensive scripts every ~10 s", false, "script_profile", OptionKind::Flag, ""},
     kSentinel,
 };
 
 constexpr CliOption kDisplay[] = {
     {{"-r", "--screen-root", nullptr}, "<output>", CliBuild::All, "Draw as a layer-shell surface on the named output", false, "screen_root", OptionKind::String, ""},
-    {{"--layer", nullptr}, "<background|bottom|top|overlay>", CliBuild::All, "Layer-shell layer (default background)", false, "layer", OptionKind::Enum, "background", "background|bottom|top|overlay"},
+    {{"--layer", nullptr}, "<background|bottom|top|overlay>", CliBuild::All, "Layer-shell layer (default background)", false, "layer", OptionKind::Enum, "background", "background|bottom|top|overlay", nullptr, true},
     {{"--backend", nullptr}, "<auto|layer-shell|gnome|window>", CliBuild::All, "Desktop backend (default auto)", false, "backend", OptionKind::Enum, "auto", "auto|layer-shell|gnome|window"},
     {{"--gnome", nullptr}, nullptr, CliBuild::All, "Use the GNOME extension window backend (same as --backend gnome)", false, "gnome", OptionKind::Flag, ""},
     {{"--install-gnome-support", nullptr}, nullptr, CliBuild::All, "Install or update the GNOME Shell extension, even when GNOME is not detected, and exit", false, "install_gnome_support", OptionKind::Flag, ""},
@@ -88,10 +95,20 @@ constexpr CliOption kDisplay[] = {
     kSentinel,
 };
 
+// The transition choices come from the catalog: none and random, then every effect name in index order.
+std::string transitionChoices() {
+    std::string choices = "none|random";
+    for (int index = 0; index < lwe::transition::effectCount(); ++index) {
+        const lwe::transition::EffectInfo* effect = lwe::transition::effectByIndex(index);
+        if (effect) choices += std::string("|") + effect->name;
+    }
+    return choices;
+}
+
 constexpr CliOption kTransition[] = {
-    {{"--transition", nullptr}, "<name|none|random>", CliBuild::All, "Transition shader (default fade; 0-26 accepted)", false, "transition", OptionKind::String, ""},
-    {{"--transition-duration", nullptr}, "<ms>", CliBuild::All, "Transition length in milliseconds (default 1000)", false, "transition_duration_ms", OptionKind::Int, "0"},
-    {{"--transition-mode", nullptr}, "<freeze|continue>", CliBuild::All, "Outgoing wallpaper behavior during the fade", false, "transition_mode", OptionKind::String, ""},
+    {{"--transition", nullptr}, "<name|none|random>", CliBuild::All, "Transition shader (default fade; 0-26 accepted)", false, "transition", OptionKind::Enum, "", nullptr, transitionChoices, true, true},
+    {{"--transition-duration", nullptr}, "<ms>", CliBuild::All, "Transition length in milliseconds (default 1000)", false, "transition_duration_ms", OptionKind::Int, "1000", nullptr, nullptr, true, true},
+    {{"--transition-mode", nullptr}, "<freeze|continue>", CliBuild::All, "Outgoing wallpaper behavior during the fade", false, "transition_mode", OptionKind::Enum, "freeze", "freeze|continue", nullptr, true, true},
     {{"--list-transitions", nullptr}, nullptr, CliBuild::All, "List transition names and exit", false, "list_transitions", OptionKind::Flag, ""},
     kSentinel,
 };
@@ -103,9 +120,8 @@ constexpr CliOption kControl[] = {
 };
 
 constexpr CliOption kAudio[] = {
-    {{"--no-audio", nullptr}, nullptr, CliBuild::All, "Mute output; the visualizer keeps working", false, "no_audio", OptionKind::Flag, ""},
-    {{"-s", "--silent", "--mute", nullptr}, nullptr, CliBuild::All, "Same as --no-audio", false, "silent", OptionKind::Flag, ""},
-    {{"--volume", nullptr}, "<n>", CliBuild::All, "Master volume percent (0-100)", false, "volume", OptionKind::Real, "100"},
+    {{"-s", "--silent", "--mute", "--no-audio"}, nullptr, CliBuild::All, "Mute output; the visualizer keeps working", false, "silent", OptionKind::Flag, "", nullptr, nullptr, true, true},
+    {{"--volume", nullptr}, "<n>", CliBuild::All, "Master volume percent (0-100)", false, "volume", OptionKind::Real, "100", nullptr, nullptr, true, true},
     {{"--audio-device", nullptr},
      "<name>",
      CliBuild::All,
@@ -113,17 +129,21 @@ constexpr CliOption kAudio[] = {
      false,
      "audio_device",
      OptionKind::String,
-     ""},
-    {{"--no-audio-processing", nullptr}, nullptr, CliBuild::All, "Skip the spectrum capture; visualizer stays at zero", false, "no_audio_processing", OptionKind::Flag, ""},
+     "",
+     nullptr,
+     nullptr,
+     true,
+     true},
+    {{"--no-audio-processing", nullptr}, nullptr, CliBuild::All, "Skip the spectrum capture; visualizer stays at zero", false, "no_audio_processing", OptionKind::Flag, "", nullptr, nullptr, true, true},
     {{"--list-audio-devices", nullptr}, nullptr, CliBuild::All, "List output devices and exit", false, "list_audio_devices", OptionKind::Flag, ""},
     kSentinel,
 };
 
 constexpr CliOption kWeb[] = {
-    {{"--no-web-devtools", nullptr}, nullptr, CliBuild::All, "Disable the localhost remote-debug server", false, "no_web_devtools", OptionKind::Flag, ""},
+    {{"--no-web-devtools", nullptr}, nullptr, CliBuild::All, "Disable the localhost remote-debug server", false, "no_web_devtools", OptionKind::Flag, "", nullptr, nullptr, true},
     {{"--web-devtools-port", nullptr}, "<port>", CliBuild::All, "DevTools port (default 9222)", false, "web_devtools_port", OptionKind::Int, "9222"},
     {{"--web-devtools-browser", nullptr}, "<cmd>", CliBuild::All, "Browser command for DevTools (default xdg-open)", false, "web_devtools_browser", OptionKind::String, ""},
-    {{"--web-transport", nullptr}, "<auto|dma-buf|off-screen|snapshot>", CliBuild::All, "Transport (default auto)", false, "web_transport", OptionKind::Enum, "auto", "auto|dma-buf|off-screen|snapshot"},
+    {{"--web-transport", nullptr}, "<auto|dma-buf|off-screen|snapshot>", CliBuild::All, "Transport (default auto)", false, "web_transport", OptionKind::Enum, "auto", "auto|dma-buf|off-screen|snapshot", nullptr, true},
     kSentinel,
 };
 
@@ -161,6 +181,7 @@ constexpr CliOption kParticles[] = {
 
 constexpr CliOption kInfo[] = {
     {{"--version", "-V", nullptr}, nullptr, CliBuild::All, "Print the version and exit", false, "version", OptionKind::Flag, ""},
+    {{"--help-json", nullptr}, nullptr, CliBuild::All, "Print every option as JSON and exit", false, "help_json", OptionKind::Flag, ""},
     {{"--config", nullptr}, "<path>", CliBuild::All, "Read this config.json instead of searching for one", false, "config", OptionKind::String, nullptr},
     {{"--log-level", nullptr}, "<debug|info|warn|error>", CliBuild::All, "Lowest log level to print", false, "log_level", OptionKind::Enum, "info", "debug|info|warn|error"},
     {{"--quiet", "-q", nullptr}, nullptr, CliBuild::All, "Print only errors; same as --log-level error", false, "quiet", OptionKind::Flag, ""},
@@ -208,10 +229,6 @@ static_assert(sizeof(kGroups) / sizeof(kGroups[0]) == static_cast<size_t>(CliGro
 // Helpers
 // ============================
 
-bool visible(const CliOption& option) {
-    return option.build != CliBuild::Debug || DEBUG_BUILD;
-}
-
 size_t rowWidth(const CliOption& option) {
     size_t width = strlen(option.names[0]);
     for (int i = 1; option.names[i]; ++i) width += 2 + strlen(option.names[i]);
@@ -249,6 +266,10 @@ const CliOption* findOption(const std::string& arg, std::string* matched_name, s
 
 const CliGroupDef* cliGroups() {
     return kGroups;
+}
+
+bool visible(const CliOption& option) {
+    return option.build != CliBuild::Debug || DEBUG_BUILD;
 }
 
 bool takesValue(const std::string& arg) {

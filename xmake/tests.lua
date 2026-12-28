@@ -64,6 +64,9 @@ add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_confi
 
 add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live_fields.cpp"}, {"cjson"})
 
+add_test("cli_json_tests", {"tests/cli_json_test.cpp", "src/app/cli_json.cpp", "src/app/cli_args.cpp",
+                            "src/wallpaper/transition/transition_catalog.cpp", "src/shared/core/debug_mode.cpp"}, {"cjson"})
+
 add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp", "src/shared/core/user_message.cpp",
                                "src/wallpaper/transition/transition_catalog.cpp", "src/shared/core/debug_mode.cpp",
                                "src/app/flag_config.cpp", "src/app/platform/layer_options.cpp",

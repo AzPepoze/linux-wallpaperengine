@@ -1,0 +1,143 @@
+#include "app/cli_json.h"
+
+#include <cjson/cJSON.h>
+
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "shared/core/build_config.h"
+#include "test_util.h"
+
+namespace {
+// Every option row as {first name -> row}, across all groups in the document.
+std::map<std::string, const cJSON*> optionsByName(const cJSON* root) {
+    std::map<std::string, const cJSON*> rows;
+    const cJSON* groups = cJSON_GetObjectItemCaseSensitive(root, "groups");
+    for (const cJSON* group = groups ? groups->child : nullptr; group; group = group->next) {
+        const cJSON* options = cJSON_GetObjectItemCaseSensitive(group, "options");
+        for (const cJSON* option = options ? options->child : nullptr; option; option = option->next) {
+            const cJSON* names = cJSON_GetObjectItemCaseSensitive(option, "names");
+            rows[cJSON_GetArrayItem(names, 0)->valuestring] = option;
+        }
+    }
+    return rows;
+}
+
+std::set<std::string> namesWhere(const cJSON* root, const char* field) {
+    std::set<std::string> names;
+    for (const auto& [name, row] : optionsByName(root))
+        if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(row, field))) names.insert(name);
+    return names;
+}
+
+std::vector<std::string> stringsOf(const cJSON* array) {
+    std::vector<std::string> values;
+    for (const cJSON* item = array ? array->child : nullptr; item; item = item->next)
+        values.push_back(item->valuestring);
+    return values;
+}
+
+std::string textOf(const cJSON* row, const char* field) {
+    return cJSON_GetObjectItemCaseSensitive(row, field)->valuestring;
+}
+}  // namespace
+
+int main() {
+    cJSON* root = cJSON_Parse(cliOptionsJson("test-version").c_str());
+    CHECK(root != nullptr);
+    if (!root) return test::finish("cli json checks");
+
+    CHECK(cJSON_GetObjectItemCaseSensitive(root, "schema")->valuedouble == 1);
+    CHECK(textOf(root, "version") == "test-version");
+
+    const auto rows = optionsByName(root);
+
+    // The --scaling row, exactly as the GUI reads it.
+    {
+        const cJSON* scaling = rows.at("--scaling");
+        CHECK(textOf(scaling, "kind") == "enum");
+        CHECK(textOf(scaling, "value") == "<default|fit|fill|stretch>");
+        CHECK(textOf(scaling, "default").empty());
+        CHECK((stringsOf(cJSON_GetObjectItemCaseSensitive(scaling, "choices")) ==
+               std::vector<std::string>{"default", "fit", "fill", "stretch"}));
+        CHECK(textOf(scaling, "description") == "fill crops to cover, fit letterboxes");
+        CHECK(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(scaling, "setting")));
+        CHECK(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(scaling, "live")));
+        CHECK(cJSON_GetObjectItemCaseSensitive(scaling, "names")->child->valuestring == std::string("--scaling"));
+    }
+
+    // --resolution is a free string: its WxH choice is a placeholder, so no choices.
+    {
+        const cJSON* resolution = rows.at("--resolution");
+        CHECK(textOf(resolution, "kind") == "string");
+        CHECK(cJSON_GetObjectItemCaseSensitive(resolution, "choices") == nullptr);
+    }
+
+    // --transition lists none, random, then all catalog effects: 2 + 27.
+    {
+        const cJSON* transition = rows.at("--transition");
+        CHECK(textOf(transition, "kind") == "enum");
+        const std::vector<std::string> choices = stringsOf(cJSON_GetObjectItemCaseSensitive(transition, "choices"));
+        CHECK(choices.size() == 29);
+        CHECK(choices.size() >= 3 && choices[0] == "none" && choices[1] == "random" && choices[2] == "fade");
+    }
+
+    // --transition-mode and --transition-duration defaults.
+    {
+        const cJSON* mode = rows.at("--transition-mode");
+        CHECK(textOf(mode, "default") == "freeze");
+        CHECK((stringsOf(cJSON_GetObjectItemCaseSensitive(mode, "choices")) ==
+               std::vector<std::string>{"freeze", "continue"}));
+        CHECK(textOf(rows.at("--transition-duration"), "default") == "1000");
+    }
+
+    // The info group lists --help-json as a flag, and the ignored launcher flags are left out.
+    {
+        CHECK(textOf(rows.at("--help-json"), "kind") == "flag");
+        CHECK(rows.count("--noautomute") == 0);
+        CHECK(rows.count("--bg") == 0);
+    }
+
+    // Debug-only rows follow the build: listed in debug, left out in release.
+    CHECK((rows.count("--sandbox") == 1) == (DEBUG_BUILD != 0));
+
+    // The <wallpaper> positional is not an option, so it never appears.
+    CHECK(rows.count("<wallpaper>") == 0);
+
+    // Exactly the settings-page rows, with live as the subset a running wallpaper takes.
+    {
+        const std::set<std::string> expected_live = {"-f",
+                                                     "--scaling",
+                                                     "--disable-mouse",
+                                                     "--disable-parallax",
+                                                     "--transition",
+                                                     "--transition-duration",
+                                                     "--transition-mode",
+                                                     "-s",
+                                                     "--volume",
+                                                     "--audio-device",
+                                                     "--no-audio-processing"};
+        const std::set<std::string> expected_setting_only = {
+            "--cover",     "--resolution", "--antialias", "--downscale",       "--gpu",
+            "--video-ram", "--pointer",    "--layer",     "--no-web-devtools", "--web-transport"};
+        std::set<std::string> expected_setting = expected_live;
+        expected_setting.insert(expected_setting_only.begin(), expected_setting_only.end());
+        CHECK(namesWhere(root, "live") == expected_live);
+        CHECK(namesWhere(root, "setting") == expected_setting);
+    }
+
+    // Each group id is its title in lowercase, and no empty group is printed.
+    {
+        std::set<std::string> ids;
+        const cJSON* groups = cJSON_GetObjectItemCaseSensitive(root, "groups");
+        for (const cJSON* group = groups->child; group; group = group->next) ids.insert(textOf(group, "id"));
+        CHECK(ids.count("graphics") == 1);
+        CHECK(ids.count("compatibility") == 0);
+        CHECK(ids.count("diagnostics") == (DEBUG_BUILD ? 1u : 0u));
+    }
+
+    cJSON_Delete(root);
+    return test::finish("cli json checks");
+}

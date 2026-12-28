@@ -226,6 +226,29 @@ int main() {
         configPathOverride().clear();
     }
 
+    // Every spelling of the mute row sets the same silent flag.
+    {
+        CHECK(parse({"app", "-s", "/wp"}).audio.silent);
+        CHECK(parse({"app", "--mute", "/wp"}).audio.silent);
+        CHECK(parse({"app", "--no-audio", "/wp"}).audio.silent);
+        CHECK(!parse({"app", "/wp"}).audio.silent);
+    }
+
+    // The transition defaults: 1000 ms and freeze.
+    {
+        const CliOptions opts = parse({"app", "/wp"});
+        CHECK(opts.transition.duration_ms == 1000);
+        const ResolvedOption* mode = findResolved(opts, "transition_mode");
+        CHECK(mode && mode->value == "freeze");
+        CHECK(parse({"app", "--transition-mode", "continue", "/wp"}).transition.mode == "continue");
+    }
+
+    {
+        const CliOptions opts = parse({"app", "--help-json", "--version", "/wp"});
+        CHECK(opts.info.help_json && opts.info.version);
+        CHECK(opts.wallpaper.path == "/wp");
+    }
+
     WindowGeometry window;
     CHECK(!parseWindowGeometry("800x450", window));
     CHECK(!parseWindowGeometry("800x0x0x450", window));

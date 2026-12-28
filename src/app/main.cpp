@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "app/cli_args.h"
+#include "app/cli_json.h"
 #include "app/cli_options.h"
 #include "app/control/control_client.h"
 #include "app/control/control_endpoint.h"
@@ -461,7 +462,7 @@ static int listProperties() {
 
 // These flags print their result on stdout, so logs are limited to errors while they run.
 static bool printsInfoOnly() {
-    return cli.info.version || cli.transition.list_transitions || cli.display.list_outputs ||
+    return cli.info.version || cli.info.help_json || cli.transition.list_transitions || cli.display.list_outputs ||
            cli.wallpaper.list_properties;
 }
 
@@ -475,6 +476,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     mallopt(M_ARENA_MAX, 1);
     cli = CliOptions::parse(argc, argv);
     logger_init(printsInfoOnly() ? LOG_LEVEL_ERROR : cli.info.log_level);
+    if (cli.info.help_json) {
+        printf("%s\n", cliOptionsJson(lwe::identity::kVersion).c_str());
+        exit(EXIT_SUCCESS);
+    }
     // The GUI reads this line to recognize the engine, so it must come before GPU work and logging.
     if (cli.info.version) {
         printf("linux-wallpaperengine %s (%s)\n", lwe::identity::kVersion, lwe::identity::kImplementation);

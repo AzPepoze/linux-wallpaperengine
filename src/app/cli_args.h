@@ -33,17 +33,18 @@ enum class CliBuild { All, Debug };
 enum class OptionKind { Flag, String, Int, Real, Enum, Repeat };
 
 struct CliOption {
-    const char* names[4];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
+    const char* names[5];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
     bool ignored = false;       // recognized for compatibility but reported as unsupported
     const char* key = nullptr;  // config/record key; nullptr when never bound or recorded
     OptionKind kind = OptionKind::Flag;
-    const char* def = nullptr;      // default text; nullptr => not part of the resolve/record pass
-    const char* choices = nullptr;  // pipe-separated Enum choices; nullptr otherwise
-    bool setting = false;           // belongs on a settings page
-    bool live = false;              // a running wallpaper can take it
+    const char* def = nullptr;              // default text; nullptr => not part of the resolve/record pass
+    const char* choices = nullptr;          // pipe-separated Enum choices; nullptr otherwise
+    std::string (*choices_fn)() = nullptr;  // pipe-separated Enum choices built from code, e.g. the transition catalog
+    bool setting = false;                   // belongs on a settings page
+    bool live = false;                      // a running wallpaper can take it
 };
 
 // A help section and the options it owns; options are sentinel-terminated.
@@ -58,6 +59,9 @@ const CliGroupDef* cliGroups();
 
 // Prints the grouped option reference. Debug-only rows are hidden in release.
 void printHelp(FILE* out);
+
+// False for rows the running build does not list: debug-only rows in release.
+bool visible(const CliOption& option);
 
 // Options that consume the following argument unless written as --name=value.
 bool takesValue(const std::string& arg);
