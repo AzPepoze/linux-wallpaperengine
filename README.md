@@ -174,7 +174,42 @@ To build it by hand and pick the build options yourself, follow [Build](docs/dev
    linux-wallpaperengine "/path/to/wallpaper"
    ```
 
-3. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
+<details>
+<summary><h3>GNOME setup</h3></summary>
+
+Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behind your windows. You need GNOME 48-51 and the folder of a wallpaper project.
+
+1. **Install the extension**
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper --install-gnome-support
+   ```
+
+   Replace `/path/to/wallpaper` with the folder of your wallpaper project. It prints `Log out and log back in`, then starts the wallpaper. Press Ctrl+C to stop it.
+
+2. **Log out and log back in**
+
+   GNOME loads new extensions only when you log in.
+
+3. **Show the wallpaper**
+
+   1. Find the name of your screen:
+
+      ```bash
+      linux-wallpaperengine --list-outputs
+      ```
+
+   2. Show the wallpaper on it. Replace `DP-4` with the name of your screen:
+
+      ```bash
+      linux-wallpaperengine /path/to/wallpaper -r DP-4
+      ```
+
+   The wallpaper appears behind your windows.
+
+For more help, see the [GNOME guide](docs/desktops/gnome.md).
+
+</details>
 
 ## Usage
 
