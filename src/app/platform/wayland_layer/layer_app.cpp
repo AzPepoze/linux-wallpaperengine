@@ -244,6 +244,7 @@ std::unique_ptr<LayerApp> LayerApp::create(const CliOptions& cli) {
     }
     LayerSurfaceConfig config;
     if (!parseConfig(cli, config)) return nullptr;
+    config.keyboard_focus = cli.debug;
 
     auto impl = std::make_unique<Impl>();
     impl->wayland = WaylandLayerSurface::create(config);

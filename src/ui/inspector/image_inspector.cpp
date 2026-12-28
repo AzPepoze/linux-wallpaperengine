@@ -1,7 +1,5 @@
 #include "image_inspector.h"
 
-#if DEBUG_BUILD
-
 #include <string>
 
 #include "imgui.h"
@@ -286,5 +284,3 @@ void showImageLayerInspector(EngineContext& ctx, ImageLayer& il) {
 }
 
 }  // namespace Inspector
-
-#endif  // DEBUG_BUILD

@@ -6,7 +6,22 @@
 #include <vector>
 
 #include "shared/core/build_config.h"
+#include "shared/core/debug_mode.h"
 #include "test_util.h"
+
+namespace {
+std::string helpText() {
+    char* buffer = nullptr;
+    size_t size = 0;
+    FILE* stream = open_memstream(&buffer, &size);
+    CHECK(stream != nullptr);
+    cli_args::printHelp(stream);
+    fclose(stream);
+    const std::string text(buffer, size);
+    free(buffer);
+    return text;
+}
+}  // namespace
 
 int main() {
     using V = std::vector<std::string>;
@@ -134,15 +149,47 @@ int main() {
     CHECK(help.find("--capture-dir <dir>") != std::string::npos);
     CHECK(help.find("--screenshot-delay <s>") != std::string::npos);
     CHECK(help.find("Accepted for launcher compatibility; ignored") != std::string::npos);
-#if DEBUG_BUILD
-    CHECK(help.find("Diagnostics:") != std::string::npos);
-    CHECK(help.find("--disable-effects <pattern>") != std::string::npos);
-    CHECK(help.find("--capture-dump") != std::string::npos);
-#else
-    CHECK(help.find("Diagnostics:") == std::string::npos);
-    CHECK(help.find("--disable-effects") == std::string::npos);
-    CHECK(help.find("--capture-dump") == std::string::npos);
-#endif
+    // Debug rows follow lwe::debug::enabled(); a debug build keeps it on, so only release shows the change.
+    lwe::debug::setEnabled(false);
+    const std::string release_help = helpText();
+    CHECK(release_help.find("--debug") != std::string::npos);
+    CHECK(release_help.find("Turn on the debug panel and debug options") != std::string::npos);
+    CHECK((release_help.find("--sandbox") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--toggle-debug-ui") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--disable-effects") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--capture-dump") != std::string::npos) == (DEBUG_BUILD != 0));
+    lwe::debug::setEnabled(true);
+    const std::string debug_help = helpText();
+    CHECK(debug_help.find("Diagnostics:") != std::string::npos);
+    CHECK(debug_help.find("--sandbox") != std::string::npos);
+    CHECK(debug_help.find("--toggle-debug-ui") != std::string::npos);
+    CHECK(debug_help.find("--disable-effects <pattern>") != std::string::npos);
+    CHECK(debug_help.find("--capture-dump") != std::string::npos);
+    CHECK(debug_help.find("--layer-size <WxH>") != std::string::npos);
+
+    // Debug-only uses without --debug: --sandbox and --toggle-debug-ui stop the run, the rest is ignored.
+    lwe::debug::setEnabled(false);
+    if (DEBUG_BUILD) {
+        CHECK(cli_args::debugOnlyUses({"app", "--sandbox", "/wp"}).empty());
+    } else {
+        const std::vector<cli_args::DebugOnlyUse> sandbox = cli_args::debugOnlyUses({"app", "--sandbox", "/wp"});
+        CHECK(sandbox.size() == 1 && sandbox[0].spelling == "--sandbox" && sandbox[0].stops);
+        const std::vector<cli_args::DebugOnlyUse> toggle = cli_args::debugOnlyUses({"app", "--toggle-debug-ui", "/wp"});
+        CHECK(toggle.size() == 1 && toggle[0].spelling == "--toggle-debug-ui" && toggle[0].stops);
+        const std::vector<cli_args::DebugOnlyUse> layer =
+            cli_args::debugOnlyUses({"app", "--layer-size", "320x180", "--layer-anchor", "top-left", "/wp"});
+        CHECK(layer.size() == 2 && layer[0].spelling == "--layer-size" && !layer[0].stops);
+        CHECK(layer[1].spelling == "--layer-anchor" && !layer[1].stops);
+        const std::vector<cli_args::DebugOnlyUse> effects =
+            cli_args::debugOnlyUses({"app", "--disable-effects", "bloom", "--disable-particles", "/wp"});
+        CHECK(effects.size() == 2 && effects[0].spelling == "--disable-effects" && !effects[0].stops);
+        CHECK(effects[1].spelling == "--disable-particles" && !effects[1].stops);
+        CHECK(cli_args::positional({"app", "--disable-effects", "bloom", "--disable-particles", "/wp"}) == "/wp");
+        CHECK(cli_args::positional({"app", "--layer-size", "320x180", "/wp"}) == "/wp");
+    }
+    lwe::debug::setEnabled(true);
+    CHECK(cli_args::debugOnlyUses({"app", "--sandbox", "/wp"}).empty());
+    CHECK(cli_args::debugOnlyUses({"app", "--layer-size", "320x180", "/wp"}).empty());
 
     CHECK(cli_args::takesValue("--config"));
     CHECK(cli_args::takesValue("--log-level"));

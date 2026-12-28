@@ -364,13 +364,10 @@ bool WaylandLayerSurface::Impl::createSurface() {
                                    static_cast<uint32_t>(config.height));
     zwlr_layer_surface_v1_set_anchor(layer_surface, config.anchor);
     zwlr_layer_surface_v1_set_exclusive_zone(layer_surface, -1);
-#if DEBUG_BUILD
     // Let a debug layer take keyboard focus (click it) so the inspector can be toggled with F8.
-    zwlr_layer_surface_v1_set_keyboard_interactivity(layer_surface,
-                                                     ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND);
-#else
-    zwlr_layer_surface_v1_set_keyboard_interactivity(layer_surface, ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE);
-#endif
+    const uint32_t keyboard = config.keyboard_focus ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND
+                                                    : ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
+    zwlr_layer_surface_v1_set_keyboard_interactivity(layer_surface, keyboard);
     applyScale();
     wl_surface_commit(surface);
     while (!configured && !closed && wl_display_roundtrip(display) >= 0) {

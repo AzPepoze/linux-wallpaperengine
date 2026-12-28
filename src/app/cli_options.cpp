@@ -15,6 +15,7 @@
 #include "app/platform/layer_options.h"
 #include "shared/core/build_config.h"
 #include "shared/core/config_candidates.h"
+#include "shared/core/debug_mode.h"
 #include "shared/core/logger.h"
 #include "shared/core/user_message.h"
 
@@ -135,6 +136,10 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     const std::vector<std::string> args(argv, argv + argc);
     const cli_args::ScanResult scanned = cli_args::scan(args);
 
+    // --debug decides which debug-only rows bind below, so it is set before any binding.
+    lwe::debug::setEnabled(scanned.has("debug"));
+    opts.debug = lwe::debug::enabled();
+
     // The config path is read before the rest of the parse runs, because
     // flag_config and the engine path lookup depend on the override.
     scanned.value("config", opts.info.config_path);
@@ -252,16 +257,16 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     // Bind: diagnostics flags
     // ============================
-#if DEBUG_BUILD
-    opts.sandbox = flag("sandbox");
-    opts.no_ui = flag("no_ui");
-    {
-        std::string value;
-        if (scanned.value("disable_effects", value)) opts.diagnostics.disable_effects = value;
+    if (opts.debug) {
+        opts.sandbox = flag("sandbox");
+        opts.no_ui = flag("no_ui");
+        {
+            std::string value;
+            if (scanned.value("disable_effects", value)) opts.diagnostics.disable_effects = value;
+        }
+        opts.diagnostics.disable_particles = flag("disable_particles");
+        opts.diagnostics.disable_bloom = flag("disable_bloom");
     }
-    opts.diagnostics.disable_particles = flag("disable_particles");
-    opts.diagnostics.disable_bloom = flag("disable_bloom");
-#endif
 
     // ============================
     // Bind: wallpaper
@@ -384,10 +389,10 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     }
     opts.display.list_outputs = flag("list_outputs");
     opts.display.install_gnome_support = flag("install_gnome_support");
-#if DEBUG_BUILD
-    opts.display.layer_size = text("layer_size");
-    opts.display.layer_anchor = text("layer_anchor");
-#endif
+    if (opts.debug) {
+        opts.display.layer_size = text("layer_size");
+        opts.display.layer_anchor = text("layer_anchor");
+    }
 
     // ============================
     // Bind: transition
@@ -482,15 +487,11 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         scanned.value("capture_fps", flags.fps);
         scanned.value("screenshot", flags.screenshot);
         scanned.value("screenshot_delay", flags.screenshot_delay);
-#if DEBUG_BUILD
-        flags.dump = flag("capture_dump");
-#endif
+        flags.dump = opts.debug && flag("capture_dump");
         opts.capture = capture::parseCaptureOptions(flags);
     }
     if (opts.capture.enabled) forceCaptureHeadless(opts);
-#if DEBUG_BUILD
-    opts.diagnostics.enabled = opts.capture.dump;
-#endif
+    if (opts.debug) opts.diagnostics.enabled = opts.capture.dump;
 
     // ============================
     // Bind: particles

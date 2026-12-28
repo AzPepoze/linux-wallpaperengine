@@ -1,6 +1,5 @@
 #include "global_inspector.h"
 
-#if DEBUG_BUILD
 
 #include <algorithm>
 #include <cstdio>
@@ -196,4 +195,3 @@ void GlobalInspector::show(EngineContext& ctx) {
 
 }  // namespace Inspector
 
-#endif  // DEBUG_BUILD

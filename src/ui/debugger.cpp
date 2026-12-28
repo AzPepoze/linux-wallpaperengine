@@ -1,9 +1,5 @@
 #include "debugger.h"
 
-#include "shared/graphics/backend/surface.h"
-
-#if DEBUG_BUILD
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -19,6 +15,7 @@
 #include "shared/core/engine_context.h"
 #include "shared/core/logger.h"
 #include "shared/graphics/backend/sokol/sokol_log_bridge.h"
+#include "shared/graphics/backend/surface.h"
 #include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "sokol_app.h"
 #include "ui/inspector/global_inspector.h"
@@ -434,5 +431,3 @@ void Debugger::draw(EngineContext& ctx) {
     }
     simgui_render();
 }
-
-#endif  // DEBUG_BUILD

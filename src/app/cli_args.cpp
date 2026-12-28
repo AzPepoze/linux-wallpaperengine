@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <string>
 
-#include "shared/core/build_config.h"
+#include "shared/core/debug_mode.h"
 #include "wallpaper/transition/transition_catalog.h"
 
 namespace cli_args {
@@ -115,7 +115,7 @@ constexpr CliOption kTransition[] = {
 
 constexpr CliOption kControl[] = {
     {{"--no-control", nullptr}, nullptr, CliBuild::All, "Do not hand off to or own a control socket", false, "no_control", OptionKind::Flag, ""},
-    {{"--toggle-debug-ui", nullptr}, nullptr, CliBuild::Debug, "Show or hide the debug panel of the running wallpaper on this output", false, "toggle_debug_ui", OptionKind::Flag, ""},
+    {{"--toggle-debug-ui", nullptr}, nullptr, CliBuild::Debug, "Show or hide the debug panel of the running wallpaper on this output", false, "toggle_debug_ui", OptionKind::Flag, "", nullptr, nullptr, false, false, true},
     {{"--pause", nullptr}, nullptr, CliBuild::All, "Pause every running wallpaper, or only the one on -r <output>", false, "pause", OptionKind::Flag, nullptr},
     {{"--resume", nullptr}, nullptr, CliBuild::All, "Continue paused wallpapers", false, "resume", OptionKind::Flag, nullptr},
     kSentinel,
@@ -150,7 +150,8 @@ constexpr CliOption kWeb[] = {
 };
 
 constexpr CliOption kDiagnostics[] = {
-    {{"--sandbox", nullptr}, nullptr, CliBuild::Debug, "Run the debug effect sandbox", false, "sandbox", OptionKind::Flag, ""},
+    {{"--debug", nullptr}, nullptr, CliBuild::All, "Turn on the debug panel and debug options", false, "debug", OptionKind::Flag, ""},
+    {{"--sandbox", nullptr}, nullptr, CliBuild::Debug, "Run the debug effect sandbox", false, "sandbox", OptionKind::Flag, "", nullptr, nullptr, false, false, true},
     {{"--no-ui", nullptr}, nullptr, CliBuild::Debug, "Start without the ImGui UI", false, "no_ui", OptionKind::Flag, ""},
     {{"--disable-effects", nullptr}, "<pattern>", CliBuild::Debug, "Disable effects matching substring (*/all = all)", false, "disable_effects", OptionKind::String, ""},
     {{"--disable-particles", nullptr}, nullptr, CliBuild::Debug, "Disable particles in diagnostics", false, "disable_particles", OptionKind::Flag, ""},
@@ -271,7 +272,7 @@ const CliGroupDef* cliGroups() {
 }
 
 bool visible(const CliOption& option) {
-    return option.build != CliBuild::Debug || DEBUG_BUILD;
+    return option.build != CliBuild::Debug || lwe::debug::enabled();
 }
 
 bool takesValue(const std::string& arg) {
@@ -331,6 +332,18 @@ bool ScanResult::hasSpelling(const char* key, const char* spelling) const {
     const auto it = spellings.find(key);
     if (it == spellings.end()) return false;
     return std::find(it->second.begin(), it->second.end(), spelling) != it->second.end();
+}
+
+std::vector<DebugOnlyUse> debugOnlyUses(const std::vector<std::string>& args) {
+    std::vector<DebugOnlyUse> uses;
+    if (lwe::debug::enabled()) return uses;
+    const ScanResult scanned = scan(args);
+    for (const CliGroupDef& def : kGroups)
+        for (const CliOption* option = def.options; option->names[0]; ++option) {
+            if (option->build != CliBuild::Debug || !option->key || !scanned.has(option->key)) continue;
+            uses.push_back(DebugOnlyUse{scanned.spellings.at(option->key).front(), option->stops_without_debug});
+        }
+    return uses;
 }
 
 ScanResult scan(const std::vector<std::string>& args) {

@@ -91,7 +91,7 @@ Each shot in the list:
 - It writes no `manifest.json`.
 - It does not take the `--capture-*` flags. Mixing them is an error.
 
-## Diagnostics bundle (debug builds)
+## Diagnostics bundle
 
 `--capture-dump` saves a folder for each shot, for example `shot-0001/`. The folder holds:
 
@@ -101,7 +101,7 @@ Each shot in the list:
 - a PNG per render pass, when the wallpaper has effects
 
 > [!NOTE]
-> `--capture-dump` is only in debug builds. See [Build](../dev/build.md).
+> `--capture-dump` needs `--debug`. See [Build](../dev/build.md).
 
 ## How timing works
 

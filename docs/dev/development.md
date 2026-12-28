@@ -113,9 +113,9 @@ Pick a GPU by index or name:
 - **Debug:** extracts to `extracted/<wallpaper-id>/` and keeps the `project.json` next to it.
 - Compiled shaders are cached in `$XDG_CACHE_HOME/linux-wallpaperengine/` (default `~/.cache/linux-wallpaperengine/`).
 
-## Render diagnostics (debug builds)
+## Render diagnostics (needs `--debug`)
 
-To save a diagnostics folder for each shot, use a debug build with `--capture-dump`. See [Capture](../usage/capture.md#diagnostics-bundle-debug-builds).
+To save a diagnostics folder for each shot, use `--debug` with `--capture-dump`. See [Capture](../usage/capture.md#diagnostics-bundle).
 
 ```bash
 ./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
@@ -142,10 +142,13 @@ These options help find problems. Users don't need them; every other option is i
 | `--particle-debug-velocity-scale` | `<f>` | 0.05 | Velocity arrow length |
 | `--particle-debug-max-particles` | `<n>` | 128 | Max particles drawn |
 
-### Debug builds only
+### Debug options
+
+These need `--debug` in every build. Without it, a release build ignores them. `--sandbox` and `--toggle-debug-ui` stop with an error instead.
 
 | Option | Value | Default | What it does |
 | --- | --- | --- | --- |
+| `--debug` | | off | Turn on the debug panel and these options |
 | `--layer-size` | `<WxH>` | — | Small test rectangle, e.g. `320x180` |
 | `--layer-anchor` | `<edges>` | — | Where the small rectangle sits, e.g. `top-left` |
 | `--toggle-debug-ui` | | off | Show or hide the debug panel of the running wallpaper on this output |

@@ -57,8 +57,7 @@ if has_config("layer_shell") then
         set_kind("shared")
         set_group("plugins")
         set_warnings("all", "extra")
-        -- The layer asks for keyboard focus only in debug builds (DEBUG_BUILD), so the plugin must match the main binary.
-        add_rules("lwe.common", "lwe.engine_deps", "lwe.debug_define", "lwe.slang", "lwe.plugin")
+        add_rules("lwe.common", "lwe.engine_deps", "lwe.slang", "lwe.plugin")
         add_syslinks("wayland-client", "vulkan")
         add_defines("LWE_LAYER_SHELL=1")
         if has_config("xkbcommon") then

@@ -116,8 +116,8 @@ There are two modes:
 
 | Mode | Use it for | Command | Program is in |
 | --- | --- | --- | --- |
-| Release | Everyday use. Fastest, smallest, no debug tools | `xmake release` | `bin/release/` |
-| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox | `xmake dev` | `bin/debug/` |
+| Release | Everyday use. Fastest, smallest. The debug window and options are there but off until `--debug` | `xmake release` | `bin/release/` |
+| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox, all on without `--debug` | `xmake dev` | `bin/debug/` |
 
 Both modes compile with Clang:
 
@@ -219,9 +219,9 @@ xmake f --help
 
 ## Debug-only tools
 
-These only work in a debug build.
+These need `--debug`. A release build has them too, but they are off without the flag.
 
-- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Development](development.md#debug-builds-only).
+- **Debug options:** `--sandbox`, `--capture-dump` and the rest are only listed in `--help` with `--debug`. See [Development](development.md#debug-options).
 - **Diagnostics:** `--capture-dump` saves output to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
 - **Effect sandbox:** this builds the debug build and starts the sandbox:
 

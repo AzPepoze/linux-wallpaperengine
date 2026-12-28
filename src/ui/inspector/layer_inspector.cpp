@@ -1,7 +1,5 @@
 #include "layer_inspector.h"
 
-#if DEBUG_BUILD
-
 #include "effect_inspector.h"
 #include "image_inspector.h"
 #include "imgui.h"
@@ -95,5 +93,3 @@ void showLayer(EngineContext& ctx, Layer& layer) {
 }
 
 }  // namespace Inspector
-
-#endif  // DEBUG_BUILD

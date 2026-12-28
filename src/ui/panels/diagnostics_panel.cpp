@@ -1,13 +1,10 @@
-#include "ui/debugger.h"
-
-#if DEBUG_BUILD
-
 #include "imgui.h"
 #include "shared/core/engine_context.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 #include "shared/graphics/backend/performance_profile.h"
 #include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "shared/graphics/shader/shader_backend.h"
+#include "ui/debugger.h"
 #include "ui/widgets/ui_components.h"
 
 namespace {
@@ -144,5 +141,3 @@ void Debugger::drawDiagnosticsTab(EngineContext& ctx) {
         UiComponents::PropertyRow("Output:", "%s", diagnostics.config.output_dir.c_str());
     }
 }
-
-#endif

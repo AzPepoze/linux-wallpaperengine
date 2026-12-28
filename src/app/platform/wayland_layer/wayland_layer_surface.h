@@ -19,6 +19,7 @@ struct LayerSurfaceConfig {
     uint32_t anchor = layer_options::kAnchorAll;
     int width = 0;
     int height = 0;
+    bool keyboard_focus = false;  // debug: the layer takes keyboard focus on demand (F8)
 };
 
 // A wlr-layer-shell surface bound to one wl_output, plus the pointer events delivered to it.

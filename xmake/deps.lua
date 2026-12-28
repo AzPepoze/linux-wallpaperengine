@@ -8,7 +8,7 @@ add_requires("linmath.h 3eef82841046507e16a0f6194a61cee2eadd34b3")
 add_requires("vulkan-headers")
 add_requires("stb")
 add_requires("miniaudio")
-add_requires("imgui", {optional = true})
+add_requires("imgui")
 -- SceneScript (clock/date text) runs on an embedded QuickJS engine.
 add_requires("quickjs")
 

@@ -146,6 +146,7 @@ struct CliOptions {
     WebOptions web;
     DiagnosticOptions diagnostics;
     capture::CaptureOptions capture;  // --capture*, --screenshot
+    bool debug = false;               // the debug panel and options are on (--debug, or always in a debug build)
     bool sandbox = false;
     bool no_ui = false;
 

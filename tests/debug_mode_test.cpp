@@ -12,5 +12,7 @@ int main() {
     } else {
         CHECK(!lwe::debug::enabled());
     }
+    lwe::debug::setEnabled(true);
+    CHECK(lwe::debug::enabled());
     return test::finish("debug mode checks");
 }

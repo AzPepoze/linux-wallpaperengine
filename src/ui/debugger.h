@@ -3,8 +3,6 @@
 
 #include "shared/core/build_config.h"
 
-#if DEBUG_BUILD
-
 struct EngineContext;
 
 using SandboxProjectLoader = bool (*)(const char* scene_path);
@@ -29,7 +27,5 @@ class Debugger {
     static void drawLogsTab();
     static void drawSandbox(EngineContext& ctx);
 };
-
-#endif  // DEBUG_BUILD
 
 #endif  // DEBUGGER_H

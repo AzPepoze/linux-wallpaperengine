@@ -1,7 +1,5 @@
 #include "ui/panels/hierarchy_panel.h"
 
-#if DEBUG_BUILD
-
 #include <algorithm>
 #include <cctype>
 #include <functional>
@@ -340,5 +338,3 @@ void drawPanel(EngineContext& ctx) {
 void HierarchyPanel::draw(EngineContext& ctx) {
     drawPanel(ctx);
 }
-
-#endif  // DEBUG_BUILD

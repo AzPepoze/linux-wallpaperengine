@@ -37,6 +37,8 @@ target("linux-wallpaperengine")
 
     local web_helper_sources =
         "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp|wallpaper/web/web_local_server.cpp"
+    -- The debug UI (src/ui) is in every build; --debug switches it on at run time.
+    add_packages("imgui")
     if is_mode("debug", "asan", "ubsan") then
         add_files(src .. "**.cpp" .. web_helper_sources .. "|shared/graphics/diagnostics/**.cpp" ..
                       "|wallpaper/2d/layers/text/text_raster.cpp" .. plugin_exclude)
@@ -46,9 +48,8 @@ target("linux-wallpaperengine")
         add_files(src .. "shared/graphics/shader/**.cpp", src .. "shared/assets/tex*.cpp", {cxxflags = "-O2"})
         -- Glyph rasterisation runs per character on every text rebuild, which is too slow unoptimised.
         add_files(src .. "wallpaper/2d/layers/text/text_raster.cpp", {cxxflags = "-O2"})
-        add_packages("imgui")
     else
-        add_files(src .. "**.cpp|ui/**.cpp" .. web_helper_sources .. plugin_exclude)
+        add_files(src .. "**.cpp" .. web_helper_sources .. plugin_exclude)
         set_symbols("hidden")
         set_optimize("fastest")
         set_strip("all")

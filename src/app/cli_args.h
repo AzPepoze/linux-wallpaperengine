@@ -45,6 +45,7 @@ struct CliOption {
     std::string (*choices_fn)() = nullptr;  // pipe-separated Enum choices built from code, e.g. the transition catalog
     bool setting = false;                   // belongs on a settings page
     bool live = false;                      // a running wallpaper can take it
+    bool stops_without_debug = false;       // a debug-only row that ends the run when used without --debug
 };
 
 // A help section and the options it owns; options are sentinel-terminated.
@@ -65,6 +66,15 @@ bool visible(const CliOption& option);
 
 // Options that consume the following argument unless written as --name=value.
 bool takesValue(const std::string& arg);
+
+// A debug-only option given while debug is off. Only needs lwe::debug::setEnabled() to be called first.
+struct DebugOnlyUse {
+    std::string spelling;  // as typed, e.g. "--layer-size"
+    bool stops;            // true: the run must end with an error
+};
+
+// Debug-only options used in args; empty while lwe::debug::enabled() is true.
+std::vector<DebugOnlyUse> debugOnlyUses(const std::vector<std::string>& args);
 
 // Result of one pass over argv against the option table.
 struct ScanResult {

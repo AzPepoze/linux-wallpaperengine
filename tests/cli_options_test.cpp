@@ -10,6 +10,7 @@
 
 #include "shared/core/build_config.h"
 #include "shared/core/config_candidates.h"
+#include "shared/core/debug_mode.h"
 #include "test_util.h"
 
 namespace {
@@ -204,6 +205,22 @@ int main() {
         CHECK(parse({"app", "-q", "/wp"}).info.log_level == LOG_LEVEL_ERROR);
         CHECK(parse({"app", "--log-level", "loud", "/wp"}).info.log_level ==
               (DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO));
+    }
+
+    // --debug turns the debug options on; without it a release build ignores them and keeps the wallpaper path.
+    {
+        CHECK(parse({"app", "/wp"}).debug == (DEBUG_BUILD != 0));
+        CHECK(parse({"app", "--debug", "/wp"}).debug);
+        const CliOptions opts = parse({"app", "--layer-size", "320x180", "--disable-effects", "bloom", "/wp"});
+        CHECK(opts.wallpaper.path == "/wp");
+        CHECK(opts.display.layer_size == (DEBUG_BUILD ? "320x180" : ""));
+        CHECK(opts.diagnostics.disable_effects == (DEBUG_BUILD ? "bloom" : ""));
+    }
+    {
+        const CliOptions opts = parse({"app", "--debug", "--layer-size", "320x180", "--disable-particles", "/wp"});
+        CHECK(opts.display.layer_size == "320x180");
+        CHECK(opts.diagnostics.disable_particles);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
 #if DEBUG_BUILD

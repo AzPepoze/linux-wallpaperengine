@@ -1,8 +1,6 @@
 #include "shared/core/build_config.h"
 
-#if !DEBUG_BUILD
 #define SOKOL_NO_ENTRY
-#endif
 
 // Keeps the app's debug build independent of Sokol's optional validation layer.
 #if DEBUG_BUILD && !defined(NDEBUG)
@@ -24,7 +22,6 @@
 #undef LWE_RESTORE_NDEBUG
 #endif
 
-#if DEBUG_BUILD
 #define SOKOL_IMGUI_IMPL
 
 #include "imgui.h"
@@ -34,7 +31,6 @@
 #define CmdListsCount CmdLists.Size
 #include "util/sokol_imgui.h"
 #undef CmdListsCount
-#endif
 
 #include "sokol_log.h"
 #include "sokol_time.h"
@@ -44,14 +40,10 @@
 #undef SOKOL_APP_IMPL
 #undef SOKOL_LOG_IMPL
 #undef SOKOL_ARGS_IMPL
-#if DEBUG_BUILD
 #undef SOKOL_IMGUI_IMPL
-#endif
 #undef SOKOL_GLUE_IMPL
 #undef SOKOL_TIME_IMPL
-#if !DEBUG_BUILD
 #undef SOKOL_NO_ENTRY
-#endif
 
 // Order matters: sokol_bgra_blit.inl calls blitImportedSurface(), which sokol_zero_copy_blit.inl defines.
 // clang-format off
