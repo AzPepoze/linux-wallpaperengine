@@ -6,9 +6,9 @@
 # included); copied elsewhere it clones the repository instead.
 
 pkgname=linux-wallpaper-engine
-pkgver=0.3.0
+pkgver=0.3.1
 pkgrel=1
-pkgdesc="Plays Wallpaper Engine projects on Linux (beta)"
+pkgdesc="Plays Wallpaper Engine projects on Linux"
 arch=('x86_64')
 url="https://github.com/AzPepoze/linux-wallpaperengine"
 license=('GPL-3.0-only')

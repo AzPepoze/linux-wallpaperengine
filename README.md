@@ -2,8 +2,6 @@
 
 Shows animated wallpapers from Wallpaper Engine on Linux.
 
-> **Beta.** Expect rough edges. Please report problems in the issues.
-
 > [!TIP]
 > For a GUI, consider using [linux-wallpaperengine-gui](https://github.com/AzPepoze/linux-wallpaperengine-gui). It is my GUI for this project.
 
@@ -31,7 +29,6 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 | Wallpaper project | A folder with a `project.json` file, or a `.pkg` file, from Wallpaper Engine |
 | Desktop background | The picture behind your windows |
 | Wayland, X11 | The two main display systems on Linux |
-| Optional feature | A part you can leave out. If you leave it out, only that feature is off |
 | Pointer | Your mouse position |
 
 To check which display system you use, run:
@@ -41,6 +38,37 @@ echo $XDG_SESSION_TYPE
 ```
 
 It prints `wayland` or `x11`.
+
+## Check your desktop
+
+Find your desktop in this table to see if it needs an extra step:
+
+| Desktop | Status | What you need to do |
+| --- | --- | --- |
+| Hyprland | Works, tested | Nothing |
+| GNOME 48-51 | Works with an extension | Follow the [GNOME guide](docs/desktops/gnome.md) |
+| KDE Plasma (Wayland), Sway, niri, COSMIC, Wayfire, labwc | Should work, not tested yet | Nothing |
+| Openbox, Fluxbox, IceWM | Should work, not tested yet | Nothing |
+| i3, bspwm, Awesome, herbstluftwm | May work, not tested yet | Add a rule, see [Platforms](docs/desktops/platforms.md#tier-2-works-with-a-user-rule-or-a-caveat) |
+| KDE Plasma (X11), Xfce, Cinnamon, MATE | May work, not tested yet | The wallpaper can cover your desktop icons, see [Platforms](docs/desktops/platforms.md#tier-2-works-with-a-user-rule-or-a-caveat) |
+
+For every other desktop, see [Platforms](docs/desktops/platforms.md).
+
+> [!NOTE]
+> Tested it on a desktop marked "not tested yet"? Please [create an issue](https://github.com/AzPepoze/linux-wallpaperengine/issues/new/choose), even if it works fine, so this table can be updated. If you find a problem on any desktop, please create one too.
+
+## Check the libraries you need
+
+Some features need extra libraries. Your install may already bring them, so check only the features you use:
+
+| Feature | Libraries it needs |
+| --- | --- |
+| Desktop background on Wayland | libwayland-client, libxkbcommon |
+| Desktop background on X11 | libXrandr |
+| Current song (title, artist, album) in wallpapers | libsystemd |
+| Web wallpapers (projects that show a web page) | Qt6 WebEngine |
+
+If a feature does not work, install its libraries with your distro's package manager. The package names can differ a little between distros.
 
 ## Install
 
@@ -126,6 +154,8 @@ To build the latest code from `main` instead of the release, add `--git`. The sc
 curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main/install/install.sh | bash -s -- --git
 ```
 
+To build it by hand and pick the build options yourself, follow [Build](docs/dev/build.md).
+
 </details>
 
 ### After installing
@@ -136,7 +166,7 @@ curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main
    linux-wallpaperengine --version
    ```
 
-   It prints the version, for example `0.3.0`.
+   It prints the version, for example `0.3.1`.
 
 2. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 
@@ -144,42 +174,54 @@ curl -fsSL https://raw.githubusercontent.com/AzPepoze/linux-wallpaperengine/main
    linux-wallpaperengine "/path/to/wallpaper"
    ```
 
-3. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
+<details>
+<summary><h3>GNOME setup</h3></summary>
+
+Turn on the GNOME Shell extension, a small add-on that shows the wallpaper behind your windows. You need GNOME 48-51 and the folder of a wallpaper project.
+
+1. **Install the extension**
+
+   ```bash
+   linux-wallpaperengine --install-gnome-support
+   ```
+
+   It prints `Log out and log back in`.
+
+2. **Log out and log back in**
+
+   GNOME loads new extensions only when you log in.
+
+3. **Test that it works**
+
+   1. Find the name of your screen:
+
+      ```bash
+      linux-wallpaperengine --list-outputs
+      ```
+
+   2. Show the wallpaper on it. Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen:
+
+      ```bash
+      linux-wallpaperengine /path/to/wallpaper -r <display-name>
+      ```
+
+   The wallpaper appears behind your windows. Press Ctrl+C in the terminal to stop the test.
+
+If it does not show, see the [GNOME guide](docs/desktops/gnome.md).
+
+### [➜ It works? Start using it](docs/usage/usage.md)
+
+</details>
 
 ## Usage
 
-Show a wallpaper as the desktop background on the screen `DP-4`:
+### [➜ Use the GUI](https://github.com/AzPepoze/linux-wallpaperengine-gui)
 
-```bash
-linux-wallpaperengine /path/to/wallpaper -r DP-4
-```
+Pick and apply wallpapers in a window.
 
-Replace `/path/to/wallpaper` with your wallpaper project, and `DP-4` with the name of your screen. To list the screen names:
+### [➜ Use the command line](docs/usage/usage.md)
 
-```bash
-linux-wallpaperengine --list-outputs
-```
-
-Stop the wallpaper with Ctrl+C in the terminal.
-
-> [!TIP]
-> For a window instead of the background, mute, settings, switching wallpapers, the mouse and every option, read [Usage](docs/usage/usage.md).
-
-## Optional features
-
-Each feature below needs its own libraries. Install only the ones you want.
-
-| Feature | What it adds | Libraries it needs |
-| --- | --- | --- |
-| `wayland` | Desktop background on Wayland | libwayland-client, libxkbcommon |
-| `x11` | Desktop window on X11 | libXrandr |
-| `mpris` | Lets wallpapers read the current song (title, artist, album) from music players | libsystemd |
-| Web | Web wallpapers (projects that show a web page) | Qt6 WebEngine |
-| GNOME Shell extension | Desktop background on GNOME | None; needs GNOME 48-51 and XWayland (see [GNOME](docs/desktops/gnome.md)) |
-
-## Notes
-
-- Only Arch Linux has been tested.
+Every command and option.
 
 ## Credits
 

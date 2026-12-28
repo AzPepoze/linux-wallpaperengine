@@ -1,90 +1,52 @@
 # GNOME
 
-Back to the [README](../../README.md).
-
-This guide shows a wallpaper as the desktop background on GNOME. For other desktops, see [Platforms](platforms.md).
-
-## Why an extension is needed
-
-Mutter is the GNOME compositor. It has no layer-shell support, and upstream has decided that shell extensions are the way to add a background like this.
-
-So this project ships a small GNOME Shell extension. The packages install it to `<prefix>/share/linux-wallpaperengine/compositors/gnome/`. The extension finds this program's fullscreen window and clones it into the background, behind your windows and below the desktop icons.
-
-## Requirements
+Show a wallpaper behind your windows on GNOME. A small add-on for GNOME, called a GNOME Shell extension, puts it there. You need:
 
 - GNOME 48, 49, 50 or 51
-- XWayland enabled on a Wayland session. It is enabled by default. In this version the engine window is an X11 / XWayland client, so a Wayland session needs XWayland to show it
-- The program itself, installed. See [Install](../install/install.md)
+- XWayland, which GNOME turns on by default
+- The program, installed (see [Install](../install/install.md))
+- The folder of a wallpaper project
 
-## Step 1: Install the extension
+For other desktops, see [Platforms](platforms.md). Back to the [README](../../README.md).
 
-The program does this by itself.
-
-1. Run the program once on a wallpaper:
+1. **Install the extension**
 
    ```bash
-   linux-wallpaperengine /path/to/wallpaper
+   linux-wallpaperengine --install-gnome-support
    ```
 
-   On GNOME it copies the extension to `~/.local/share/gnome-shell/extensions/lwe-gnome@azpepoze` and turns it on. It prints:
+   It prints `Log out and log back in`.
 
-   ```
-   [GNOME] Installed the GNOME Shell extension (version 1). Log out and log back in, then run linux-wallpaperengine again.
-   ```
+2. **Log out and log back in**
 
-2. Log out and log back in. GNOME Shell loads new extensions only at login.
+   GNOME loads new extensions only when you log in.
 
-After an update of the program, it checks the extension again. If the new version has a newer extension, it updates it and prints `Updated the GNOME Shell extension`. Log out and log back in again.
+3. **Test that it works**
 
-If the program does not detect GNOME (for example, a custom session), force the install with `--install-gnome-support`, then log out and log back in:
+   1. Find the name of your screen:
 
-```bash
-linux-wallpaperengine /path/to/wallpaper --install-gnome-support
-```
+      ```bash
+      linux-wallpaperengine --list-outputs
+      ```
 
-## Step 2: Run it
+   2. Show the wallpaper on it:
 
-On GNOME, the program detects the GNOME session and uses the extension window by itself:
+      ```bash
+      linux-wallpaperengine /path/to/wallpaper -r <display-name>
+      ```
 
-```bash
-linux-wallpaperengine /path/to/wallpaper -r <output>
-```
+   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen. The wallpaper appears behind your windows. Press Ctrl+C in the terminal to stop the test.
 
-Replace `<output>` with your screen name, and `/path/to/wallpaper` with the folder of the wallpaper project.
+## [➜ It works? Start using it](../usage/usage.md)
 
-To list the screen names:
+Mute the sound, change wallpaper settings, switch wallpapers, and more.
 
-```bash
-linux-wallpaperengine --list-outputs
-```
+## Common problems
 
-To force this backend, use `--backend gnome`:
+<details>
+<summary><h3>The wallpaper does not show</h3></summary>
 
-```bash
-linux-wallpaperengine /path/to/wallpaper -r <output> --backend gnome
-```
-
-Or set it in `config.json`:
-
-```json
-{
-  "backend": "gnome"
-}
-```
-
-See [Usage](../usage/usage.md) for all backends.
-
-## Turn it off
-
-If the extension causes problems, turn it off:
-
-```bash
-gnome-extensions disable lwe-gnome@azpepoze
-```
-
-## Troubleshooting
-
-1. Is the extension on? Check it:
+1. **Check that the extension is on**
 
    ```bash
    gnome-extensions show lwe-gnome@azpepoze
@@ -96,30 +58,94 @@ gnome-extensions disable lwe-gnome@azpepoze
    gnome-extensions enable lwe-gnome@azpepoze
    ```
 
-2. Is this a GNOME session? Check it:
+2. **Read the log**
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper -r <display-name> --log-level debug
+   ```
+
+   Look for lines with `[GNOME]`. If there is no line that says `using GNOME extension window`, the program did not use the extension. See "GNOME is not detected" below.
+
+</details>
+
+<details>
+<summary><h3>GNOME is not detected</h3></summary>
+
+1. **Check your session**
 
    ```bash
    echo $XDG_CURRENT_DESKTOP
    ```
 
-   It should print `GNOME` (names like `Ubuntu:GNOME` also count).
+   It should print `GNOME`. Names like `Ubuntu:GNOME` also count.
 
-3. Does the log have a `[GNOME]` line? That line says the GNOME backend was picked. Without it, the program did not use this backend.
+2. **Use the extension anyway**
 
-4. Still stuck? Run again with debug logs and read the `[GNOME]` lines:
+   If it prints something else, for example in a custom session, add `--backend gnome`:
 
    ```bash
-   linux-wallpaperengine /path/to/wallpaper -r <output> --log-level debug
+   linux-wallpaperengine /path/to/wallpaper -r <display-name> --backend gnome
    ```
 
-## Limits
+   Or set it once in `config.json`:
 
-- The fullscreen window lands on the primary (main) output. The output name from `-r` is carried in the window title, ready for future multi-monitor work.
-- One wallpaper process per output, as on other desktops. Multi-monitor in one process is not supported.
-- This path is unverified in CI. The test system has no GNOME Shell, so a real GNOME session has not been tested there.
+   ```json
+   {
+     "backend": "gnome"
+   }
+   ```
+
+</details>
+
+## More about it
+
+<details>
+<summary><h3>Turn the extension off</h3></summary>
+
+```bash
+gnome-extensions disable lwe-gnome@azpepoze
+```
+
+</details>
+
+<details>
+<summary><h3>Update the extension</h3></summary>
+
+You don't need to do anything. When you show a wallpaper on GNOME, the program installs the extension if it is missing, and updates it if the program has a newer one.
+
+After an update it prints `Updated the GNOME Shell extension`. Log out and log back in to use the new one.
+
+</details>
+
+<details>
+<summary><h3>Why GNOME needs an extension</h3></summary>
+
+Mutter is the part of GNOME that draws your windows. It has no layer-shell, the feature other desktops use to put a wallpaper behind windows. The GNOME developers chose extensions as the way to do this.
+
+The program opens a fullscreen window. The extension finds that window and copies it into the background, behind your windows and below the desktop icons. In this version the window is an X11 window, so a Wayland session needs XWayland to show it.
+
+| Files | Where |
+| --- | --- |
+| The copy that comes with the program | `<prefix>/share/linux-wallpaperengine/compositors/gnome/` |
+| Your installed copy | `~/.local/share/gnome-shell/extensions/lwe-gnome@azpepoze` |
+
+`<prefix>` is the folder the program was installed into, for example `/usr`.
+
+</details>
+
+<details>
+<summary><h3>Limits</h3></summary>
+
+- The wallpaper shows on your main screen, even if you give another name with `-r`.
+- One running program shows one wallpaper. It can't cover several screens by itself.
+- The automatic tests have no GNOME, so they do not cover a real GNOME session.
+
+</details>
 
 ## More
 
-- [Platforms](platforms.md): every compositor and window manager, by tier
-- [Features](../dev/features.md): what works, per feature
-- [Usage](../usage/usage.md): `--backend` and the other options
+| I want to... | Read |
+| --- | --- |
+| See every desktop | [Platforms](platforms.md) |
+| See what works, per feature | [Features](../dev/features.md) |
+| See every option | [Usage](../usage/usage.md) |

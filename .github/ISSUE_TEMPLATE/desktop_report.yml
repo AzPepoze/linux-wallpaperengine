@@ -1,0 +1,48 @@
+name: Desktop report
+description: Tell us whether the desktop background works on your desktop
+title: "[Desktop] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. Reports that it works fine are welcome too.
+        Remove personal data (home paths, usernames, tokens) from anything you paste.
+
+  - type: input
+    attributes:
+      label: Desktop and version
+      description: "Example: `KDE Plasma 6.5`"
+    validations:
+      required: true
+
+  - type: dropdown
+    attributes:
+      label: Display system
+      description: "`echo $XDG_SESSION_TYPE` prints it."
+      options:
+        - Wayland
+        - X11
+    validations:
+      required: true
+
+  - type: dropdown
+    attributes:
+      label: Does the desktop background work?
+      options:
+        - Works fine
+        - Works with problems
+        - Does not work
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Problems or extra steps
+      description: What went wrong, or what you had to set up. Leave empty if it just works.
+
+  - type: input
+    attributes:
+      label: Version and distro
+      description: "Output of `linux-wallpaperengine --version`, and your distro. Example: `0.3.1 (azpepoze), Arch Linux`"
+    validations:
+      required: true

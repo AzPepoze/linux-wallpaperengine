@@ -19,6 +19,7 @@ Upstream: [Almamu/linux-wallpaperengine](https://github.com/Almamu/linux-wallpap
 | `--clamping <mode>` | No |
 | `--assets-dir <path>` | Yes |
 | `--screenshot <file>` | Yes (see [Capture](capture.md)) |
+| `--dump-structure` | No |
 | `--list-properties` | Yes |
 | `--set-property name=value` | Yes |
 | `--disable-mouse` | Yes |

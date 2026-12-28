@@ -57,7 +57,7 @@ int main() {
     ensureGnomeExtension(false);
     CHECK(!fs::exists(target));
 
-    ensureGnomeExtension(true);
+    CHECK(ensureGnomeExtension(true));
     CHECK(fs::exists(target / "metadata.json"));
     CHECK(readFile(target / "extension.js") == "bundled 2");
 
@@ -80,6 +80,43 @@ int main() {
     writeFile(target / "extension.js", "old");
     ensureGnomeExtension(false);
     CHECK(readFile(target / "extension.js") == "bundled 2");
+
+    // A stand-in for gsettings that keeps each key in its own file.
+    const fs::path command = base / "stub-bin" / "gsettings";
+    const fs::path settings = base / "settings";
+    const fs::path enabled = settings / "enabled-extensions";
+    const fs::path disabled = settings / "disabled-extensions";
+    writeFile(command, "#!/bin/sh\ncd '" + settings.string() +
+                           "' || exit 1\n[ -f \"$3\" ] || exit 1\n"
+                           "if [ \"$1\" = get ]; then read -r list < \"$3\"; echo \"$list\"; else echo \"$4\" > \"$3\"; fi\n");
+    fs::permissions(command, fs::perms::owner_all);
+    setenv("PATH", command.parent_path().c_str(), 1);
+
+    writeFile(enabled, "@as []\n");
+    writeFile(disabled, "['lwe-gnome@azpepoze']\n");
+    CHECK(ensureGnomeExtension(true));
+    CHECK(readFile(enabled) == "@as ['lwe-gnome@azpepoze']\n");
+    CHECK(readFile(disabled) == "[]\n");
+
+    writeFile(enabled, "['dock@one', 'tray@two']\n");
+    writeFile(disabled, "['a@b', 'lwe-gnome@azpepoze', 'c@d']\n");
+    ensureGnomeExtension(true);
+    ensureGnomeExtension(true);
+    CHECK(readFile(enabled) == "['dock@one', 'tray@two', 'lwe-gnome@azpepoze']\n");
+    CHECK(readFile(disabled) == "['a@b', 'c@d']\n");
+
+    writeFile(enabled, "['dock@one']\n");
+    writeFile(disabled, "['a@b', 'lwe-gnome@azpepoze']\n");
+    ensureGnomeExtension(true);
+    CHECK(readFile(disabled) == "['a@b']\n");
+
+    writeFile(enabled, "['dock@one']\n");
+    fs::remove(disabled);
+    ensureGnomeExtension(true);
+    CHECK(readFile(enabled) == "['dock@one']\n");
+
+    fs::remove_all(bundled);
+    CHECK(!ensureGnomeExtension(true));
 
     fs::remove_all(base);
     return test::finish("gnome extension");
