@@ -57,6 +57,19 @@ For every other desktop, see [Platforms](docs/desktops/platforms.md).
 > [!NOTE]
 > If you find a problem on any desktop, please [create an issue](https://github.com/AzPepoze/linux-wallpaperengine/issues/new/choose).
 
+## Check the libraries you need
+
+Some features need extra libraries. Your install may already bring them, so check only the features you use:
+
+| Feature | Libraries it needs |
+| --- | --- |
+| Desktop background on Wayland | libwayland-client, libxkbcommon |
+| Desktop background on X11 | libXrandr |
+| Current song (title, artist, album) in wallpapers | libsystemd |
+| Web wallpapers (projects that show a web page) | Qt6 WebEngine |
+
+If a feature does not work, install its libraries with your distro's package manager. The package names can differ a little between distros.
+
 ## Install
 
 > [!TIP]
@@ -162,33 +175,6 @@ To build it by hand and pick the build options yourself, follow [Build](docs/dev
    ```
 
 3. On GNOME only: the first run installs a small GNOME Shell extension that shows the wallpaper behind your windows. When the program prints `Log out and log back in`, do that, then run the program again. It does the same after an update changes the extension. See [GNOME](docs/desktops/gnome.md).
-
-## Check the libraries you need
-
-Some features need extra libraries. Most installs bring them for you, so check this table only for the features you use:
-
-| Feature | Libraries | When you need to install them yourself |
-| --- | --- | --- |
-| Desktop background on Wayland | libwayland-client, libxkbcommon | Arch release package, `.AppImage`, `.tar.gz` |
-| Desktop background on X11 | libXrandr | Arch release package, `.AppImage`, `.tar.gz` |
-| Current song (title, artist, album) in wallpapers | libsystemd | `.AppImage`, `.tar.gz` |
-| Web wallpapers (projects that show a web page) | Qt6 WebEngine | Every install on Arch, `.AppImage`, `.tar.gz` |
-
-The Arch release package is the `.pkg.tar.zst` file. On openSUSE, the install script installs these libraries for the `.tar.gz`.
-
-On Arch, install the desktop background libraries with:
-
-```bash
-sudo pacman -S --needed wayland libxkbcommon libxrandr
-```
-
-And for web wallpapers:
-
-```bash
-sudo pacman -S --needed qt6-webengine
-```
-
-`--needed` skips the ones you already have.
 
 ## Usage
 
