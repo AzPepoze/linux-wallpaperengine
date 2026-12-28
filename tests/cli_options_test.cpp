@@ -41,9 +41,28 @@ int main() {
     fputs(
         "{\"scaling_mode\":\"fill\",\"parallax_smoothing\":0.25,\"parallax_scale\":40.0,"
         "\"transition\":\"crt\",\"web_transport\":\"snapshot\",\"effect_resolution\":\"native\","
-        "\"screen_root\":\"DP-9\",\"fps_limit\":60,\"volume\":40,\"layer\":\"bottom\"}",
+        "\"screen_root\":\"DP-9\",\"fps_limit\":60,\"volume\":40,\"layer\":\"bottom\","
+        "\"pause\":true,\"resume\":true}",
         config);
     fclose(config);
+
+    // Runtime commands come from the command line only; config.json never triggers them or sets their output.
+    {
+        const CliOptions opts = parse({"app", "/wp"});
+        CHECK(!opts.control.pause && !opts.control.resume);
+        CHECK(opts.control.target_output.empty());
+        CHECK(opts.display.screen_root == "DP-9");
+    }
+    {
+        const CliOptions opts = parse({"app", "--pause", "-r", "DP-2"});
+        CHECK(opts.control.pause && !opts.control.resume);
+        CHECK(opts.control.target_output == "DP-2");
+    }
+    {
+        const CliOptions opts = parse({"app", "--resume"});
+        CHECK(!opts.control.pause && opts.control.resume);
+        CHECK(opts.control.target_output.empty());
+    }
 
     // config.json fills in when the CLI flag is absent.
     {

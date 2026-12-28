@@ -107,6 +107,8 @@ Effects use the original transition shaders from your Wallpaper Engine install. 
 
 To start a second, separate wallpaper instead, add `--no-control`.
 
+To freeze the running wallpapers, run `linux-wallpaperengine --pause`; run `linux-wallpaperengine --resume` to continue. Add `-r <output>` to change one output only. These two flags only work on the command line: a `config.json` key never pauses a wallpaper.
+
 </details>
 
 <details>
@@ -222,6 +224,8 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `--transition-duration <ms>` | 1000 | Length of the switch, in milliseconds |
 | `--transition-mode <mode>` | `freeze` | Whether the old wallpaper stops (`freeze`) or keeps playing (`continue`) during the switch |
 | `--list-transitions` | | Print the effect names, then exit |
+| `--pause` | | Freeze every running wallpaper, or only the one on `-r <output>`; picture, sound and decoding stop |
+| `--resume` | | Continue paused wallpapers from the same moment |
 | `--no-control` | off | Start a separate wallpaper instead of handing off to the running one |
 
 ### Wallpaper files

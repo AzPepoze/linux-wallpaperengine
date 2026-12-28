@@ -36,6 +36,7 @@
 #include "wallpaper/transition/transition_audio.h"
 #include "wallpaper/user_properties.h"
 #include "wallpaper/video/video_wallpaper.h"
+#include "wallpaper/web/web_wallpaper.h"
 #include "wallpaper/wallpaper_loader.h"
 
 namespace {
@@ -671,6 +672,8 @@ void WallpaperManager::pause() {
 }
 
 void WallpaperManager::resume() {
+    // A user pause outlives window suspend and minimize.
+    if (paused_) return;
     if (active_instance_ && active_instance_->wallpaper) active_instance_->wallpaper->resume();
 }
 
@@ -701,7 +704,9 @@ void WallpaperManager::pollControl(EngineContext& ctx) {
     if (!control_) return;
     std::vector<SwitchRequest> requests;
     control_->poll(requests);
+    if (paused_ && !requests.empty()) requestRedraw();
     for (SwitchRequest& request : requests) {
+        if (request.has_paused) setPaused(request.paused);
         if (request.toggle_debug_ui) {
             ctx.debug.show_ui = !ctx.debug.show_ui;
             continue;
@@ -761,6 +766,52 @@ void WallpaperManager::applyLiveSettings(EngineContext& ctx, const SwitchRequest
         ctx.disable_parallax = request.disable_parallax;
         if (dynamic_cast<Scene2DWallpaper*>(getActiveWallpaper())) applyParallaxScene(ctx, ctx.scene.general);
     }
+}
+
+void WallpaperManager::setPaused(bool paused) {
+    if (paused == paused_) return;
+    paused_ = paused;
+    // Audio stops at once, also while a new wallpaper is still loading.
+    AudioEngine::instance().setPaused(paused);
+    redraw_due_ = true;
+    if (paused) return;
+    resume_frame_ = true;
+    frozen_applied_ = false;
+    resume();
+}
+
+void WallpaperManager::freezeIfSettled() {
+    if (!paused_) return;
+    // Work in progress keeps the new wallpaper running; it is paused once, when the work settles.
+    if (hasPendingWork()) {
+        frozen_applied_ = false;
+        return;
+    }
+    if (frozen_applied_) return;
+    frozen_applied_ = true;
+    pause();
+}
+
+bool WallpaperManager::hasPendingWork() const {
+    if (hasPendingSwitch() || load_job_ || outgoing_instance_ || !retired_jobs_.empty() || isTransitioning())
+        return true;
+    const auto* web = dynamic_cast<const WebWallpaper*>(getActiveWallpaper());
+    return web && !web->firstFrameSeen();
+}
+
+// Returns the flag and clears it, so each frame consumes it once.
+static bool takeFlag(bool& flag) {
+    const bool value = flag;
+    flag = false;
+    return value;
+}
+
+bool WallpaperManager::takeRedraw() {
+    return takeFlag(redraw_due_);
+}
+
+bool WallpaperManager::takeResumeFrame() {
+    return takeFlag(resume_frame_);
 }
 
 bool WallpaperManager::takePendingSwitch(SwitchRequest& out) {

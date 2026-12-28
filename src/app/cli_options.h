@@ -103,6 +103,9 @@ struct ParallaxOptions {
 struct ControlOptions {
     bool no_control = false;
     bool toggle_debug_ui = false;
+    bool pause = false;
+    bool resume = false;
+    std::string target_output;  // -r from the command line only; empty reaches every wallpaper
 };
 
 struct AudioOptions {

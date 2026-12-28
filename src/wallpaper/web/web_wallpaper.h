@@ -24,6 +24,10 @@ class WebWallpaper : public Scene2DWallpaper {
     void update(float dt, EngineContext& ctx) override;
     void handleInput(const sapp_event* event, EngineContext& ctx) override;
     void clear() override;
+    // False until the page has painted its first frame.
+    bool firstFrameSeen() const {
+        return first_frame_seen_;
+    }
 
    private:
     void pollChild();

@@ -48,6 +48,9 @@ void computeBands(const float* samples, uint32_t sample_rate, float* out_bands);
 // Advance one channel's bands by `dt` seconds (1/60 s when dt <= 0): `band_power` is the averaged
 // power of each band and `smoothed` the displayed level, both kept between frames.
 void smoothBands(const float* peaks, float dt, float* band_power, float* smoothed);
+// Fills one device buffer from the engine, or with silence while paused (sounds keep their position).
+void readPlayback(ma_engine* engine, const std::atomic<bool>& paused, void* output, ma_uint32 frame_count,
+                  ma_format format, ma_uint32 channels);
 }  // namespace audio_engine_internal
 
 using audio_engine_internal::kBandCount;
@@ -133,6 +136,7 @@ struct AudioEngine::Impl {
     uint64_t playback_seen = 0;
     uint32_t playback_stalls = 0;
     std::atomic<uint64_t> playback_callbacks{0};
+    std::atomic<bool> paused{false};
 
     ma_device capture_device = {};
     std::atomic<bool> capture_ok{false};

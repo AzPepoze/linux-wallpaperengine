@@ -231,6 +231,11 @@ add_test("control_socket_tests", {"tests/control_socket_test.cpp", "src/app/cont
                                   "src/app/control/control_endpoint.cpp",
                                   "src/wallpaper/transition/transition_catalog.cpp"}, {"cjson"})
 
+add_test("control_command_tests", {"tests/control_command_test.cpp", "src/app/control/control_command.cpp",
+                                  "src/app/control/control_client.cpp", "src/app/control/control_protocol.cpp",
+                                  "src/app/control/control_endpoint.cpp", "src/shared/core/logger.cpp",
+                                  "src/wallpaper/transition/transition_catalog.cpp"}, {"cjson"})
+
 add_test("transition_cli_tests", {"tests/transition_cli_test.cpp",
                                   "src/wallpaper/transition/transition_catalog.cpp"})
 

@@ -116,6 +116,8 @@ constexpr CliOption kTransition[] = {
 constexpr CliOption kControl[] = {
     {{"--no-control", nullptr}, nullptr, CliBuild::All, "Do not hand off to or own a control socket", false, "no_control", OptionKind::Flag, ""},
     {{"--toggle-debug-ui", nullptr}, nullptr, CliBuild::Debug, "Show or hide the debug panel of the running wallpaper on this output", false, "toggle_debug_ui", OptionKind::Flag, ""},
+    {{"--pause", nullptr}, nullptr, CliBuild::All, "Pause every running wallpaper, or only the one on -r <output>", false, "pause", OptionKind::Flag, nullptr},
+    {{"--resume", nullptr}, nullptr, CliBuild::All, "Continue paused wallpapers", false, "resume", OptionKind::Flag, nullptr},
     kSentinel,
 };
 

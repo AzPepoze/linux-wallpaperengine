@@ -59,6 +59,9 @@ class AudioEngine {
     void setVolume(SoundHandle handle, float volume);
     void setMasterVolume(float volume);
     float masterVolume() const;
+    // Silences all playback without advancing any sound, so each one resumes from the same position.
+    void setPaused(bool paused);
+    bool paused() const;
 
     // Streaming PCM pushed from a decoder. Samples are interleaved float32 at the stream's rate.
     StreamHandle createStream(uint32_t sample_rate, uint32_t channels, GroupId group = kDefaultGroup);

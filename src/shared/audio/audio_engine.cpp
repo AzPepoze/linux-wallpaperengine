@@ -328,3 +328,11 @@ void AudioEngine::setMasterVolume(float volume) {
 float AudioEngine::masterVolume() const {
     return impl->master_volume;
 }
+
+void AudioEngine::setPaused(bool paused) {
+    impl->paused.store(paused, std::memory_order_relaxed);
+}
+
+bool AudioEngine::paused() const {
+    return impl->paused.load(std::memory_order_relaxed);
+}

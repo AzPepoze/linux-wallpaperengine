@@ -91,6 +91,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
 - [x] Type-agnostic: scene, video and web wallpapers all switch through the same compositor, and scene 3D model objects are included
 - [-] Single-instance control
   - Works: launching with a wallpaper for a display that already runs an instance hands the switch over a Unix socket in `$XDG_RUNTIME_DIR/linux-wallpaperengine/` and exits; `--no-control` opts out
+  - Works: `--pause` and `--resume` (optionally with `-r <output>`) send a control request to the running wallpapers and exit; the frame loop skips frames while paused, and audio stays silent with each sound at its position. Command line only, never from `config.json`. Exit 1 when nothing runs or every instance rejects the request
   - Missing: no explicit switch command separate from launching with a path, and no per-output targeting when a path is not the first argument
 - [-] Bricks (#16) and glass shatter (#23)
   - Works: geometry generated on the CPU (falling brick quads, a tessellated shard plane) since this renderer has no geometry-shader stage

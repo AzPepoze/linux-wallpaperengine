@@ -414,6 +414,9 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     opts.control.no_control = flag("no_control");
     opts.control.toggle_debug_ui = flag("toggle_debug_ui");
+    opts.control.pause = flag("pause");
+    opts.control.resume = flag("resume");
+    opts.control.target_output = flag("screen_root") ? text("screen_root") : std::string();
 
     // ============================
     // Bind: audio

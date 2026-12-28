@@ -15,6 +15,7 @@
 #include "app/cli_json.h"
 #include "app/cli_options.h"
 #include "app/control/control_client.h"
+#include "app/control/control_command.h"
 #include "app/control/control_endpoint.h"
 #include "app/control/control_server.h"
 #include "app/frame_limiter.h"
@@ -460,6 +461,16 @@ static int listProperties() {
     return EXIT_SUCCESS;
 }
 
+static control_command::Options controlCommandOptions() {
+    control_command::Options options;
+    options.pause = cli.control.pause;
+    options.resume = cli.control.resume;
+    options.toggle_debug_ui = cli.control.toggle_debug_ui;
+    options.screen_root = cli.control.target_output;
+    options.has_wallpaper = !cli.wallpaper.path.empty();
+    return options;
+}
+
 // These flags print their result on stdout, so logs are limited to errors while they run.
 static bool printsInfoOnly() {
     return cli.info.version || cli.info.help_json || cli.transition.list_transitions || cli.display.list_outputs ||
@@ -495,6 +506,8 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
         cli_args::printHelp(stdout);
         exit(EXIT_SUCCESS);
     }
+    const control_command::Options control_options = controlCommandOptions();
+    if (control_command::requested(control_options)) exit(control_command::run(control_options));
     if (cli.audio.list_audio_devices) {
         for (const std::string& name : AudioEngine::playbackDeviceNames()) printf("%s\n", name.c_str());
         exit(EXIT_SUCCESS);
@@ -560,7 +573,6 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             request.has_disable_mouse = true;
             request.disable_parallax = cli.graphics.disable_parallax;
             request.has_disable_parallax = true;
-            request.toggle_debug_ui = cli.control.toggle_debug_ui;
 
             bool continue_previous = false;
             std::string mode_error;
@@ -574,10 +586,6 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
                 exit(0);
             }
             LOG_D("[CONTROL] no live instance on %s (%s)", key.c_str(), handoff_error.c_str());
-            if (cli.control.toggle_debug_ui) {
-                LOG_W("[CONTROL] no running wallpaper on %s to toggle the debug panel", key.c_str());
-                exit(EXIT_FAILURE);
-            }
         }
 
         if (control_server.bind(key)) {

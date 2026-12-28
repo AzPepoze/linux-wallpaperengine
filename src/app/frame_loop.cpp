@@ -1,6 +1,8 @@
 #include "app/frame_loop.h"
 
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 #include "app/frame_rate.h"
 #include "app/platform/pointer/global_pointer.h"
@@ -27,6 +29,12 @@
 #include "ui/debugger.h"
 #include "util/sokol_imgui.h"
 #endif
+
+// Frozen frames sleep this long between control socket polls.
+constexpr int kFrozenPollMs = 100;
+
+// main.cpp: true for headless capture runs, which never skip a frame.
+extern "C" bool lwe_headless_requested();
 
 static Scene2DRuntime* activeRuntime(WallpaperManager& mgr) {
     auto* s2d = dynamic_cast<Scene2DWallpaper*>(mgr.getActiveWallpaper());
@@ -60,7 +68,30 @@ static void updateGlobalPointer(EngineContext& ctx) {
     ctx.input.mouse_position_valid = true;
 }
 
-static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntime* runtime) {
+// True once per change of the output size, so a resize while paused gets one fresh frame.
+static bool outputResized() {
+    static int width = -1;
+    static int height = -1;
+    const bool changed = surface::width() != width || surface::height() != height;
+    width = surface::width();
+    height = surface::height();
+    return changed;
+}
+
+// Frozen frames are skipped unless a redraw is due; capture runs never skip.
+static bool skipFrozenFrame(WallpaperManager& mgr) {
+    if (lwe_headless_requested() || !mgr.frozen()) return false;
+    return !mgr.takeRedraw();
+}
+
+// Frozen redraws and the first frame after a resume advance no time.
+static float frameStepSeconds(WallpaperManager& mgr) {
+    const bool resume_frame = mgr.takeResumeFrame();
+    if (resume_frame || mgr.frozen()) return 0.0f;
+    return (float)surface::frameDuration();
+}
+
+static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntime* runtime, float dt) {
 #if DEBUG_BUILD
     if (ctx.runtime_mode == RuntimeMode::Sandbox && runtime) {
         const SandboxPreviewRect preview_rect = Debugger::sandboxPreviewRect();
@@ -110,7 +141,6 @@ static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntim
         ctx.scene.general.clear_enabled ? SG_LOADACTION_CLEAR : SG_LOADACTION_DONTCARE;
     ctx.pass_action.colors[0].clear_value = {ctx.scene.general.clear_color[0], ctx.scene.general.clear_color[1],
                                              ctx.scene.general.clear_color[2], ctx.scene.general.clear_color[3]};
-    const float dt = (float)surface::frameDuration();
     ctx.frametime = dt;
     ctx.time += dt;
     AudioEngine::instance().update(dt);
@@ -196,7 +226,16 @@ void runFrame(EngineContext& ctx, WallpaperManager& mgr) {
 
     // Replacement work starts and polls without blocking; commit happens at a frame boundary.
     mgr.pollControl(ctx);
+    mgr.freezeIfSettled();
+    if (outputResized() && mgr.paused()) mgr.requestRedraw();
+    if (skipFrozenFrame(mgr)) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(kFrozenPollMs));
+        return;
+    }
+    const bool pending = mgr.hasPendingWork();
+    const float dt = frameStepSeconds(mgr);
     mgr.beginPendingSwitch(ctx);
+    if (pending && mgr.paused()) mgr.requestRedraw();
 
 #if DEBUG_BUILD
     const uint64_t update_start = stm_now();
@@ -205,15 +244,15 @@ void runFrame(EngineContext& ctx, WallpaperManager& mgr) {
     Scene2DRuntime* runtime = activeRuntime(mgr);
     if (ctx.performance_profile) performance_profile::beginRender();
     const int update_token = gpu_timing_begin_pass("update");
-    updateFrame(ctx, mgr, runtime);
+    updateFrame(ctx, mgr, runtime, dt);
     capture::prepareFrameCapture(ctx.time, ctx.profiler.frame_index);
 #if DEBUG_BUILD
     if (capture::captureDumpThisFrame()) RenderDiagnostics::instance().beginShot(capture::currentShotDir(), ctx);
 #endif
-    mgr.updateTransition((float)surface::frameDuration());
+    mgr.updateTransition(dt);
     gpu_timing_end_pass(update_token);
     // Continue mode steps the outgoing instance before the incoming one draws.
-    if (mgr.isTransitioning()) mgr.stepOutgoingForTransition(ctx, (float)surface::frameDuration());
+    if (mgr.isTransitioning()) mgr.stepOutgoingForTransition(ctx, dt);
     if (runtime && mgr.isTransitioning())
         runtime->setForceOffscreen(true);
     else if (runtime)
@@ -331,6 +370,7 @@ void handleAppEvent(const sapp_event* e, EngineContext& ctx, WallpaperManager& m
     } else if (e->type == SAPP_EVENTTYPE_RESIZED) {
         LOG_I("[APP] Window resized: window=%dx%d, framebuffer=%dx%d", e->window_width, e->window_height,
               e->framebuffer_width, e->framebuffer_height);
+        if (mgr.paused()) mgr.requestRedraw();
     } else if (e->type == SAPP_EVENTTYPE_SUSPENDED || e->type == SAPP_EVENTTYPE_ICONIFIED) {
         LOG_I("[APP] Application %s", e->type == SAPP_EVENTTYPE_SUSPENDED ? "suspended" : "iconified");
         mgr.pause();

@@ -2,6 +2,9 @@
 
 #include <math.h>
 
+#include <algorithm>
+#include <atomic>
+
 #include <string>
 #include <vector>
 
@@ -65,9 +68,94 @@ void testPreferredOutputSelection() {
     CHECK(findPreferredOutput("", outputs) == -1);
     CHECK(findPreferredOutput("default", outputs) == -1);
 }
+// Offline engine: no device, so the test pulls the same read the device callback uses.
+class OfflineSound {
+   public:
+    OfflineSound() {
+        ma_engine_config config = ma_engine_config_init();
+        config.noDevice = MA_TRUE;
+        config.channels = kChannels;
+        config.sampleRate = kSampleRate;
+        ready_ = ma_engine_init(&config, &engine_) == MA_SUCCESS;
+        if (!ready_) return;
+        const ma_waveform_config wave = ma_waveform_config_init(ma_format_f32, kChannels, kSampleRate,
+                                                                ma_waveform_type_sine, 0.5, 440.0);
+        ma_waveform_init(&wave, &waveform_);
+        ready_ = ma_sound_init_from_data_source(&engine_, &waveform_, 0, nullptr, &sound_) == MA_SUCCESS;
+        if (ready_) ma_sound_start(&sound_);
+    }
+
+    ~OfflineSound() {
+        if (ready_) ma_sound_uninit(&sound_);
+        ma_waveform_uninit(&waveform_);
+        ma_engine_uninit(&engine_);
+    }
+
+    bool ready() const {
+        return ready_;
+    }
+
+    // Reads one device buffer of kCallbackFrames and returns its samples.
+    std::vector<float> callback() {
+        std::vector<float> output(kCallbackFrames * kChannels, 1.0f);
+        audio_engine_internal::readPlayback(&engine_, paused_, output.data(), kCallbackFrames, ma_format_f32,
+                                            kChannels);
+        return output;
+    }
+
+    void setPaused(bool paused) {
+        paused_.store(paused);
+    }
+
+    uint64_t cursor() {
+        ma_uint64 frames = 0;
+        ma_sound_get_cursor_in_pcm_frames(&sound_, &frames);
+        return frames;
+    }
+
+   private:
+    static constexpr ma_uint32 kChannels = 2;
+    static constexpr ma_uint32 kSampleRate = 48000;
+    static constexpr ma_uint32 kCallbackFrames = 256;
+
+    ma_engine engine_ = {};
+    ma_waveform waveform_ = {};
+    ma_sound sound_ = {};
+    std::atomic<bool> paused_{false};
+    bool ready_ = false;
+};
+
+bool allZero(const std::vector<float>& samples) {
+    return std::all_of(samples.begin(), samples.end(), [](float v) { return v == 0.0f; });
+}
+
+constexpr int kResumeBuffers = 4;
+
+// A paused callback writes silence, counts as a callback, and leaves the sound where it was.
+void testPausedCallbackKeepsSoundPosition() {
+    OfflineSound offline;
+    CHECK(offline.ready());
+    if (!offline.ready()) return;
+
+    CHECK(!allZero(offline.callback()));
+    const uint64_t before_pause = offline.cursor();
+    CHECK(before_pause > 0);
+
+    offline.setPaused(true);
+    CHECK(allZero(offline.callback()));
+    CHECK(allZero(offline.callback()));
+    CHECK(offline.cursor() == before_pause);
+
+    offline.setPaused(false);
+    CHECK(!allZero(offline.callback()));
+    // The reported cursor trails the mixed output by about one buffer, so allow a few buffers to show progress.
+    for (int buffer = 0; buffer < kResumeBuffers && offline.cursor() <= before_pause; ++buffer) offline.callback();
+    CHECK(offline.cursor() > before_pause);
+}
 }  // namespace
 
 int main() {
+    testPausedCallbackKeepsSoundPosition();
     testSpectrumRiseIsEased();
     testSpectrumFallFollowsRelease();
     testPreferredOutputSelection();
