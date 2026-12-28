@@ -44,7 +44,7 @@ class WaylandLayerSurface {
     wl_surface* surface() const;
     int pixelWidth() const;
     int pixelHeight() const;
-    int scale() const;
+    double scale() const;
     bool closed() const;
     bool takeResize();
     void setPointerHandler(PointerHandler handler);

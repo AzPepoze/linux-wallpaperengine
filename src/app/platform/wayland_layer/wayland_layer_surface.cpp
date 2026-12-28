@@ -11,6 +11,10 @@
 #include "shared/core/logger.h"
 #include "shared/core/user_message.h"
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+#include "fractional-scale-v1-client-protocol.h"
+#include "viewporter-client-protocol.h"
+#endif
 
 #ifdef LWE_HAVE_XKBCOMMON
 #include <xkbcommon/xkbcommon.h>
@@ -40,11 +44,19 @@ struct WaylandLayerSurface::Impl {
     wl_keyboard* keyboard = nullptr;
     wl_surface* surface = nullptr;
     zwlr_layer_surface_v1* layer_surface = nullptr;
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    wp_viewporter* viewporter = nullptr;
+    wp_fractional_scale_manager_v1* fractional_manager = nullptr;
+    wp_viewport* viewport = nullptr;
+    wp_fractional_scale_v1* fractional_scale = nullptr;
+    bool preferred_scale_known = false;
+#endif
     std::vector<std::unique_ptr<Output>> outputs;
     Output* target = nullptr;
     int width = 0;
     int height = 0;
-    int scale = 1;
+    uint32_t scale120 = layer_options::kScaleUnit;
+    double scale = 1.0;
     bool configured = false;
     bool closed = false;
     bool resized = false;
@@ -64,6 +76,7 @@ struct WaylandLayerSurface::Impl {
     bool chooseOutput();
     bool createSurface();
     void applyScale();
+    void setScale120(uint32_t value);
     void onConfigure(uint32_t serial, uint32_t w, uint32_t h);
     void onPointerMotion(wl_fixed_t x, wl_fixed_t y);
     void onPointerButton(uint32_t button, uint32_t state);
@@ -102,6 +115,9 @@ struct WaylandLayerSurface::Impl {
     static void keyboardRepeatInfo(void*, wl_keyboard*, int32_t, int32_t) {}
     static void layerConfigure(void* data, zwlr_layer_surface_v1*, uint32_t serial, uint32_t w, uint32_t h);
     static void layerClosed(void* data, zwlr_layer_surface_v1*);
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    static void fractionalPreferredScale(void* data, wp_fractional_scale_v1*, uint32_t scale120);
+#endif
 };
 
 namespace {
@@ -140,6 +156,9 @@ wl_keyboard_listener makeKeyboardListener() {
 const wl_keyboard_listener kKeyboardListener = makeKeyboardListener();
 const zwlr_layer_surface_v1_listener kLayerListener = {WaylandLayerSurface::Impl::layerConfigure,
                                                        WaylandLayerSurface::Impl::layerClosed};
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+const wp_fractional_scale_v1_listener kFractionalScaleListener = {WaylandLayerSurface::Impl::fractionalPreferredScale};
+#endif
 }  // namespace
 
 void WaylandLayerSurface::Impl::registryGlobal(void* data, wl_registry* registry, uint32_t name, const char* interface,
@@ -152,6 +171,13 @@ void WaylandLayerSurface::Impl::registryGlobal(void* data, wl_registry* registry
     } else if (type == zwlr_layer_shell_v1_interface.name) {
         self->layer_shell = static_cast<zwlr_layer_shell_v1*>(
             wl_registry_bind(registry, name, &zwlr_layer_shell_v1_interface, std::min(version, 4u)));
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    } else if (type == wp_viewporter_interface.name) {
+        self->viewporter = static_cast<wp_viewporter*>(wl_registry_bind(registry, name, &wp_viewporter_interface, 1));
+    } else if (type == wp_fractional_scale_manager_v1_interface.name) {
+        self->fractional_manager = static_cast<wp_fractional_scale_manager_v1*>(
+            wl_registry_bind(registry, name, &wp_fractional_scale_manager_v1_interface, 1));
+#endif
     } else if (type == wl_seat_interface.name && !self->seat) {
         self->seat = static_cast<wl_seat*>(
             wl_registry_bind(registry, name, &wl_seat_interface, std::min(version, kMaxSeatVersion)));
@@ -266,8 +292,8 @@ void WaylandLayerSurface::Impl::updateSeat(uint32_t capabilities) {
 
 void WaylandLayerSurface::Impl::onPointerMotion(wl_fixed_t x, wl_fixed_t y) {
     if (!pointer_handler) return;
-    pointer_handler(static_cast<float>(wl_fixed_to_double(x)) * scale,
-                    static_cast<float>(wl_fixed_to_double(y)) * scale);
+    pointer_handler(static_cast<float>(wl_fixed_to_double(x) * scale),
+                    static_cast<float>(wl_fixed_to_double(y) * scale));
 }
 
 void WaylandLayerSurface::Impl::onPointerButton(uint32_t button, uint32_t state) {
@@ -308,15 +334,39 @@ void WaylandLayerSurface::Impl::onConfigure(uint32_t serial, uint32_t w, uint32_
     if (new_width != width || new_height != height) resized = true;
     width = new_width;
     height = new_height;
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    if (viewport && width > 0 && height > 0) wp_viewport_set_destination(viewport, width, height);
+#endif
     configured = true;
 }
 
-void WaylandLayerSurface::Impl::applyScale() {
-    const int new_scale = target ? target->scale : 1;
-    if (new_scale == scale) return;
-    scale = new_scale;
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+void WaylandLayerSurface::Impl::fractionalPreferredScale(void* data, wp_fractional_scale_v1*, uint32_t scale120) {
+    auto* self = static_cast<Impl*>(data);
+    self->preferred_scale_known = true;
+    self->setScale120(scale120);
+}
+#endif
+
+void WaylandLayerSurface::Impl::setScale120(uint32_t value) {
+    if (value == scale120) return;
+    scale120 = value;
+    scale = static_cast<double>(value) / layer_options::kScaleUnit;
     resized = true;
-    if (surface) wl_surface_set_buffer_scale(surface, scale);
+}
+
+void WaylandLayerSurface::Impl::applyScale() {
+    const int output_scale = target ? target->scale : 1;
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    if (viewport) {
+        if (!preferred_scale_known) setScale120(output_scale * layer_options::kScaleUnit);
+        return;
+    }
+#endif
+    const uint32_t wanted = output_scale * layer_options::kScaleUnit;
+    if (wanted == scale120) return;
+    setScale120(wanted);
+    if (surface) wl_surface_set_buffer_scale(surface, output_scale);
 }
 
 bool WaylandLayerSurface::Impl::connect() {
@@ -368,6 +418,13 @@ bool WaylandLayerSurface::Impl::createSurface() {
     const uint32_t keyboard = config.keyboard_focus ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND
                                                     : ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
     zwlr_layer_surface_v1_set_keyboard_interactivity(layer_surface, keyboard);
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    if (viewporter && fractional_manager) {
+        viewport = wp_viewporter_get_viewport(viewporter, surface);
+        fractional_scale = wp_fractional_scale_manager_v1_get_fractional_scale(fractional_manager, surface);
+        wp_fractional_scale_v1_add_listener(fractional_scale, &kFractionalScaleListener, this);
+    }
+#endif
     applyScale();
     wl_surface_commit(surface);
     while (!configured && !closed && wl_display_roundtrip(display) >= 0) {
@@ -376,6 +433,9 @@ bool WaylandLayerSurface::Impl::createSurface() {
         LOG_E("[LAYER] the compositor did not configure the layer surface");
         return false;
     }
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    if (viewport) wl_display_roundtrip(display);
+#endif
     return true;
 }
 
@@ -387,11 +447,19 @@ WaylandLayerSurface::Impl::~Impl() {
     if (keymap) xkb_keymap_unref(keymap);
     if (xkb_ctx) xkb_context_unref(xkb_ctx);
 #endif
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    if (fractional_scale) wp_fractional_scale_v1_destroy(fractional_scale);
+    if (viewport) wp_viewport_destroy(viewport);
+#endif
     if (seat) wl_seat_destroy(seat);
     if (layer_surface) zwlr_layer_surface_v1_destroy(layer_surface);
     if (surface) wl_surface_destroy(surface);
     for (const auto& output : outputs) wl_output_destroy(output->proxy);
     if (layer_shell) zwlr_layer_shell_v1_destroy(layer_shell);
+#ifdef LWE_HAVE_FRACTIONAL_SCALE
+    if (fractional_manager) wp_fractional_scale_manager_v1_destroy(fractional_manager);
+    if (viewporter) wp_viewporter_destroy(viewporter);
+#endif
     if (compositor) wl_compositor_destroy(compositor);
     if (registry) wl_registry_destroy(registry);
     if (display) {
@@ -408,9 +476,11 @@ std::unique_ptr<WaylandLayerSurface> WaylandLayerSurface::create(const LayerSurf
     auto impl = std::make_unique<Impl>();
     impl->config = config;
     if (!impl->connect() || !impl->chooseOutput() || !impl->createSurface()) return nullptr;
-    LOG_I("[LAYER] surface on output '%s': %dx%d logical, scale %d",
-          impl->target ? impl->target->name.c_str() : "(compositor choice)", impl->width, impl->height, impl->scale);
-    return std::unique_ptr<WaylandLayerSurface>(new WaylandLayerSurface(std::move(impl)));
+    auto surface = std::unique_ptr<WaylandLayerSurface>(new WaylandLayerSurface(std::move(impl)));
+    LOG_I("[LAYER] surface on output '%s': %dx%d logical, scale %.2f, %dx%d pixels",
+          surface->impl_->target ? surface->impl_->target->name.c_str() : "(compositor choice)", surface->impl_->width,
+          surface->impl_->height, surface->scale(), surface->pixelWidth(), surface->pixelHeight());
+    return surface;
 }
 
 wl_display* WaylandLayerSurface::display() const {
@@ -422,14 +492,14 @@ wl_surface* WaylandLayerSurface::surface() const {
 }
 
 int WaylandLayerSurface::pixelWidth() const {
-    return impl_->width * impl_->scale;
+    return layer_options::scaledSize(impl_->width, impl_->scale120);
 }
 
 int WaylandLayerSurface::pixelHeight() const {
-    return impl_->height * impl_->scale;
+    return layer_options::scaledSize(impl_->height, impl_->scale120);
 }
 
-int WaylandLayerSurface::scale() const {
+double WaylandLayerSurface::scale() const {
     return impl_->scale;
 }
 
