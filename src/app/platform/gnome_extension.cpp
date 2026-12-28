@@ -2,7 +2,7 @@
 
 #include <cjson/cJSON.h>
 #include <spawn.h>
-#include <string.h>
+#include <stdio.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -25,7 +25,10 @@ namespace {
 // ============================
 
 const char* const kExtensionUuid = "lwe-gnome@azpepoze";
-const char* const kEnableCommand = "gnome-extensions";
+const char* const kSettingsCommand = "gsettings";
+const char* const kShellSchema = "org.gnome.shell";
+const char* const kEnabledListKey = "enabled-extensions";
+const char* const kDisabledListKey = "disabled-extensions";
 const char* const kBundledDirEnv = "LWE_GNOME_EXTENSION_DIR";
 // Relative to the folder of the executable.
 const char* const kBundledRelativeDir = "../share/linux-wallpaperengine/compositors/gnome/lwe-gnome@azpepoze";
@@ -95,20 +98,71 @@ bool copyExtension(const std::filesystem::path& source, const std::filesystem::p
     return !error;
 }
 
-// Runs `gnome-extensions enable <uuid>` without a shell. A failure is only logged.
-void enableExtension() {
-    std::vector<char*> argv = {const_cast<char*>(kEnableCommand), const_cast<char*>("enable"),
-                               const_cast<char*>(kExtensionUuid), nullptr};
+// A GNOME Shell list setting as gsettings prints it, for example ['a@b', 'c@d']; empty when it cannot be read.
+std::string readShellList(const char* key) {
+    const std::string command = std::string(kSettingsCommand) + " get " + kShellSchema + " " + key + " 2>/dev/null";
+    FILE* pipe = popen(command.c_str(), "r");
+    if (!pipe) return {};
+    std::string text;
+    char buffer[256];
+    while (fgets(buffer, sizeof(buffer), pipe)) text += buffer;
+    if (pclose(pipe) != 0) return {};
+    const size_t closing = text.rfind(']');
+    if (text.find('[') == std::string::npos || closing == std::string::npos) return {};
+    return text.substr(0, closing + 1);
+}
+
+// Runs without a shell, so names in the list are never interpreted.
+bool writeShellList(const char* key, const std::string& list) {
+    std::vector<char*> argv = {const_cast<char*>(kSettingsCommand), const_cast<char*>("set"),
+                               const_cast<char*>(kShellSchema), const_cast<char*>(key),
+                               const_cast<char*>(list.c_str()), nullptr};
     pid_t pid = 0;
-    const int spawn_error = posix_spawnp(&pid, kEnableCommand, nullptr, nullptr, argv.data(), environ);
-    if (spawn_error != 0) {
-        LOG_W("[GNOME] could not run %s enable %s: %s", kEnableCommand, kExtensionUuid, strerror(spawn_error));
-        return;
-    }
+    if (posix_spawnp(&pid, kSettingsCommand, nullptr, nullptr, argv.data(), environ) != 0) return false;
     int status = 0;
     waitpid(pid, &status, 0);
-    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-        LOG_W("[GNOME] %s enable %s failed; it may only work after logging back in", kEnableCommand, kExtensionUuid);
+    return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+std::string quotedUuid() {
+    return std::string("'") + kExtensionUuid + "'";
+}
+
+std::string withExtension(std::string list) {
+    const std::string uuid = quotedUuid();
+    if (list.find(uuid) != std::string::npos) return list;
+    const size_t closing = list.size() - 1;
+    const bool is_empty = list[closing - 1] == '[';
+    return list.insert(closing, is_empty ? uuid : ", " + uuid);
+}
+
+std::string withoutExtension(std::string list) {
+    const std::string separator = ", ";
+    const std::string uuid = quotedUuid();
+    const size_t start = list.find(uuid);
+    if (start == std::string::npos) return list;
+    const size_t end = start + uuid.size();
+    if (list.compare(end, separator.size(), separator) == 0) return list.erase(start, uuid.size() + separator.size());
+    if (list[start - 1] == ' ') return list.erase(start - separator.size(), uuid.size() + separator.size());
+    return list.erase(start, uuid.size());
+}
+
+// Edits the settings directly: `gnome-extensions enable` refuses an extension that GNOME has not loaded at login yet.
+bool enableExtension() {
+    const std::string enabled = readShellList(kEnabledListKey);
+    const std::string disabled = readShellList(kDisabledListKey);
+    if (enabled.empty() || disabled.empty()) return false;
+
+    const std::string new_enabled = withExtension(enabled);
+    const std::string new_disabled = withoutExtension(disabled);
+    const bool enabled_saved = new_enabled == enabled || writeShellList(kEnabledListKey, new_enabled);
+    const bool disabled_saved = new_disabled == disabled || writeShellList(kDisabledListKey, new_disabled);
+    return enabled_saved && disabled_saved;
+}
+
+void logNotEnabled() {
+    LOG_W("[GNOME] could not turn on the extension. After logging back in, run: gnome-extensions enable %s",
+          kExtensionUuid);
 }
 
 void logInstalled(int version) {
@@ -150,11 +204,12 @@ bool ensureGnomeExtension(bool force) {
     if (existed && installed_version >= source_version && !force) return true;
 
     if (!copyExtension(source, target)) return false;
-    enableExtension();
+    const bool enabled = enableExtension();
     if (existed) {
         logUpdated(source_version);
     } else {
         logInstalled(source_version);
     }
+    if (!enabled) logNotEnabled();
     return true;
 }
