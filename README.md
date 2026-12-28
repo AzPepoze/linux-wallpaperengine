@@ -192,7 +192,6 @@ Find your desktop in this table to see if it needs an extra step:
 | Openbox, Fluxbox, IceWM | Should work, not tested yet | Nothing |
 | i3, bspwm, Awesome, herbstluftwm | May work, not tested yet | Add a rule, see [Platforms](docs/desktops/platforms.md#tier-2-works-with-a-user-rule-or-a-caveat) |
 | KDE Plasma (X11), Xfce, Cinnamon, MATE | May work, not tested yet | The wallpaper can cover your desktop icons, see [Platforms](docs/desktops/platforms.md#tier-2-works-with-a-user-rule-or-a-caveat) |
-| Pantheon (elementary OS), Weston | No desktop background, only a normal window | Nothing |
 
 For every other desktop, see [Platforms](docs/desktops/platforms.md).
 
