@@ -6,6 +6,7 @@ pkgver=@VERSION@
 pkgrel=1
 pkgdesc="Plays Wallpaper Engine projects as animated wallpapers on Linux (prebuilt)"
 arch=('x86_64')
+options=('!debug')
 url="https://github.com/AzPepoze/linux-wallpaperengine"
 license=('GPL-3.0-only')
 depends=(
