@@ -213,6 +213,16 @@ For more help, see the [GNOME guide](docs/desktops/gnome.md).
 
 ## Usage
 
+There are two ways to use it: with the GUI, or with the command line.
+
+### With the GUI
+
+Pick and apply wallpapers in a window, with no commands. Install my GUI for this project and follow its guide:
+
+## [➜ linux-wallpaperengine-gui](https://github.com/AzPepoze/linux-wallpaperengine-gui)
+
+### With the command line
+
 Show a wallpaper as your desktop background. The program draws it on the screen you choose, until you stop it. You need the folder of a wallpaper project.
 
 1. **Find the name of your screen**
@@ -235,7 +245,7 @@ Show a wallpaper as your desktop background. The program draws it on the screen 
 
    Press Ctrl+C in the terminal.
 
-### Command usage
+#### Command usage
 
 ```bash
 linux-wallpaperengine [wallpaper] [options]
