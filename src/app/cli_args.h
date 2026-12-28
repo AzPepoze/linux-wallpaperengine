@@ -37,11 +37,13 @@ struct CliOption {
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
-    bool ignored = false;  // recognized for compatibility but reported as unsupported
-    const char* key = nullptr;     // config/record key; nullptr when never bound or recorded
+    bool ignored = false;       // recognized for compatibility but reported as unsupported
+    const char* key = nullptr;  // config/record key; nullptr when never bound or recorded
     OptionKind kind = OptionKind::Flag;
-    const char* def = nullptr;     // default text; nullptr => not part of the resolve/record pass
-    const char* choices = nullptr; // pipe-separated Enum choices; nullptr otherwise
+    const char* def = nullptr;      // default text; nullptr => not part of the resolve/record pass
+    const char* choices = nullptr;  // pipe-separated Enum choices; nullptr otherwise
+    bool setting = false;           // belongs on a settings page
+    bool live = false;              // a running wallpaper can take it
 };
 
 // A help section and the options it owns; options are sentinel-terminated.
@@ -62,9 +64,9 @@ bool takesValue(const std::string& arg);
 
 // Result of one pass over argv against the option table.
 struct ScanResult {
-    std::map<std::string, std::string> values;                        // key -> last value (flags excluded)
-    std::map<std::string, std::vector<std::string>> repeats;          // key -> every value, in order
-    std::map<std::string, std::vector<std::string>> spellings;        // key -> spellings seen, in order
+    std::map<std::string, std::string> values;                  // key -> last value (flags excluded)
+    std::map<std::string, std::vector<std::string>> repeats;    // key -> every value, in order
+    std::map<std::string, std::vector<std::string>> spellings;  // key -> spellings seen, in order
     std::string positional;
     std::vector<std::string> unknown;
 

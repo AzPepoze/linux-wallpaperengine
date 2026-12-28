@@ -29,7 +29,9 @@ add_test("tests", joinFiles({"tests/tex_video_detect_test.cpp"}, lists.texDecode
 add_test("alpha_tests", {"tests/alpha_curve_test.cpp", "src/wallpaper/2d/alpha_curve.cpp",
                          "src/wallpaper/2d/animation_curve.cpp"})
 
-add_test("cli_tests", {"tests/cli_args_test.cpp", "src/app/cli_args.cpp"})
+add_test("cli_tests", {"tests/cli_args_test.cpp", "src/app/cli_args.cpp",
+                         "src/wallpaper/transition/transition_catalog.cpp", "src/shared/core/debug_mode.cpp"}, {"cjson"})
+add_test("debug_mode_tests", {"tests/debug_mode_test.cpp", "src/shared/core/debug_mode.cpp"})
 add_test("backend_select_tests", {"tests/backend_select_test.cpp", "src/app/platform/backend_select.cpp"})
 add_test("gnome_extension_tests", {"tests/gnome_extension_test.cpp", "src/app/platform/gnome_extension.cpp",
                                  "src/app/platform/backend_select.cpp", "src/shared/core/logger.cpp"}, {"cjson"})
@@ -63,6 +65,7 @@ add_test("flag_config_tests", {"tests/flag_config_test.cpp", "src/app/flag_confi
 add_test("live_fields_tests", {"tests/live_fields_test.cpp", "src/wallpaper/live_fields.cpp"}, {"cjson"})
 
 add_test("cli_options_tests", {"tests/cli_options_test.cpp", "src/app/cli_options.cpp", "src/app/cli_args.cpp", "src/shared/core/user_message.cpp",
+                               "src/wallpaper/transition/transition_catalog.cpp", "src/shared/core/debug_mode.cpp",
                                "src/app/flag_config.cpp", "src/app/platform/layer_options.cpp",
                                "src/app/platform/backend_select.cpp", "src/app/platform/pointer/pointer_source.cpp",
                                "src/capture/capture_options.cpp", "src/shared/core/config_json.cpp",
