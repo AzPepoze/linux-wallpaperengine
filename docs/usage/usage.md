@@ -6,13 +6,7 @@ Back to the [README](../../README.md).
 
 ## Start and stop
 
-```bash
-linux-wallpaperengine /path/to/wallpaper [OPTIONS]
-```
-
-- The wallpaper path can come before or after the options.
-- Stop the wallpaper with Ctrl+C in the terminal.
-- `-h` / `--help` prints every option.
+Stop the wallpaper with Ctrl+C in the terminal.
 
 ### On the desktop background
 
@@ -134,6 +128,13 @@ linux-wallpaperengine /path/to/wallpaper --pointer hyprland
 - `evdev` needs [Mouse access](../install/mouse-access.md).
 
 ## All options
+
+```bash
+linux-wallpaperengine [wallpaper] [options]
+```
+
+- `[wallpaper]` is the folder or `.pkg` file of a wallpaper project. It can come before or after the options.
+- `-h` / `--help` prints every option.
 
 Options on the command line win over `config.json`. The **Config key** column names the same setting in `config.json`.
 
