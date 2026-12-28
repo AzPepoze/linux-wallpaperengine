@@ -6,21 +6,29 @@ Back to the [README](../../README.md).
 
 ## Start and stop
 
-Stop the wallpaper with Ctrl+C in the terminal.
-
 ### On the desktop background
 
-`-r` picks the screen. Give it the name of your screen:
+Show a wallpaper behind your windows, on the screen you choose, until you stop it.
 
-```bash
-linux-wallpaperengine /path/to/wallpaper -r <display-name>
-```
+1. **Find the name of your screen**
 
-Replace `<display-name>` with the name of your screen. To list the names:
+   ```bash
+   linux-wallpaperengine --list-outputs
+   ```
 
-```bash
-linux-wallpaperengine --list-outputs
-```
+   It prints the name of each connected screen.
+
+2. **Show the wallpaper**
+
+   ```bash
+   linux-wallpaperengine /path/to/wallpaper -r <display-name>
+   ```
+
+   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen.
+
+3. **Stop the wallpaper**
+
+   Press Ctrl+C in the terminal.
 
 How `-r` draws depends on your desktop:
 

@@ -213,49 +213,13 @@ For more help, see the [GNOME guide](docs/desktops/gnome.md).
 
 ## Usage
 
-There are two ways to use it: with the GUI, or with the command line.
+### [➜ Use the GUI](https://github.com/AzPepoze/linux-wallpaperengine-gui)
 
-### With the GUI
+Pick and apply wallpapers in a window.
 
-Pick and apply wallpapers in a window, with no commands. Install my GUI for this project and follow its guide:
+### [➜ Use the command line](docs/usage/usage.md)
 
-## [➜ linux-wallpaperengine-gui](https://github.com/AzPepoze/linux-wallpaperengine-gui)
-
-### With the command line
-
-Show a wallpaper as your desktop background. The program draws it on the screen you choose, until you stop it. You need the folder of a wallpaper project.
-
-1. **Find the name of your screen**
-
-   ```bash
-   linux-wallpaperengine --list-outputs
-   ```
-
-   It prints the name of each connected screen.
-
-2. **Show the wallpaper**
-
-   ```bash
-   linux-wallpaperengine /path/to/wallpaper -r <display-name>
-   ```
-
-   Replace `/path/to/wallpaper` with the folder of your wallpaper project, and `<display-name>` with the name of your screen. The wallpaper appears behind your windows.
-
-3. **Stop the wallpaper**
-
-   Press Ctrl+C in the terminal.
-
-#### Command usage
-
-```bash
-linux-wallpaperengine [wallpaper] [options]
-```
-
-`[wallpaper]` is the folder or `.pkg` file of a wallpaper project. `[options]` change how it is shown.
-
-## [➜ See every option and guide](docs/usage/usage.md)
-
-Play in a window, mute the sound, change wallpaper settings, switch wallpapers, follow the mouse, and more.
+Every command and option.
 
 ## Credits
 
