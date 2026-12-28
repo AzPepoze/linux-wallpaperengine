@@ -459,8 +459,8 @@ static control_command::Options controlCommandOptions() {
 
 // These flags print their result on stdout, so logs are limited to errors while they run.
 static bool printsInfoOnly() {
-    return cli.info.version || cli.info.help_json || cli.transition.list_transitions || cli.display.list_outputs ||
-           cli.wallpaper.list_properties;
+    return cli.info.version || cli.info.help || cli.info.help_json || cli.transition.list_transitions ||
+           cli.display.list_outputs || cli.wallpaper.list_properties;
 }
 
 // Read by the release and debug entry points to choose the headless loop over a window.
@@ -481,13 +481,19 @@ static void checkDebugOnlyOptions(const std::vector<std::string>& args) {
         LOG_TAG_W("OPTIONS", "%s needs --debug; ignoring", use.spelling.c_str());
 }
 
+// The values --help and --help-json can only know by looking at this machine.
+static cli_args::DetectedChoices detectedChoices() {
+    GpuDeviceManager::instance().init();
+    return {{"gpu", GpuDeviceManager::instance().selectors()}};
+}
+
 extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     // One malloc arena: parallel loading otherwise leaves a separate heap per worker thread resident.
     mallopt(M_ARENA_MAX, 1);
     cli = CliOptions::parse(argc, argv);
     logger_init(printsInfoOnly() ? LOG_LEVEL_ERROR : cli.info.log_level);
     if (cli.info.help_json) {
-        printf("%s\n", cliOptionsJson(lwe::identity::kVersion).c_str());
+        printf("%s\n", cliOptionsJson(lwe::identity::kVersion, detectedChoices()).c_str());
         exit(EXIT_SUCCESS);
     }
     // The GUI reads this line to recognize the engine, so it must come before GPU work and logging.
@@ -502,7 +508,7 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     if (cli.display.list_outputs) exit(listOutputs());
     if (cli.display.install_gnome_support) exit(ensureGnomeExtension(true) ? EXIT_SUCCESS : EXIT_FAILURE);
     if (cli.info.help) {
-        cli_args::printHelp(stdout);
+        cli_args::printHelp(stdout, detectedChoices());
         exit(EXIT_SUCCESS);
     }
     {

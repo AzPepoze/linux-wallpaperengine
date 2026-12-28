@@ -75,6 +75,18 @@ int main() {
         CHECK(cJSON_GetObjectItemCaseSensitive(resolution, "choices") == nullptr);
     }
 
+    // --gpu stays a free string; the GPUs found on this machine become its choices.
+    {
+        CHECK(cJSON_GetObjectItemCaseSensitive(rows.at("--gpu"), "choices") == nullptr);
+        cJSON* detected_root = cJSON_Parse(cliOptionsJson("test-version", {{"gpu", {"Card A", "Card B"}}}).c_str());
+        const auto detected_rows = optionsByName(detected_root);
+        const cJSON* gpu = detected_rows.at("--gpu");
+        CHECK(textOf(gpu, "kind") == "string");
+        CHECK((stringsOf(cJSON_GetObjectItemCaseSensitive(gpu, "choices")) ==
+               std::vector<std::string>{"Card A", "Card B"}));
+        cJSON_Delete(detected_root);
+    }
+
     // --transition lists none, random, then all catalog effects: 2 + 27.
     {
         const cJSON* transition = rows.at("--transition");

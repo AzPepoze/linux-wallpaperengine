@@ -234,6 +234,16 @@ const std::vector<GpuDeviceInfo>& GpuDeviceManager::getDevices() const {
     return devices_;
 }
 
+std::vector<std::string> GpuDeviceManager::selectors() const {
+    std::vector<std::string> selectors;
+    for (const GpuDeviceInfo& device : devices_) {
+        const auto same_name = std::count_if(devices_.begin(), devices_.end(),
+                                             [&](const GpuDeviceInfo& other) { return other.name == device.name; });
+        selectors.push_back(same_name > 1 && !device.pci_bus_id.empty() ? device.pci_bus_id : device.name);
+    }
+    return selectors;
+}
+
 bool GpuDeviceManager::selectGpu(const std::string& selector) {
     if (devices_.empty()) return false;
 
@@ -241,6 +251,14 @@ bool GpuDeviceManager::selectGpu(const std::string& selector) {
     long index = strtol(selector.c_str(), &endptr, 10);
     if (*endptr == '\0' && index >= 0 && index < (long)devices_.size()) {
         selected_index_ = (int)index;
+        applyEnvironmentVars(true);
+        return true;
+    }
+
+    // The exact name comes first: a full name can also be a part of another GPU's name.
+    for (size_t i = 0; i < devices_.size(); ++i) {
+        if (devices_[i].name != selector) continue;
+        selected_index_ = (int)i;
         applyEnvironmentVars(true);
         return true;
     }

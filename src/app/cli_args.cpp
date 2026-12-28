@@ -283,11 +283,17 @@ bool takesValue(const std::string& arg) {
     return false;
 }
 
+std::vector<std::string> detectedFor(const DetectedChoices& detected, const CliOption& option) {
+    if (!option.key) return {};
+    const auto found = detected.find(option.key);
+    return found == detected.end() ? std::vector<std::string>{} : found->second;
+}
+
 // ============================
 // Help
 // ============================
 
-void printHelp(FILE* out) {
+void printHelp(FILE* out, const DetectedChoices& detected) {
     size_t width = 0;
     for (const CliGroupDef& def : kGroups)
         for (const CliOption* option = def.options; option->names[0]; ++option)
@@ -303,8 +309,12 @@ void printHelp(FILE* out) {
         }
         if (!any_visible) continue;
         fprintf(out, "\n%s:\n", def.title);
-        for (const CliOption* option = def.options; option->names[0]; ++option)
-            if (visible(*option)) printRow(out, *option, width);
+        for (const CliOption* option = def.options; option->names[0]; ++option) {
+            if (!visible(*option)) continue;
+            printRow(out, *option, width);
+            for (const std::string& value : detectedFor(detected, *option))
+                fprintf(out, "  %-*s    %s\n", static_cast<int>(width), "", value.c_str());
+        }
     }
 }
 

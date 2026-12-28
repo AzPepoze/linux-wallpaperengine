@@ -58,8 +58,16 @@ struct CliGroupDef {
 // The single declaration site, indexed by CliGroup; length is (int)CliGroup::Count.
 const CliGroupDef* cliGroups();
 
-// Prints the grouped option reference. Debug-only rows are hidden in release.
-void printHelp(FILE* out);
+// Values found on this machine, by option key, e.g. "gpu" -> GPU names. The caller fills it, so this file stays free of
+// GPU code.
+using DetectedChoices = std::map<std::string, std::vector<std::string>>;
+
+// The detected values of an option; empty when there are none.
+std::vector<std::string> detectedFor(const DetectedChoices& detected, const CliOption& option);
+
+// Prints the grouped option reference, with the detected values under their option. Debug-only rows are hidden in
+// release.
+void printHelp(FILE* out, const DetectedChoices& detected = {});
 
 // False for rows the running build does not list: debug-only rows in release.
 bool visible(const CliOption& option);

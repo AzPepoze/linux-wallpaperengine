@@ -179,7 +179,7 @@ See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 | `--downscale <mode>` | `auto` | How textures are drawn when shown smaller than their size. The values are below |
 | `--intro-zoom <factor>` | 1.0 | Start zoomed in and ease to 1.0. `1.0` is off |
 | `--intro-duration <seconds>` | 4 | Length of the start zoom |
-| `--gpu <id>` | auto | Pick a GPU by index or name |
+| `--gpu <id>` | auto | Pick a GPU by index or name. `--help` shows the names of your GPUs |
 | `--list-gpus` | | List GPUs, then exit |
 | `--video-ram` | off | Load videos into RAM instead of streaming them |
 

@@ -6,8 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "app/cli_args.h"
-
 namespace {
 constexpr int kSchemaVersion = 1;
 constexpr char kChoiceSeparator = '|';
@@ -73,10 +71,9 @@ cJSON* namesJson(const cli_args::CliOption& option) {
     return names;
 }
 
-cJSON* choicesJson(const cli_args::CliOption& option) {
+cJSON* choicesJson(const std::vector<std::string>& values) {
     cJSON* choices = cJSON_CreateArray();
-    for (const std::string& choice : splitChoices(choicesText(option)))
-        cJSON_AddItemToArray(choices, cJSON_CreateString(choice.c_str()));
+    for (const std::string& choice : values) cJSON_AddItemToArray(choices, cJSON_CreateString(choice.c_str()));
     return choices;
 }
 
@@ -84,13 +81,17 @@ cJSON* choicesJson(const cli_args::CliOption& option) {
 // Writer
 // ============================
 
-cJSON* optionJson(const cli_args::CliOption& option) {
+cJSON* optionJson(const cli_args::CliOption& option, const cli_args::DetectedChoices& detected) {
     cJSON* node = cJSON_CreateObject();
     cJSON_AddItemToObject(node, "names", namesJson(option));
     cJSON_AddStringToObject(node, "kind", kindName(option.kind));
     cJSON_AddStringToObject(node, "value", option.value ? option.value : "");
     cJSON_AddStringToObject(node, "default", option.def ? option.def : "");
-    if (option.kind == cli_args::OptionKind::Enum) cJSON_AddItemToObject(node, "choices", choicesJson(option));
+    const std::vector<std::string> found = cli_args::detectedFor(detected, option);
+    if (option.kind == cli_args::OptionKind::Enum)
+        cJSON_AddItemToObject(node, "choices", choicesJson(splitChoices(choicesText(option))));
+    else if (!found.empty())
+        cJSON_AddItemToObject(node, "choices", choicesJson(found));
     cJSON_AddStringToObject(node, "description", option.description);
     cJSON_AddBoolToObject(node, "setting", option.setting);
     cJSON_AddBoolToObject(node, "live", option.live);
@@ -98,10 +99,10 @@ cJSON* optionJson(const cli_args::CliOption& option) {
 }
 
 // Null when no row of the group is listed, so the group is left out.
-cJSON* groupJson(const cli_args::CliGroupDef& group) {
+cJSON* groupJson(const cli_args::CliGroupDef& group, const cli_args::DetectedChoices& detected) {
     cJSON* options = cJSON_CreateArray();
     for (const cli_args::CliOption* option = group.options; option->names[0]; ++option)
-        if (listed(*option)) cJSON_AddItemToArray(options, optionJson(*option));
+        if (listed(*option)) cJSON_AddItemToArray(options, optionJson(*option, detected));
     if (cJSON_GetArraySize(options) == 0) {
         cJSON_Delete(options);
         return nullptr;
@@ -115,14 +116,14 @@ cJSON* groupJson(const cli_args::CliGroupDef& group) {
 
 }  // namespace
 
-std::string cliOptionsJson(const char* version) {
+std::string cliOptionsJson(const char* version, const cli_args::DetectedChoices& detected) {
     cJSON* root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "schema", kSchemaVersion);
     cJSON_AddStringToObject(root, "version", version);
     cJSON* groups = cJSON_AddArrayToObject(root, "groups");
     const cli_args::CliGroupDef* table = cli_args::cliGroups();
     for (size_t g = 0; g < static_cast<size_t>(cli_args::CliGroup::Count); ++g) {
-        cJSON* group = groupJson(table[g]);
+        cJSON* group = groupJson(table[g], detected);
         if (group) cJSON_AddItemToArray(groups, group);
     }
     char* printed = cJSON_Print(root);
