@@ -243,8 +243,9 @@ linux-wallpaperengine [wallpaper] [options]
 
 `[wallpaper]` is the folder or `.pkg` file of a wallpaper project. `[options]` change how it is shown.
 
-> [!TIP]
-> For a window instead of the background, mute, settings, switching wallpapers, the mouse and every option, read [Usage](docs/usage/usage.md).
+## [➜ See every option and guide](docs/usage/usage.md)
+
+Play in a window, mute the sound, change wallpaper settings, switch wallpapers, follow the mouse, and more.
 
 ## Credits
 
