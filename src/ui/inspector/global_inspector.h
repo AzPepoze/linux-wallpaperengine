@@ -3,8 +3,6 @@
 
 #include "shared/core/build_config.h"
 
-#if DEBUG_BUILD
-
 struct EngineContext;
 
 namespace Inspector {
@@ -15,7 +13,5 @@ class GlobalInspector {
 };
 
 }  // namespace Inspector
-
-#endif  // DEBUG_BUILD
 
 #endif  // GLOBAL_INSPECTOR_H

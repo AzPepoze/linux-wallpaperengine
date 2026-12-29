@@ -1,6 +1,7 @@
 #include "wallpaper/web/web_renderer_shared.h"
 
 #include <sched.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <vector>
@@ -126,6 +127,12 @@ RenderEvent decodeInput(const WebInputMessage& msg) {
             break;
         case WEB_INPUT_SHUTDOWN:
             event.kind = EventKind::Shutdown;
+            break;
+        case WEB_INPUT_PAUSE:
+            event.kind = EventKind::Pause;
+            break;
+        case WEB_INPUT_RESUME:
+            event.kind = EventKind::Resume;
             break;
         default:
             event.kind = EventKind::None;
@@ -301,12 +308,31 @@ bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, ui
     return true;
 }
 
-int acquireDmaBuf(const WebFrameBuffer* frame) {
+bool PauseState::set(bool paused) {
+    if (paused == paused_) return false;
+    paused_ = paused;
+    return true;
+}
+
+bool PauseState::paused() const {
+    return paused_;
+}
+
+void reportPauseLifecycle(const char* backend, bool frozen) {
+    if (frozen) {
+        fprintf(stderr, "web renderer: %s backend paused, lifecycle Frozen\n", backend);
+    } else {
+        fprintf(stderr, "web renderer: WARN %s backend paused, lifecycle not Frozen\n", backend);
+    }
+}
+
+int acquireDmaBuf(const WebFrameBuffer* frame, const std::function<bool()>& keep_waiting) {
     const uint32_t count = frame->buffer_count ? frame->buffer_count : kWebDmaBufBuffers;
     for (;;) {
         const uint64_t published = frame->published_frame.load(std::memory_order_acquire);
         const uint64_t consumed = frame->consumed_frame.load(std::memory_order_acquire);
         if (published - consumed < count) return static_cast<int>(published % count);
+        if (!keep_waiting()) return -1;
         sched_yield();
     }
 }

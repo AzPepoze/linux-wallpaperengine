@@ -14,13 +14,38 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 
 ## Showcase
 
-| Scene | Video |
-| --- | --- |
-| ![Scene wallpaper](docs/imgs/scene.jpg) | ![Video wallpaper](docs/imgs/video.jpg) |
-| Web | Transition |
-| ![Web wallpaper](docs/imgs/web.jpg) | ![Transition between wallpapers](docs/imgs/transition.jpg) |
-| Preset | 3D model |
-| ![Preset wallpaper](docs/imgs/preset.jpg) | ![3D model wallpaper](docs/imgs/3d.jpg) |
+<table>
+  <tr>
+    <th width="50%">Scene</th>
+    <th width="50%">Video</th>
+  </tr>
+  <tr>
+    <td><img src="docs/imgs/scene.jpg" alt="Scene wallpaper"></td>
+    <td><img src="docs/imgs/video.jpg" alt="Video wallpaper"></td>
+  </tr>
+  <tr>
+    <th width="50%">Web</th>
+    <th width="50%">Transition</th>
+  </tr>
+  <tr>
+    <td><img src="docs/imgs/web.jpg" alt="Web wallpaper"></td>
+    <td><img src="docs/imgs/transition.jpg" alt="Transition between wallpapers"></td>
+  </tr>
+  <tr>
+    <th width="50%">Preset</th>
+    <th width="50%">3D model</th>
+  </tr>
+  <tr>
+    <td><img src="docs/imgs/preset.jpg" alt="Preset wallpaper"></td>
+    <td><img src="docs/imgs/3d.jpg" alt="3D model wallpaper"></td>
+  </tr>
+  <tr>
+    <th colspan="2"><a href="docs/usage/usage.md#debug">Debug panel</a></th>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/imgs/debug-ui.jpg" alt="Debug panel over a wallpaper"></td>
+  </tr>
+</table>
 
 ## Words used in this guide
 
@@ -166,7 +191,7 @@ To build it by hand and pick the build options yourself, follow [Build](docs/dev
    linux-wallpaperengine --version
    ```
 
-   It prints the version, for example `0.3.1`.
+   It prints the version, for example `0.3.2`.
 
 2. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 
@@ -222,6 +247,18 @@ Pick and apply wallpapers in a window.
 ### [➜ Use the command line](docs/usage/usage.md)
 
 Every command and option.
+
+## Make your own GUI
+
+This program is not tied to my GUI. You can build your own, and it is welcome here.
+
+Your GUI can ask the program for its options:
+
+```bash
+linux-wallpaperengine --help-json
+```
+
+It prints every option as JSON: its names, description, default and choices, and the order for a settings page. An option added in a later version is in the list too, so your settings page can show it without a change. See [Info and logs](docs/usage/usage.md#info-and-logs) for what the JSON holds.
 
 ## Credits
 

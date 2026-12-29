@@ -103,11 +103,14 @@ struct ParallaxOptions {
 struct ControlOptions {
     bool no_control = false;
     bool toggle_debug_ui = false;
+    bool pause = false;
+    bool resume = false;
+    std::string target_output;
 };
 
 struct AudioOptions {
     bool silent = false;    // output muted; the spectrum still runs
-    bool no_audio = false;  // audio fully off (--no-ui, capture runs)
+    bool no_audio = false;  // audio fully off (--debug-no-ui, capture runs)
     bool no_audio_processing = false;
     float volume = 100.0f;  // master percent
     bool has_volume = false;
@@ -125,6 +128,7 @@ struct ParticleOptions {
 struct InfoOptions {
     bool help = false;
     bool version = false;       // --version
+    bool help_json = false;
     std::string config_path;    // --config
     log_level_t log_level = LOG_LEVEL_INFO;  // --log-level, --quiet
 };
@@ -142,6 +146,7 @@ struct CliOptions {
     WebOptions web;
     DiagnosticOptions diagnostics;
     capture::CaptureOptions capture;  // --capture*, --screenshot
+    bool debug = false;
     bool sandbox = false;
     bool no_ui = false;
 

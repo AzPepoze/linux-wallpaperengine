@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -18,7 +19,7 @@ constexpr const char* kProbeArgument = "--probe";
 std::string buildShimScript(const std::string& user_properties_json, int fps);
 
 // A control-socket message decoded into Qt-free values.
-enum class EventKind { None, MouseMove, MouseDown, MouseUp, Scroll, Shutdown };
+enum class EventKind { None, MouseMove, MouseDown, MouseUp, Scroll, Shutdown, Pause, Resume };
 
 struct RenderEvent {
     EventKind kind = EventKind::None;
@@ -31,6 +32,17 @@ struct RenderEvent {
 };
 
 RenderEvent decodeInput(const WebInputMessage& msg);
+
+class PauseState {
+   public:
+    bool set(bool paused);
+    bool paused() const;
+
+   private:
+    bool paused_ = false;
+};
+
+void reportPauseLifecycle(const char* backend, bool frozen);
 
 // Path to hand to the view: the directory when the entry file is index.html, so the document URL
 // is the project root and History calls targeting the base URL stay on the document origin.
@@ -67,8 +79,7 @@ inline bool frameHasVisiblePixels(const uint8_t* pixels, size_t size) {
 // Copies a BGRA8 frame under the buffer mutex; flip_y fixes bottom-up GL readbacks.
 bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, uint32_t height, bool flip_y = false);
 
-// Zero-copy ring: the helper acquires a slot, renders, then publishes; acquireDmaBuf blocks while all slots are in flight.
-int acquireDmaBuf(const WebFrameBuffer* frame);
+int acquireDmaBuf(const WebFrameBuffer* frame, const std::function<bool()>& keep_waiting);
 void publishDmaBuf(WebFrameBuffer* frame, uint32_t index);
 
 }  // namespace web_renderer

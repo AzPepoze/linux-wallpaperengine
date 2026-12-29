@@ -113,12 +113,12 @@ Pick a GPU by index or name:
 - **Debug:** extracts to `extracted/<wallpaper-id>/` and keeps the `project.json` next to it.
 - Compiled shaders are cached in `$XDG_CACHE_HOME/linux-wallpaperengine/` (default `~/.cache/linux-wallpaperengine/`).
 
-## Render diagnostics (debug builds)
+## Capture dump (needs `--debug`)
 
-To save a diagnostics folder for each shot, use a debug build with `--capture-dump`. See [Capture](../usage/capture.md#diagnostics-bundle-debug-builds).
+To save a capture dump, a folder of drawing details for each shot, use `--debug` with `--debug-capture-dump`. See [Capture](../usage/capture.md#capture-dump).
 
 ```bash
-./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
+./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --debug-capture-dump
 ```
 
 ## Debug and profiling options
@@ -137,24 +137,27 @@ These options help find problems. Users don't need them; every other option is i
 
 | Option | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `--particle-debug`, `--particle-debug-bounds` | | off | Draw particle bounds |
-| `--particle-debug-velocity` | | off | Draw particle velocity |
-| `--particle-debug-velocity-scale` | `<f>` | 0.05 | Velocity arrow length |
-| `--particle-debug-max-particles` | `<n>` | 128 | Max particles drawn |
+| `--debug-particles`, `--debug-particles-bounds` | | off | Draw particle bounds |
+| `--debug-particles-velocity` | | off | Draw particle velocity |
+| `--debug-particles-velocity-scale` | `<f>` | 0.05 | Velocity arrow length |
+| `--debug-particles-max` | `<n>` | 128 | Max particles drawn |
 
-### Debug builds only
+### Debug options
+
+These need `--debug` in every build. Without it, a release build ignores them. `--debug-sandbox` and `--debug-toggle-ui` stop with an error instead.
 
 | Option | Value | Default | What it does |
 | --- | --- | --- | --- |
-| `--layer-size` | `<WxH>` | — | Small test rectangle, e.g. `320x180` |
-| `--layer-anchor` | `<edges>` | — | Where the small rectangle sits, e.g. `top-left` |
-| `--toggle-debug-ui` | | off | Show or hide the debug panel of the running wallpaper on this output |
-| `--disable-effects` | `<pattern>` | — | Turn off effects matching a name (`*/all` = all) |
-| `--disable-particles` | | off | Turn off particles |
-| `--disable-bloom` | | off | Turn off bloom |
-| `--sandbox` | | off | Run the effect sandbox |
-| `--no-ui` | | off | Start without the debug UI |
-| `--capture-dump` | | off | Also save a diagnostics folder for each capture shot |
+| `--debug` | | off | Turn on the debug panel and these options |
+| `--debug-layer-size` | `<WxH>` | — | Small test rectangle, e.g. `320x180` |
+| `--debug-layer-anchor` | `<edges>` | — | Where the small rectangle sits, e.g. `top-left` |
+| `--debug-toggle-ui` | | off | Show or hide the debug panel of the running wallpaper on this output |
+| `--debug-no-effects` | `<pattern>` | — | Turn off effects matching a name (`*/all` = all) |
+| `--debug-no-particles` | | off | Turn off particles |
+| `--debug-no-bloom` | | off | Turn off bloom |
+| `--debug-sandbox` | | off | Run the effect sandbox |
+| `--debug-no-ui` | | off | Start without the debug UI |
+| `--debug-capture-dump` | | off | Also save a capture dump for each shot |
 
 ## Add a distro to the install script
 

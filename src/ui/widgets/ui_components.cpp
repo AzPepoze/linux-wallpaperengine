@@ -1,7 +1,5 @@
 #include "ui/widgets/ui_components.h"
 
-#if DEBUG_BUILD
-
 #include <cstdio>
 
 namespace UiComponents {
@@ -62,5 +60,3 @@ void PercentageBar(const char* label, float percentage, float height) {
 }
 
 }  // namespace UiComponents
-
-#endif  // DEBUG_BUILD

@@ -359,8 +359,18 @@ void AudioEngine::stopWatcher() {
 // Audio thread callbacks
 // ============================
 
+void audio_engine_internal::readPlayback(ma_engine* engine, const std::atomic<bool>& paused, void* output,
+                                         ma_uint32 frame_count, ma_format format, ma_uint32 channels) {
+    if (paused.load(std::memory_order_relaxed)) {
+        ma_silence_pcm_frames(output, frame_count, format, channels);
+        return;
+    }
+    ma_engine_read_pcm_frames(engine, output, frame_count, nullptr);
+}
+
 void AudioEngine::Impl::playbackCallback(ma_device* device, void* output, const void*, ma_uint32 frame_count) {
     auto* impl = static_cast<Impl*>(device->pUserData);
-    ma_engine_read_pcm_frames(&impl->engine, output, frame_count, nullptr);
+    audio_engine_internal::readPlayback(&impl->engine, impl->paused, output, frame_count, device->playback.format,
+                                        device->playback.channels);
     impl->playback_callbacks.fetch_add(1, std::memory_order_relaxed);
 }

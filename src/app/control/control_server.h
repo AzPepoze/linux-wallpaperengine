@@ -20,6 +20,7 @@ class ControlServer {
     void poll(std::vector<SwitchRequest>& out);
     // Closes the socket and unlinks it. Idempotent.
     void close();
+    void setDebugAllowed(bool allowed);
     bool bound() const {
         return listen_fd_ >= 0;
     }
@@ -27,6 +28,7 @@ class ControlServer {
    private:
     int listen_fd_ = -1;
     std::string path_;
+    bool debug_allowed_ = true;
 };
 
 #endif  // CONTROL_SERVER_H

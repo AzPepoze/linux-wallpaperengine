@@ -76,6 +76,11 @@ bool parseAnchor(const std::string& text, uint32_t& mask) {
     return true;
 }
 
+int scaledSize(int logical, uint32_t scale120) {
+    const uint64_t units = static_cast<uint64_t>(logical) * scale120;
+    return static_cast<int>((units + kScaleUnit / 2) / kScaleUnit);
+}
+
 int findOutput(const std::vector<std::string>& names, const std::string& wanted) {
     if (wanted.empty()) return -1;
     for (size_t i = 0; i < names.size(); ++i)

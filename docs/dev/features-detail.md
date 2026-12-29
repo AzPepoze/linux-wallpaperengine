@@ -70,6 +70,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
     - Frames stream to the engine with automatic fallback: a zero-copy DMA-BUF the engine samples directly, else an offscreen render-control target with asynchronous readback, else an in-process widget grab
     - `--web-transport auto|dma-buf|off-screen|snapshot` (or the `web_transport` key in `config.json`) selects the transport; the CLI flag overrides the config
     - Sends the `project.json` user properties (defaults) to the page as JSON
+    - Pausing freezes the page: it is hidden, muted and set to Qt's Frozen lifecycle state (no scripts, timers, animation or sound); resuming restores the active state and the earlier mute state
   - Missing
     - Not built by default; without the flag a web wallpaper fails to load
     - File and directory properties, live property changes
@@ -91,6 +92,7 @@ Related: [wallpaper-engine-assets.md](wallpaper-engine-assets.md) lists what the
 - [x] Type-agnostic: scene, video and web wallpapers all switch through the same compositor, and scene 3D model objects are included
 - [-] Single-instance control
   - Works: launching with a wallpaper for a display that already runs an instance hands the switch over a Unix socket in `$XDG_RUNTIME_DIR/linux-wallpaperengine/` and exits; `--no-control` opts out
+  - Works: `--pause` and `--resume` (optionally with `-r <output>`) send a control request to the running wallpapers and exit; the frame loop skips frames while paused, and audio stays silent with each sound at its position. Command line only, never from `config.json`. Exit 1 when nothing runs or every instance rejects the request
   - Missing: no explicit switch command separate from launching with a path, and no per-output targeting when a path is not the first argument
 - [-] Bricks (#16) and glass shatter (#23)
   - Works: geometry generated on the CPU (falling brick quads, a tessellated shard plane) since this renderer has no geometry-shader stage
@@ -504,10 +506,10 @@ Reference: [SceneScript documentation](https://docs.wallpaperengine.io/en/scene/
 
 - [x] Vulkan renderer (sokol) with GPU selection (`--list-gpus`, `--gpu`), frame cap (`-f`/`--fps`) and scaling (`--scaling default|fit|fill|stretch`)
 - [x] Compatibility with upstream launcher flags: unsupported options (for example `--noautomute`, `--screen-span`) are recognized and value-parsed so they never become the wallpaper path, then logged as `ignoring unsupported option`
-- [x] Info and listing flags: `-V`/`--version` (also names the build, `azpepoze`; the GUI reads it to recognize the engine), `--list-outputs` (Wayland or X11 output names for `-r`), `--list-transitions`, `-l`/`--list-properties` (same layout as upstream, with `--set-property` and GUI-saved values applied)
+- [x] Info and listing flags: `-V`/`--version` (also names the build, `azpepoze`; the GUI reads it to recognize the engine), `--help-json` (every option as JSON for a settings page), `--list-outputs` (Wayland or X11 output names for `-r`), `--list-transitions`, `-l`/`--list-properties` (same layout as upstream, with `--set-property` and GUI-saved values applied)
 - [x] Logging and config flags: `--log-level debug|info|warn|error`, `-q`/`--quiet`, and `--config <path>` to read a `config.json` from another place
 - [x] `--disable-parallax` turns camera parallax off; `--disable-mouse` keeps the wallpaper from receiving mouse input or reading the global pointer
-- [-] Wayland wlr-layer-shell backend (`-r`/`--screen-root`, `--layer`; debug builds also `--layer-size`, `--layer-anchor`)
+- [-] Wayland wlr-layer-shell backend (`-r`/`--screen-root`, `--layer`; with `--debug` also `--debug-layer-size`, `--debug-layer-anchor`)
   - Works: background, bottom, top and overlay layers, anchoring, output selection, pointer motion and buttons, parallax
   - Missing: `--scaling stretch` and `--clamp` are accepted but ignored
 - [-] GNOME extension backend (`--backend gnome`, GNOME 48-51)
@@ -516,7 +518,7 @@ Reference: [SceneScript documentation](https://docs.wallpaperengine.io/en/scene/
 - [x] Headless capture ([Capture](../usage/capture.md)): `--capture`, `--capture-every`, `--capture-dir` and the other `--capture-*` flags, and `--screenshot` for one file
   - Works: PNG shots at scene times, repeats by interval or every frame, `manifest.json` with the times of each shot, and a fixed step so the same wallpaper gives the same picture
   - Missing: video and web wallpapers may not move exactly with scene time
-- [x] Debug-build diagnostics: `--capture-dump` folder per shot (render graph, shaders, uniforms), `--disable-effects`, `--disable-particles`, `--disable-bloom`, `--sandbox`, `--no-ui`, and an ImGui inspector
+- [x] Debug options (`--debug`): `--debug-capture-dump` folder per shot (render graph, shaders, uniforms), `--debug-no-effects`, `--debug-no-particles`, `--debug-no-bloom`, `--debug-sandbox`, `--debug-no-ui`, and an ImGui inspector
 - [x] Scene-tree search by name or ID: results show IDs and parent paths; selecting a result expands its ancestors, and clearing search preserves the selection. Automatic scrolling is limited to revealing search selections.
 - [x] Debug selection bounds: image/text outlines follow rotated placement; selected groups show descendant outlines, combined bounds and world origin
 - [x] Headless scene-data corpus checks: `bin/debug/scene_parser_tests --corpus <workshop-content-dir>` checks metadata, object retention, IDs, parent links, finite scales and numeric scale bindings through the production parser. These checks do not verify GPU output or unsupported scene features.

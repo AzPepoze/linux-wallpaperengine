@@ -107,6 +107,8 @@ Effects use the original transition shaders from your Wallpaper Engine install. 
 
 To start a second, separate wallpaper instead, add `--no-control`.
 
+To freeze the running wallpapers, run `linux-wallpaperengine --pause`; run `linux-wallpaperengine --resume` to continue. Add `-r <output>` to change one output only. These two flags only work on the command line: a `config.json` key never pauses a wallpaper.
+
 </details>
 
 <details>
@@ -177,7 +179,7 @@ See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 | `--downscale <mode>` | `auto` | How textures are drawn when shown smaller than their size. The values are below |
 | `--intro-zoom <factor>` | 1.0 | Start zoomed in and ease to 1.0. `1.0` is off |
 | `--intro-duration <seconds>` | 4 | Length of the start zoom |
-| `--gpu <id>` | auto | Pick a GPU by index or name |
+| `--gpu <id>` | auto | Pick a GPU by index or name. `--help` shows the names of your GPUs |
 | `--list-gpus` | | List GPUs, then exit |
 | `--video-ram` | off | Load videos into RAM instead of streaming them |
 
@@ -200,7 +202,7 @@ See [Platforms](../desktops/platforms.md) for which desktop uses which backend.
 | --- | --- | --- |
 | `-s --silent` | off | Mute. The visualizer keeps working. `--mute` and `--no-audio` also work |
 | `--volume <n>` | 100 | Volume, from `0` to `100` |
-| `--audio-device <name>` | system output | Output to play on. Part of the name is enough. `default` means the system output. While the named output is missing, sound plays on the system output; it returns to the named output when that comes back |
+| `--audio-device <name>` | system output | Output to play on. `--help` shows the names of your outputs; part of the name is enough. `default` means the system output. While the named output is missing, sound plays on the system output; it returns to the named output when that comes back |
 | `--list-audio-devices` | | List outputs, then exit |
 | `--no-audio-processing` | off | Stop reading the sound for the visualizer. The visualizer stays at zero and uses less CPU. Sound still plays |
 
@@ -222,6 +224,8 @@ To use the same output every time, set `audio_device` in `config.json`.
 | `--transition-duration <ms>` | 1000 | Length of the switch, in milliseconds |
 | `--transition-mode <mode>` | `freeze` | Whether the old wallpaper stops (`freeze`) or keeps playing (`continue`) during the switch |
 | `--list-transitions` | | Print the effect names, then exit |
+| `--pause` | | Freeze every running wallpaper, or only the one on `-r <output>`; picture, sound and decoding stop |
+| `--resume` | | Continue paused wallpapers from the same moment |
 | `--no-control` | off | Start a separate wallpaper instead of handing off to the running one |
 
 ### Wallpaper files
@@ -249,12 +253,21 @@ To use the same output every time, set `audio_device` in `config.json`.
 | Option | Default | Description |
 | --- | --- | --- |
 | `-h --help` | | Print every option, then exit |
-| `-V --version` | | Print the version and whose build it is, for example `linux-wallpaperengine 0.3.1 (azpepoze)`, then exit |
+| `-V --version` | | Print the version and whose build it is, for example `linux-wallpaperengine 0.3.2 (azpepoze)`, then exit |
+| `--help-json` | | Print every option as JSON (schema 1: groups, names, kind, default, choices, whether another value than the choices is accepted (`custom`), and whether a settings page or a running wallpaper uses it; `settings` lists the settings page sections and their option order), then exit |
 | `--config <path>` | — | Read this `config.json` instead of searching for one |
 | `--log-level <level>` | `info` | Lowest log level to print: `debug`, `info`, `warn` or `error`. Debug builds use `debug` by default |
 | `-q --quiet` | off | Print only errors. Wins over `--log-level` |
 
-The options that print and exit (`--version`, `--list-*`) print only their result. Logs are limited to errors while they run.
+The options that print and exit (`--version`, `--help-json`, `--list-*`) print only their result. Logs are limited to errors while they run.
+
+### Debug
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--debug` | off | Turn on the debug panel and the debug options. Only then does `--help` list them. A debug build has them on already |
+
+On a desktop layer the debug panel starts hidden with `--debug`. Click the wallpaper and press `F8` to open it. The debug options are listed in [Development](../dev/development.md#debug-and-profiling-options).
 
 ## Config file
 

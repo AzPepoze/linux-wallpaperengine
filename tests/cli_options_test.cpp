@@ -10,6 +10,7 @@
 
 #include "shared/core/build_config.h"
 #include "shared/core/config_candidates.h"
+#include "shared/core/debug_mode.h"
 #include "test_util.h"
 
 namespace {
@@ -41,9 +42,27 @@ int main() {
     fputs(
         "{\"scaling_mode\":\"fill\",\"parallax_smoothing\":0.25,\"parallax_scale\":40.0,"
         "\"transition\":\"crt\",\"web_transport\":\"snapshot\",\"effect_resolution\":\"native\","
-        "\"screen_root\":\"DP-9\",\"fps_limit\":60,\"volume\":40,\"layer\":\"bottom\"}",
+        "\"screen_root\":\"DP-9\",\"fps_limit\":60,\"volume\":40,\"layer\":\"bottom\","
+        "\"pause\":true,\"resume\":true}",
         config);
     fclose(config);
+
+    {
+        const CliOptions opts = parse({"app", "/wp"});
+        CHECK(!opts.control.pause && !opts.control.resume);
+        CHECK(opts.control.target_output.empty());
+        CHECK(opts.display.screen_root == "DP-9");
+    }
+    {
+        const CliOptions opts = parse({"app", "--pause", "-r", "DP-2"});
+        CHECK(opts.control.pause && !opts.control.resume);
+        CHECK(opts.control.target_output == "DP-2");
+    }
+    {
+        const CliOptions opts = parse({"app", "--resume"});
+        CHECK(!opts.control.pause && opts.control.resume);
+        CHECK(opts.control.target_output.empty());
+    }
 
     // config.json fills in when the CLI flag is absent.
     {
@@ -187,10 +206,26 @@ int main() {
               (DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO));
     }
 
-#if DEBUG_BUILD
-    // Only --capture-dump turns the diagnostics bundle on; the old --diagnose flag is gone.
     {
-        const CliOptions opts = parse({"app", "--capture", "0.5", "--capture-dump", "/wp"});
+        CHECK(parse({"app", "/wp"}).debug == (DEBUG_BUILD != 0));
+        CHECK(parse({"app", "--debug", "/wp"}).debug);
+        const CliOptions opts = parse({"app", "--debug-layer-size", "320x180", "--debug-no-effects", "bloom", "/wp"});
+        CHECK(opts.wallpaper.path == "/wp");
+        CHECK(opts.display.layer_size == (DEBUG_BUILD ? "320x180" : ""));
+        CHECK(opts.diagnostics.disable_effects == (DEBUG_BUILD ? "bloom" : ""));
+    }
+    {
+        const CliOptions opts =
+            parse({"app", "--debug", "--debug-layer-size", "320x180", "--debug-no-particles", "/wp"});
+        CHECK(opts.display.layer_size == "320x180");
+        CHECK(opts.diagnostics.disable_particles);
+        CHECK(opts.wallpaper.path == "/wp");
+    }
+
+#if DEBUG_BUILD
+    // Only --debug-capture-dump turns the capture dump on; the old --diagnose flag is gone.
+    {
+        const CliOptions opts = parse({"app", "--capture", "0.5", "--debug-capture-dump", "/wp"});
         CHECK(opts.diagnostics.enabled);
         CHECK(opts.audio.no_audio);
     }
@@ -224,6 +259,27 @@ int main() {
         CHECK(opts.info.log_level == LOG_LEVEL_WARN);
         CHECK(configPathOverride() == "other.json");
         configPathOverride().clear();
+    }
+
+    {
+        CHECK(parse({"app", "-s", "/wp"}).audio.silent);
+        CHECK(parse({"app", "--mute", "/wp"}).audio.silent);
+        CHECK(parse({"app", "--no-audio", "/wp"}).audio.silent);
+        CHECK(!parse({"app", "/wp"}).audio.silent);
+    }
+
+    {
+        const CliOptions opts = parse({"app", "/wp"});
+        CHECK(opts.transition.duration_ms == 1000);
+        const ResolvedOption* mode = findResolved(opts, "transition_mode");
+        CHECK(mode && mode->value == "freeze");
+        CHECK(parse({"app", "--transition-mode", "continue", "/wp"}).transition.mode == "continue");
+    }
+
+    {
+        const CliOptions opts = parse({"app", "--help-json", "--version", "/wp"});
+        CHECK(opts.info.help_json && opts.info.version);
+        CHECK(opts.wallpaper.path == "/wp");
     }
 
     WindowGeometry window;

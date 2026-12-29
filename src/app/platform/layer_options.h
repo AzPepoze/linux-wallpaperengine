@@ -27,6 +27,10 @@ bool parseAnchor(const std::string& text, uint32_t& mask);
 
 int findOutput(const std::vector<std::string>& names, const std::string& wanted);
 
+constexpr uint32_t kScaleUnit = 120;
+
+int scaledSize(int logical, uint32_t scale120);
+
 }  // namespace layer_options
 
 #endif  // LAYER_OPTIONS_H

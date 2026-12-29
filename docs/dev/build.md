@@ -116,8 +116,8 @@ There are two modes:
 
 | Mode | Use it for | Command | Program is in |
 | --- | --- | --- | --- |
-| Release | Everyday use. Fastest, smallest, no debug tools | `xmake release` | `bin/release/` |
-| Debug | Developers. Adds a debug window, render diagnostics and the effect sandbox | `xmake dev` | `bin/debug/` |
+| Release | Everyday use. Fastest, smallest. The debug window and options are there but off until `--debug` | `xmake release` | `bin/release/` |
+| Debug | Developers. Adds a debug window, the capture dump and the effect sandbox, all on without `--debug` | `xmake dev` | `bin/debug/` |
 
 Both modes compile with Clang:
 
@@ -130,7 +130,7 @@ Each mode keeps its own compiled files, so switching between `xmake dev` and `xm
 
 ## Version
 
-The version lives in the `VERSION` file, for example `0.3.1`. A build made on the matching git tag (`v0.3.1`) prints just that. Any other build adds the commits since the tag and the commit, for example `0.3.1-87-g2a8d08a`. Check it with:
+The version lives in the `VERSION` file, for example `0.3.2`. A build made on the matching git tag (`v0.3.2`) prints just that. Any other build adds the commits since the tag and the commit, for example `0.3.2-87-g2a8d08a`. Check it with:
 
 ```bash
 xmake dev -- --version
@@ -219,10 +219,10 @@ xmake f --help
 
 ## Debug-only tools
 
-These only work in a debug build.
+These need `--debug`. A release build has them too, but they are off without the flag.
 
-- **Debug-only options:** `--sandbox`, `--capture-dump` and the rest are only listed in a debug build's help. See [Development](development.md#debug-builds-only).
-- **Diagnostics:** `--capture-dump` saves output to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
+- **Debug options:** `--debug-sandbox`, `--debug-capture-dump` and the rest are only listed in `--help` with `--debug`. See [Development](development.md#debug-options).
+- **Capture dump:** `--debug-capture-dump` saves the drawing details of each shot to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
 - **Effect sandbox:** this builds the debug build and starts the sandbox:
 
   ```bash

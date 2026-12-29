@@ -102,5 +102,59 @@ int main() {
         CHECK(!legacy.has_fps);
         CHECK(legacy.fps == 0);
     }
+    {
+        SwitchRequest settings;
+        settings.path = "/wp";
+        settings.paused = true;
+        settings.has_paused = true;
+        settings.disable_mouse = true;
+        settings.has_disable_mouse = true;
+        settings.disable_parallax = false;
+        settings.has_disable_parallax = true;
+        const std::string settings_json = encodeSwitchRequest(settings);
+        CHECK(settings_json.find("\"paused\":true") != std::string::npos);
+        CHECK(settings_json.find("\"disable_mouse\":true") != std::string::npos);
+        CHECK(settings_json.find("\"disable_parallax\":false") != std::string::npos);
+
+        SwitchRequest settings_decoded;
+        std::string settings_error;
+        CHECK(decodeSwitchRequest(settings_json, settings_decoded, settings_error));
+        CHECK(settings_decoded.has_paused && settings_decoded.paused);
+        CHECK(settings_decoded.has_disable_mouse && settings_decoded.disable_mouse);
+        CHECK(settings_decoded.has_disable_parallax && !settings_decoded.disable_parallax);
+
+        SwitchRequest unset;
+        unset.path = "/wp";
+        const std::string unset_json = encodeSwitchRequest(unset);
+        CHECK(unset_json.find("\"paused\"") == std::string::npos);
+        CHECK(unset_json.find("\"disable_mouse\"") == std::string::npos);
+        CHECK(unset_json.find("\"disable_parallax\"") == std::string::npos);
+    }
+    {
+        const char* path_less[] = {
+            "{\"volume\":50}",
+            "{\"muted\":true}",
+            "{\"audio_processing\":false}",
+            "{\"audio_device\":\"default\"}",
+            "{\"fps\":30}",
+            "{\"paused\":true}",
+            "{\"disable_mouse\":true}",
+            "{\"disable_parallax\":true}",
+            "{\"toggle_debug_ui\":true}",
+        };
+        for (const char* json : path_less) {
+            SwitchRequest accepted;
+            std::string accepted_error;
+            CHECK(decodeSwitchRequest(json, accepted, accepted_error));
+        }
+        SwitchRequest empty_request;
+        std::string empty_error;
+        CHECK(!decodeSwitchRequest("{}", empty_request, empty_error));
+        CHECK(empty_error == "missing path");
+        SwitchRequest debug_off;
+        std::string debug_off_error;
+        CHECK(!decodeSwitchRequest("{\"toggle_debug_ui\":false}", debug_off, debug_off_error));
+        CHECK(debug_off_error == "missing path");
+    }
     return test::finish("control protocol checks");
 }

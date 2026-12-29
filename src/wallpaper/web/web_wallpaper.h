@@ -23,13 +23,19 @@ class WebWallpaper : public Scene2DWallpaper {
     bool load(const std::string& path, EngineContext& ctx) override;
     void update(float dt, EngineContext& ctx) override;
     void handleInput(const sapp_event* event, EngineContext& ctx) override;
+    void pause() override;
+    void resume() override;
     void clear() override;
+    bool firstFrameSeen() const {
+        return first_frame_seen_;
+    }
 
    private:
     void pollChild();
     void pollDmaBuf();
     bool firstPaintedFrame();
     const char* activeFrameTransport() const;
+    void setHelperPaused(bool paused);
     void stopChild();
 
     pid_t child_pid_ = -1;
@@ -40,6 +46,7 @@ class WebWallpaper : public Scene2DWallpaper {
     sg_image image_ = {};
     uint64_t last_frame_counter_ = 0;
     bool first_frame_seen_ = false;
+    bool paused_ = false;
     uint32_t width_ = 0;
     uint32_t height_ = 0;
 

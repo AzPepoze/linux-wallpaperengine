@@ -2,6 +2,8 @@
 
 #include <QColor>
 #include <QCoreApplication>
+#include <QMetaEnum>
+#include <QMetaObject>
 #include <QMouseEvent>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -67,6 +69,38 @@ void renderQuickFrame(QQuickRenderControl& control) {
     control.sync();
     control.render();
     control.endFrame();
+}
+
+namespace {
+
+// The LifecycleState enum sits in a private Qt header, so its value comes from the item's meta-object by name.
+int lifecycleValue(const QQuickItem& item, const char* key) {
+    const QMetaObject* meta = item.metaObject();
+    const int index = meta->indexOfEnumerator("LifecycleState");
+    if (index < 0) return -1;
+    return meta->enumerator(index).keyToValue(key);
+}
+
+}  // namespace
+
+void setQuickViewPaused(QuickWebView& view, bool paused) {
+    if (!view.item) return;
+    QQuickItem& item = *view.item;
+    if (paused) {
+        view.audio_muted_before_pause = item.property("audioMuted").toBool();
+        item.setProperty("audioMuted", true);
+        item.setVisible(false);
+        item.setProperty("lifecycleState", lifecycleValue(item, "Frozen"));
+        return;
+    }
+    item.setProperty("lifecycleState", lifecycleValue(item, "Active"));
+    item.setVisible(true);
+    item.setProperty("audioMuted", view.audio_muted_before_pause);
+}
+
+bool quickViewFrozen(const QuickWebView& view) {
+    if (!view.item) return false;
+    return view.item->property("lifecycleState").toInt() == lifecycleValue(*view.item, "Frozen");
 }
 
 void sendQuickInput(QQuickWindow& window, const WebInputMessage& msg, uint32_t width, uint32_t height) {

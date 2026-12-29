@@ -19,6 +19,7 @@ struct LayerSurfaceConfig {
     uint32_t anchor = layer_options::kAnchorAll;
     int width = 0;
     int height = 0;
+    bool keyboard_focus = false;
 };
 
 // A wlr-layer-shell surface bound to one wl_output, plus the pointer events delivered to it.
@@ -43,7 +44,7 @@ class WaylandLayerSurface {
     wl_surface* surface() const;
     int pixelWidth() const;
     int pixelHeight() const;
-    int scale() const;
+    double scale() const;
     bool closed() const;
     bool takeResize();
     void setPointerHandler(PointerHandler handler);

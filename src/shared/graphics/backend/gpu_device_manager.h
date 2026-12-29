@@ -30,6 +30,7 @@ class LWE_HOST_API GpuDeviceManager {
 
     void init();
     const std::vector<GpuDeviceInfo>& getDevices() const;
+    std::vector<std::string> selectors() const;
     bool selectGpu(const std::string& selector);
     const GpuDeviceInfo& getSelectedGpu() const;
     // Starts the video driver on the first call, which takes about 0.3 s, so keep it out of the start path.

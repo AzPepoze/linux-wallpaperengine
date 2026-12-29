@@ -119,12 +119,12 @@ bool parseConfig(const CliOptions& cli, LayerSurfaceConfig& config) {
     config.layer = cli.display.layer;
     if (!cli.display.layer_size.empty() &&
         !layer_options::parseSize(cli.display.layer_size, config.width, config.height)) {
-        LOG_E("[LAYER] invalid --layer-size '%s' (use WxH)", cli.display.layer_size.c_str());
+        LOG_E("[LAYER] invalid --debug-layer-size '%s' (use WxH)", cli.display.layer_size.c_str());
         return false;
     }
     if (!cli.display.layer_anchor.empty() &&
         !layer_options::parseAnchor(cli.display.layer_anchor, config.anchor)) {
-        LOG_E("[LAYER] invalid --layer-anchor '%s'", cli.display.layer_anchor.c_str());
+        LOG_E("[LAYER] invalid --debug-layer-anchor '%s'", cli.display.layer_anchor.c_str());
         return false;
     }
     return true;
@@ -244,6 +244,7 @@ std::unique_ptr<LayerApp> LayerApp::create(const CliOptions& cli) {
     }
     LayerSurfaceConfig config;
     if (!parseConfig(cli, config)) return nullptr;
+    config.keyboard_focus = cli.debug;
 
     auto impl = std::make_unique<Impl>();
     impl->wayland = WaylandLayerSurface::create(config);

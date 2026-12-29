@@ -402,6 +402,25 @@ void WebWallpaper::handleInput(const sapp_event* event, EngineContext& ctx) {
     send(ctrl_fd_, &msg, sizeof(msg), MSG_DONTWAIT | MSG_NOSIGNAL);
 }
 
+void WebWallpaper::pause() {
+    setHelperPaused(true);
+}
+
+void WebWallpaper::resume() {
+    setHelperPaused(false);
+}
+
+void WebWallpaper::setHelperPaused(bool paused) {
+    if (paused_ == paused) return;
+    if (child_pid_ <= 0 || ctrl_fd_ < 0) return;
+
+    WebInputMessage msg = {};
+    msg.type = paused ? WEB_INPUT_PAUSE : WEB_INPUT_RESUME;
+    // The state changes only once the helper has the message, so a dropped send is not remembered as sent.
+    if (send(ctrl_fd_, &msg, sizeof(msg), MSG_DONTWAIT | MSG_NOSIGNAL) != static_cast<ssize_t>(sizeof(msg))) return;
+    paused_ = paused;
+}
+
 void WebWallpaper::stopChild() {
     if (ctrl_fd_ >= 0) {
         WebInputMessage shutdown = {};
@@ -451,6 +470,7 @@ void WebWallpaper::clear() {
     height_ = 0;
     last_frame_counter_ = 0;
     first_frame_seen_ = false;
+    paused_ = false;
     Scene2DWallpaper::clear();
 }
 
@@ -464,6 +484,8 @@ bool WebWallpaper::load(const std::string&, EngineContext&) {
 }
 void WebWallpaper::update(float, EngineContext&) {}
 void WebWallpaper::handleInput(const sapp_event*, EngineContext&) {}
+void WebWallpaper::pause() {}
+void WebWallpaper::resume() {}
 void WebWallpaper::clear() {}
 
 #endif  // LWE_WEB

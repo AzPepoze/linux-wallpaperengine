@@ -46,7 +46,6 @@ void RenderDiagnostics::shutdown(bool cancel_pending) {
 void RenderDiagnostics::init(const DiagnosticOptions& options) {
     config.enabled = options.enabled;
     config.capture_pass_images = true;
-    if (!options.enabled) return;
 
     size_t start = 0;
     const std::string& list = options.disable_effects;
@@ -71,7 +70,7 @@ void RenderDiagnostics::init(const DiagnosticOptions& options) {
         config.disable_bloom = true;
         effect_log.info("Bisect: bloom rendering disabled");
     }
-    effect_log.info("Effect diagnostic mode ENABLED (a full bundle is written for each capture shot)");
+    if (options.enabled) effect_log.info("Capture dump is on: a folder is written for each capture shot");
 }
 
 bool RenderDiagnostics::isEffectDisabled(int effect_index, const std::string& effect_path) const {
@@ -100,7 +99,7 @@ void RenderDiagnostics::beginShot(const std::string& output_dir, const EngineCon
 
     std::error_code ec;
     fs::create_directories(config.output_dir, ec);
-    effect_log.info(">>> Beginning diagnostic capture into '%s' <<<", config.output_dir.c_str());
+    effect_log.info("Writing the capture dump to '%s'", config.output_dir.c_str());
 }
 
 void RenderDiagnostics::onFrameEnd(uint64_t frame_index, EngineContext& ctx) {
@@ -159,10 +158,12 @@ void RenderDiagnostics::onFrameEnd(uint64_t frame_index, EngineContext& ctx) {
 }
 
 void RenderDiagnostics::registerShaderDump(const ShaderDump& dump) {
+    if (!config.enabled) return;
     shader_dumps_.push_back(dump);
 }
 
 void RenderDiagnostics::registerUniformProvenance(const PassUniformProvenance& prov) {
+    if (!config.enabled) return;
     provenance_list_.push_back(prov);
 }
 

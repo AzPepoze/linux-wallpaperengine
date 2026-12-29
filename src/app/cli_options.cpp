@@ -15,6 +15,7 @@
 #include "app/platform/layer_options.h"
 #include "shared/core/build_config.h"
 #include "shared/core/config_candidates.h"
+#include "shared/core/debug_mode.h"
 #include "shared/core/logger.h"
 #include "shared/core/user_message.h"
 
@@ -135,6 +136,10 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     const std::vector<std::string> args(argv, argv + argc);
     const cli_args::ScanResult scanned = cli_args::scan(args);
 
+    // --debug decides which debug-only rows bind below, so it is set before any binding.
+    lwe::debug::setEnabled(scanned.has("debug"));
+    opts.debug = lwe::debug::enabled();
+
     // The config path is read before the rest of the parse runs, because
     // flag_config and the engine path lookup depend on the override.
     scanned.value("config", opts.info.config_path);
@@ -250,18 +255,18 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     auto flag = [&](const char* key) { return scanned.has(key); };
 
     // ============================
-    // Bind: diagnostics flags
+    // Bind: debug flags
     // ============================
-#if DEBUG_BUILD
-    opts.sandbox = flag("sandbox");
-    opts.no_ui = flag("no_ui");
-    {
-        std::string value;
-        if (scanned.value("disable_effects", value)) opts.diagnostics.disable_effects = value;
+    if (opts.debug) {
+        opts.sandbox = flag("sandbox");
+        opts.no_ui = flag("no_ui");
+        {
+            std::string value;
+            if (scanned.value("disable_effects", value)) opts.diagnostics.disable_effects = value;
+        }
+        opts.diagnostics.disable_particles = flag("disable_particles");
+        opts.diagnostics.disable_bloom = flag("disable_bloom");
     }
-    opts.diagnostics.disable_particles = flag("disable_particles");
-    opts.diagnostics.disable_bloom = flag("disable_bloom");
-#endif
 
     // ============================
     // Bind: wallpaper
@@ -384,10 +389,10 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     }
     opts.display.list_outputs = flag("list_outputs");
     opts.display.install_gnome_support = flag("install_gnome_support");
-#if DEBUG_BUILD
-    opts.display.layer_size = text("layer_size");
-    opts.display.layer_anchor = text("layer_anchor");
-#endif
+    if (opts.debug) {
+        opts.display.layer_size = text("layer_size");
+        opts.display.layer_anchor = text("layer_anchor");
+    }
 
     // ============================
     // Bind: transition
@@ -414,11 +419,14 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     opts.control.no_control = flag("no_control");
     opts.control.toggle_debug_ui = flag("toggle_debug_ui");
+    opts.control.pause = flag("pause");
+    opts.control.resume = flag("resume");
+    opts.control.target_output = flag("screen_root") ? text("screen_root") : std::string();
 
     // ============================
     // Bind: audio
     // ============================
-    opts.audio.silent = flag("no_audio") || flag("silent");
+    opts.audio.silent = flag("silent");
     opts.audio.no_audio = opts.no_ui;
     opts.audio.no_audio_processing = flag("no_audio_processing");
     opts.audio.list_audio_devices = flag("list_audio_devices");
@@ -479,32 +487,28 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
         scanned.value("capture_fps", flags.fps);
         scanned.value("screenshot", flags.screenshot);
         scanned.value("screenshot_delay", flags.screenshot_delay);
-#if DEBUG_BUILD
-        flags.dump = flag("capture_dump");
-#endif
+        flags.dump = opts.debug && flag("capture_dump");
         opts.capture = capture::parseCaptureOptions(flags);
     }
     if (opts.capture.enabled) forceCaptureHeadless(opts);
-#if DEBUG_BUILD
-    opts.diagnostics.enabled = opts.capture.dump;
-#endif
+    if (opts.debug) opts.diagnostics.enabled = opts.capture.dump;
 
     // ============================
     // Bind: particles
     // ============================
-    opts.particles.debug_bounds = scanned.hasSpelling("particle_debug", "--particle-debug-bounds") ||
-                                  scanned.hasSpelling("particle_debug", "--particle-debug");
-    opts.particles.debug_velocity = flag("particle_debug_velocity") ||
-                                    scanned.hasSpelling("particle_debug", "--particle-debug");
+    opts.particles.debug_bounds = scanned.hasSpelling("particle_debug", "--debug-particles-bounds") ||
+                                  scanned.hasSpelling("particle_debug", "--debug-particles");
+    opts.particles.debug_velocity =
+        flag("particle_debug_velocity") || scanned.hasSpelling("particle_debug", "--debug-particles");
     if (scanned.has("particle_debug_velocity_scale")) {
         float value = 0.0f;
         if (parseStrictReal(text("particle_debug_velocity_scale"), value)) {
             opts.particles.debug_velocity_scale = value;
         } else {
             fprintf(stderr, "%s\n",
-                    invalidValueMessage("Invalid --particle-debug-velocity-scale '" +
+                    invalidValueMessage("Invalid --debug-particles-velocity-scale '" +
                                             text("particle_debug_velocity_scale") + "'; using 0.",
-                                        "--particle-debug-velocity-scale")
+                                        "--debug-particles-velocity-scale")
                         .c_str());
             opts.particles.debug_velocity_scale = 0.0f;
         }
@@ -515,9 +519,9 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
             opts.particles.max_particles = static_cast<int>(value);
         } else {
             fprintf(stderr, "%s\n",
-                    invalidValueMessage("Invalid --particle-debug-max-particles '" +
-                                            text("particle_debug_max_particles") + "'; using 0.",
-                                        "--particle-debug-max-particles")
+                    invalidValueMessage(
+                        "Invalid --debug-particles-max '" + text("particle_debug_max_particles") + "'; using 0.",
+                        "--debug-particles-max")
                         .c_str());
             opts.particles.max_particles = 0;
         }
@@ -528,6 +532,7 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     opts.info.help = cli_args::hasFlag(args, {"-h", "--help"});
     opts.info.version = flag("version");
+    opts.info.help_json = flag("help_json");
     {
         const log_level_t fallback_level = DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO;
         if (!parseLogLevel(text("log_level"), opts.info.log_level)) {

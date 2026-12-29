@@ -1,7 +1,5 @@
 #include "particle_inspector.h"
 
-#if DEBUG_BUILD
-
 #include <string>
 
 #include "imgui.h"
@@ -225,5 +223,3 @@ void showParticleLayerInspector(EngineContext& /*ctx*/, ParticleLayer& pl) {
 }
 
 }  // namespace Inspector
-
-#endif  // DEBUG_BUILD

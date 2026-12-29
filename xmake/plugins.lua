@@ -21,6 +21,13 @@ local function generate_wayland_protocols(target)
         layer_shell,
         path.join(shared, "stable/xdg-shell/xdg-shell.xml")
     }
+    local viewporter = path.join(shared, "stable/viewporter/viewporter.xml")
+    local fractional_scale = path.join(shared, "staging/fractional-scale/fractional-scale-v1.xml")
+    if os.isfile(viewporter) and os.isfile(fractional_scale) then
+        table.insert(protocols, viewporter)
+        table.insert(protocols, fractional_scale)
+        target:add("defines", "LWE_HAVE_FRACTIONAL_SCALE=1")
+    end
     for _, xml in ipairs(protocols) do
         local name = path.basename(xml)
         local header = path.join(outdir, name .. "-client-protocol.h")
@@ -57,8 +64,7 @@ if has_config("layer_shell") then
         set_kind("shared")
         set_group("plugins")
         set_warnings("all", "extra")
-        -- The layer asks for keyboard focus only in debug builds (DEBUG_BUILD), so the plugin must match the main binary.
-        add_rules("lwe.common", "lwe.engine_deps", "lwe.debug_define", "lwe.slang", "lwe.plugin")
+        add_rules("lwe.common", "lwe.engine_deps", "lwe.slang", "lwe.plugin")
         add_syslinks("wayland-client", "vulkan")
         add_defines("LWE_LAYER_SHELL=1")
         if has_config("xkbcommon") then

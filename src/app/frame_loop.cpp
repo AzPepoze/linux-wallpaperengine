@@ -1,32 +1,35 @@
 #include "app/frame_loop.h"
 
 #include <algorithm>
+#include <chrono>
+#include <thread>
 
 #include "app/frame_rate.h"
 #include "app/platform/pointer/global_pointer.h"
 #include "capture/capture_session.h"
 #include "shared/audio/audio_engine.h"
-#include "shared/core/build_config.h"
+#include "shared/core/debug_mode.h"
 #include "shared/core/logger.h"
 #include "shared/graphics/backend/gpu_timing.h"
 #include "shared/graphics/backend/performance_profile.h"
 #include "shared/graphics/backend/surface.h"
+#include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "shared/graphics/pointer_state.h"
 #include "shared/media/media_thumbnail_texture.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
 #include "sokol_time.h"
+#include "ui/debugger.h"
+#include "util/sokol_imgui.h"
 #include "wallpaper/2d/camera/parallax.h"
 #include "wallpaper/2d/input/pointer_input.h"
 #include "wallpaper/2d/scene_2d_wallpaper.h"
 #include "wallpaper/2d/script/media_events.h"
 #include "wallpaper/2d/script/script_engine.h"
 
-#if DEBUG_BUILD
-#include "shared/graphics/diagnostics/render_diagnostics.h"
-#include "ui/debugger.h"
-#include "util/sokol_imgui.h"
-#endif
+constexpr int kFrozenPollMs = 100;
+
+extern "C" bool lwe_headless_requested();
 
 static Scene2DRuntime* activeRuntime(WallpaperManager& mgr) {
     auto* s2d = dynamic_cast<Scene2DWallpaper*>(mgr.getActiveWallpaper());
@@ -60,9 +63,29 @@ static void updateGlobalPointer(EngineContext& ctx) {
     ctx.input.mouse_position_valid = true;
 }
 
-static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntime* runtime) {
-#if DEBUG_BUILD
-    if (ctx.runtime_mode == RuntimeMode::Sandbox && runtime) {
+// A resize while paused gets one fresh frame.
+static bool outputResized() {
+    static int width = -1;
+    static int height = -1;
+    const bool changed = surface::width() != width || surface::height() != height;
+    width = surface::width();
+    height = surface::height();
+    return changed;
+}
+
+static bool skipFrozenFrame(WallpaperManager& mgr) {
+    if (lwe_headless_requested() || !mgr.frozen()) return false;
+    return !mgr.takeRedraw();
+}
+
+static float frameStepSeconds(WallpaperManager& mgr) {
+    const bool resume_frame = mgr.takeResumeFrame();
+    if (resume_frame || mgr.frozen()) return 0.0f;
+    return (float)surface::frameDuration();
+}
+
+static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntime* runtime, float dt) {
+    if (lwe::debug::enabled() && ctx.runtime_mode == RuntimeMode::Sandbox && runtime) {
         const SandboxPreviewRect preview_rect = Debugger::sandboxPreviewRect();
         if (preview_rect.width > 0 && preview_rect.height > 0) {
             runtime->setOutputViewport(preview_rect.x, preview_rect.y, preview_rect.width, preview_rect.height);
@@ -70,7 +93,6 @@ static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntim
             runtime->resetOutputViewport();
         }
     }
-#endif
     if (runtime) runtime->updateViewport();
     updateGlobalPointer(ctx);
 
@@ -110,7 +132,6 @@ static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntim
         ctx.scene.general.clear_enabled ? SG_LOADACTION_CLEAR : SG_LOADACTION_DONTCARE;
     ctx.pass_action.colors[0].clear_value = {ctx.scene.general.clear_color[0], ctx.scene.general.clear_color[1],
                                              ctx.scene.general.clear_color[2], ctx.scene.general.clear_color[3]};
-    const float dt = (float)surface::frameDuration();
     ctx.frametime = dt;
     ctx.time += dt;
     AudioEngine::instance().update(dt);
@@ -155,7 +176,6 @@ static void updateFrame(EngineContext& ctx, WallpaperManager& mgr, Scene2DRuntim
     gpu_timing_end_pass(layers_token);
 }
 
-#if DEBUG_BUILD
 static void recordFrameProfile(EngineContext& ctx, uint64_t frame_start) {
     ctx.profiler.frame_ms = stm_ms(stm_since(frame_start));
     ctx.profiler.draw_calls = ctx.renderer.draw_calls;
@@ -178,12 +198,10 @@ static void recordFrameProfile(EngineContext& ctx, uint64_t frame_start) {
         ctx.profiler.history_offset = (ctx.profiler.history_offset + 1) % profiler_stats_t::HISTORY_SIZE;
     }
 }
-#endif
 
 void runFrame(EngineContext& ctx, WallpaperManager& mgr) {
-#if DEBUG_BUILD
-    const uint64_t frame_start = stm_now();
-#endif
+    const bool debug = lwe::debug::enabled();
+    const uint64_t frame_start = debug ? stm_now() : 0;
     const uint64_t profile_cpu_start = ctx.performance_profile ? stm_now() : 0;
     ctx.renderer.draw_calls = 0;
 
@@ -196,33 +214,37 @@ void runFrame(EngineContext& ctx, WallpaperManager& mgr) {
 
     // Replacement work starts and polls without blocking; commit happens at a frame boundary.
     mgr.pollControl(ctx);
+    mgr.freezeIfSettled();
+    if (outputResized() && mgr.paused()) mgr.requestRedraw();
+    if (skipFrozenFrame(mgr)) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(kFrozenPollMs));
+        return;
+    }
+    const bool pending = mgr.hasPendingWork();
+    const float dt = frameStepSeconds(mgr);
     mgr.beginPendingSwitch(ctx);
+    if (pending && mgr.paused()) mgr.requestRedraw();
 
-#if DEBUG_BUILD
-    const uint64_t update_start = stm_now();
-#endif
+    const uint64_t update_start = debug ? stm_now() : 0;
 
     Scene2DRuntime* runtime = activeRuntime(mgr);
     if (ctx.performance_profile) performance_profile::beginRender();
     const int update_token = gpu_timing_begin_pass("update");
-    updateFrame(ctx, mgr, runtime);
+    updateFrame(ctx, mgr, runtime, dt);
     capture::prepareFrameCapture(ctx.time, ctx.profiler.frame_index);
-#if DEBUG_BUILD
-    if (capture::captureDumpThisFrame()) RenderDiagnostics::instance().beginShot(capture::currentShotDir(), ctx);
-#endif
-    mgr.updateTransition((float)surface::frameDuration());
+    if (debug && capture::captureDumpThisFrame())
+        RenderDiagnostics::instance().beginShot(capture::currentShotDir(), ctx);
+    mgr.updateTransition(dt);
     gpu_timing_end_pass(update_token);
     // Continue mode steps the outgoing instance before the incoming one draws.
-    if (mgr.isTransitioning()) mgr.stepOutgoingForTransition(ctx, (float)surface::frameDuration());
+    if (mgr.isTransitioning()) mgr.stepOutgoingForTransition(ctx, dt);
     if (runtime && mgr.isTransitioning())
         runtime->setForceOffscreen(true);
     else if (runtime)
         runtime->setForceOffscreen(false);
 
-#if DEBUG_BUILD
-    ctx.profiler.update_ms = stm_ms(stm_since(update_start));
-    const uint64_t render_start = stm_now();
-#endif
+    if (debug) ctx.profiler.update_ms = stm_ms(stm_since(update_start));
+    const uint64_t render_start = debug ? stm_now() : 0;
 
     const bool offscreen_composition =
         runtime ? (runtime->requiresOffscreenComposition() || mgr.isTransitioning()) : false;
@@ -230,10 +252,9 @@ void runFrame(EngineContext& ctx, WallpaperManager& mgr) {
     if (offscreen_composition && runtime) runtime->draw();
     gpu_timing_end_pass(offscreen_token);
 
-#if DEBUG_BUILD
     // Captured before the swapchain pass, which cannot be nested.
-    if (mgr.isTransitioning() && RenderDiagnostics::instance().isCapturingFrame()) mgr.captureTransitionStage(ctx);
-#endif
+    if (debug && mgr.isTransitioning() && RenderDiagnostics::instance().isCapturingFrame())
+        mgr.captureTransitionStage(ctx);
 
     sg_pass pass = {};
     pass.action = ctx.pass_action;
@@ -261,28 +282,24 @@ void runFrame(EngineContext& ctx, WallpaperManager& mgr) {
 
     if (runtime) runtime->drawParticleDiagnostics();
 
-#if DEBUG_BUILD
-    ctx.profiler.render_ms = stm_ms(stm_since(render_start));
+    if (debug) {
+        ctx.profiler.render_ms = stm_ms(stm_since(render_start));
 
-    const uint64_t ui_start = stm_now();
-    const int ui_token = gpu_timing_begin_pass("ui/debugger");
-    Debugger::draw(ctx);
-    gpu_timing_end_pass(ui_token);
-    ctx.profiler.ui_ms = stm_ms(stm_since(ui_start));
-#endif
+        const uint64_t ui_start = stm_now();
+        const int ui_token = gpu_timing_begin_pass("ui/debugger");
+        Debugger::draw(ctx);
+        gpu_timing_end_pass(ui_token);
+        ctx.profiler.ui_ms = stm_ms(stm_since(ui_start));
+    }
 
     sg_end_pass();
     if (ctx.performance_profile) performance_profile::endRender();
     sg_commit();
-#if DEBUG_BUILD
-    RenderDiagnostics::instance().onFrameEnd(ctx.profiler.frame_index, ctx);
-#endif
+    if (debug) RenderDiagnostics::instance().onFrameEnd(ctx.profiler.frame_index, ctx);
     capture::onFrameComplete(ctx.time, ctx.profiler.frame_index, surface::offscreenColor());
     if (ctx.performance_profile) performance_profile::recordCpuFrame(stm_ms(stm_since(profile_cpu_start)));
 
-#if DEBUG_BUILD
-    recordFrameProfile(ctx, frame_start);
-#endif
+    if (debug) recordFrameProfile(ctx, frame_start);
 }
 
 static bool isMouseEvent(const sapp_event* e) {
@@ -300,11 +317,10 @@ static bool isMouseEvent(const sapp_event* e) {
 }
 
 void handleAppEvent(const sapp_event* e, EngineContext& ctx, WallpaperManager& mgr) {
+    const bool debug = lwe::debug::enabled();
     if (ctx.disable_mouse && isMouseEvent(e)) {
-#if DEBUG_BUILD
         // The debug panel still takes the mouse; the wallpaper does not.
-        simgui_handle_event(e);
-#endif
+        if (debug) simgui_handle_event(e);
         return;
     }
     if (e->type == SAPP_EVENTTYPE_MOUSE_ENTER) {
@@ -331,6 +347,7 @@ void handleAppEvent(const sapp_event* e, EngineContext& ctx, WallpaperManager& m
     } else if (e->type == SAPP_EVENTTYPE_RESIZED) {
         LOG_I("[APP] Window resized: window=%dx%d, framebuffer=%dx%d", e->window_width, e->window_height,
               e->framebuffer_width, e->framebuffer_height);
+        if (mgr.paused()) mgr.requestRedraw();
     } else if (e->type == SAPP_EVENTTYPE_SUSPENDED || e->type == SAPP_EVENTTYPE_ICONIFIED) {
         LOG_I("[APP] Application %s", e->type == SAPP_EVENTTYPE_SUSPENDED ? "suspended" : "iconified");
         mgr.pause();
@@ -341,11 +358,10 @@ void handleAppEvent(const sapp_event* e, EngineContext& ctx, WallpaperManager& m
 
     mgr.handleInput(e, ctx);
 
-#if DEBUG_BUILD
+    if (!debug) return;
     if (e->type == SAPP_EVENTTYPE_KEY_DOWN && e->key_code == SAPP_KEYCODE_F8) {
         ctx.debug.show_ui = !ctx.debug.show_ui;
         return;
     }
     if (simgui_handle_event(e)) return;
-#endif
 }

@@ -7,7 +7,7 @@
 #include <vector>
 
 struct DiagnosticOptions {
-    // Set from --capture-dump: every capture shot writes a diagnostics bundle.
+    // Set from --debug-capture-dump: every capture shot writes a capture dump.
     bool enabled = false;
     std::string disable_effects;
     bool disable_particles = false;

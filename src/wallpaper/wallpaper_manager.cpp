@@ -36,6 +36,7 @@
 #include "wallpaper/transition/transition_audio.h"
 #include "wallpaper/user_properties.h"
 #include "wallpaper/video/video_wallpaper.h"
+#include "wallpaper/web/web_wallpaper.h"
 #include "wallpaper/wallpaper_loader.h"
 
 namespace {
@@ -386,6 +387,19 @@ bool planObjectEdits(EngineContext& ctx, const wallpaper_engine::SceneObjectDocu
     return true;
 }
 
+bool scalingModeFromText(const std::string& text, scaling_mode_t& out) {
+    if (text == "fit") {
+        out = SCALING_FIT;
+    } else if (text == "stretch") {
+        out = SCALING_STRETCH;
+    } else if (text == "default" || text == "fill") {
+        out = SCALING_COVER;
+    } else {
+        return false;
+    }
+    return true;
+}
+
 bool sameParallax(const wallpaper_engine::SceneGeneralDocument& a, const wallpaper_engine::SceneGeneralDocument& b) {
     return a.camera_parallax_enabled == b.camera_parallax_enabled &&
            a.camera_parallax_amount == b.camera_parallax_amount && a.camera_parallax_delay == b.camera_parallax_delay &&
@@ -657,6 +671,8 @@ void WallpaperManager::pause() {
 }
 
 void WallpaperManager::resume() {
+    // A user pause outlives window suspend and minimize.
+    if (paused_) return;
     if (active_instance_ && active_instance_->wallpaper) active_instance_->wallpaper->resume();
 }
 
@@ -687,12 +703,15 @@ void WallpaperManager::pollControl(EngineContext& ctx) {
     if (!control_) return;
     std::vector<SwitchRequest> requests;
     control_->poll(requests);
+    if (paused_ && !requests.empty()) requestRedraw();
     for (SwitchRequest& request : requests) {
+        if (request.has_paused) setPaused(request.paused);
         if (request.toggle_debug_ui) {
             ctx.debug.show_ui = !ctx.debug.show_ui;
             continue;
         }
         applyAudioRequest(ctx, request);
+        applyLiveSettings(ctx, request);
         if (request.path.empty()) continue;
         if (active_instance_ && isSameWallpaper(*active_instance_, request) && !request.properties.empty()) {
             if (applyPropertiesInPlace(ctx, request.properties)) continue;
@@ -721,6 +740,72 @@ void WallpaperManager::applyAudioRequest([[maybe_unused]] EngineContext& ctx, co
                   userMessage("could not open output '" + request.audio_device + "'; audio stays silent.",
                               "Pick a device with --audio-device, or list them with --list-audio-devices.", {}, "", {})
                       .c_str());
+}
+
+void WallpaperManager::applyLiveSettings(EngineContext& ctx, const SwitchRequest& request) {
+    if (request.has_fps) ctx.fps_limit = request.fps;
+
+    const bool same_wallpaper = active_instance_ && isSameWallpaper(*active_instance_, request);
+    scaling_mode_t scaling = SCALING_FIT;
+    if ((request.path.empty() || same_wallpaper) && scalingModeFromText(request.scaling, scaling))
+        ctx.scene.scaling_mode = scaling;
+
+    if (request.has_disable_mouse) {
+        const bool turns_on = request.disable_mouse && !ctx.disable_mouse;
+        ctx.disable_mouse = request.disable_mouse;
+        if (turns_on) {
+            ctx.input.mouse_position_valid = false;
+            ctx.input.buttons = 0;
+        }
+    }
+
+    if (request.has_disable_parallax && request.disable_parallax != ctx.disable_parallax) {
+        ctx.disable_parallax = request.disable_parallax;
+        if (dynamic_cast<Scene2DWallpaper*>(getActiveWallpaper())) applyParallaxScene(ctx, ctx.scene.general);
+    }
+}
+
+void WallpaperManager::setPaused(bool paused) {
+    if (paused == paused_) return;
+    paused_ = paused;
+    AudioEngine::instance().setPaused(paused);
+    redraw_due_ = true;
+    if (paused) return;
+    resume_frame_ = true;
+    frozen_applied_ = false;
+    resume();
+}
+
+void WallpaperManager::freezeIfSettled() {
+    if (!paused_) return;
+    if (hasPendingWork()) {
+        frozen_applied_ = false;
+        return;
+    }
+    if (frozen_applied_) return;
+    frozen_applied_ = true;
+    pause();
+}
+
+bool WallpaperManager::hasPendingWork() const {
+    if (hasPendingSwitch() || load_job_ || outgoing_instance_ || !retired_jobs_.empty() || isTransitioning())
+        return true;
+    const auto* web = dynamic_cast<const WebWallpaper*>(getActiveWallpaper());
+    return web && !web->firstFrameSeen();
+}
+
+static bool takeFlag(bool& flag) {
+    const bool value = flag;
+    flag = false;
+    return value;
+}
+
+bool WallpaperManager::takeRedraw() {
+    return takeFlag(redraw_due_);
+}
+
+bool WallpaperManager::takeResumeFrame() {
+    return takeFlag(resume_frame_);
 }
 
 bool WallpaperManager::takePendingSwitch(SwitchRequest& out) {
@@ -765,12 +850,9 @@ bool WallpaperManager::beginPendingSwitch(EngineContext& ctx) {
         auto& instance = *job->instance;
         instance.pass_action = ctx.pass_action;
         instance.state.scene.scaling_mode = ctx.scene.scaling_mode;
-        if (request.scaling == "fit")
-            instance.state.scene.scaling_mode = SCALING_FIT;
-        else if (request.scaling == "stretch")
-            instance.state.scene.scaling_mode = SCALING_STRETCH;
-        else if (request.scaling == "default" || request.scaling == "fill")
-            instance.state.scene.scaling_mode = SCALING_COVER;
+        scaling_mode_t requested_scaling = SCALING_FIT;
+        if (scalingModeFromText(request.scaling, requested_scaling))
+            instance.state.scene.scaling_mode = requested_scaling;
         instance.state.is_pkg = request.is_pkg;
         instance.state.wallpaper_path = request.path;
         instance.state.source_path = request.path;

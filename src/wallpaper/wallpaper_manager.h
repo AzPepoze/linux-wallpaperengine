@@ -44,6 +44,22 @@ class WallpaperManager {
     }
     void pollControl(EngineContext& ctx);
     void applyAudioRequest(EngineContext& ctx, const SwitchRequest& request);
+    void applyLiveSettings(EngineContext& ctx, const SwitchRequest& request);
+
+    bool paused() const {
+        return paused_;
+    }
+    void setPaused(bool paused);
+    void freezeIfSettled();
+    bool hasPendingWork() const;
+    bool frozen() const {
+        return paused_ && !hasPendingWork();
+    }
+    void requestRedraw() {
+        redraw_due_ = true;
+    }
+    bool takeRedraw();
+    bool takeResumeFrame();
     bool hasPendingSwitch() const {
         return pending_switch_.has_value();
     }
@@ -95,6 +111,10 @@ class WallpaperManager {
     SharedAssets* shared_assets_ = nullptr;
     ControlServer* control_ = nullptr;
     std::optional<SwitchRequest> pending_switch_;
+    bool paused_ = false;
+    bool redraw_due_ = false;
+    bool resume_frame_ = false;
+    bool frozen_applied_ = false;
 
     // Output size the next textures are sized for. A change under box or lanczos reloads the wallpaper.
     void applyTextureBounds(EngineContext& ctx);

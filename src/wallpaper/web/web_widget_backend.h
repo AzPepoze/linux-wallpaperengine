@@ -5,6 +5,7 @@
 
 #include "wallpaper/web/frame_renderer.h"
 #include "wallpaper/web/web_ipc.h"
+#include "wallpaper/web/web_renderer_shared.h"
 
 class QTimer;
 class QWebEngineView;
@@ -24,6 +25,7 @@ class WidgetBackend : public FrameRenderer {
     void quit();
     void pollInput();
     void handleInput(const WebInputMessage& msg);
+    void setPaused(bool paused);
     void capture();
 
     WebFrameBuffer* frame_ = nullptr;
@@ -33,6 +35,8 @@ class WidgetBackend : public FrameRenderer {
     QWebEngineView* view_ = nullptr;
     QTimer* render_timer_ = nullptr;
     int ctrl_fd_ = -1;
+    PauseState pause_state_;
+    bool audio_muted_before_pause_ = false;
 };
 
 }  // namespace web_renderer

@@ -1,9 +1,6 @@
-#include "ui/debugger.h"
-
-#if DEBUG_BUILD
-
 #include "imgui.h"
 #include "shared/core/logger.h"
+#include "ui/debugger.h"
 
 void Debugger::drawLogsTab() {
     static bool show_warnings = true;
@@ -27,5 +24,3 @@ void Debugger::drawLogsTab() {
     }
     ImGui::EndChild();
 }
-
-#endif

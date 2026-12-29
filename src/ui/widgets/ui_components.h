@@ -1,15 +1,12 @@
 #ifndef UI_COMPONENTS_H
 #define UI_COMPONENTS_H
 
-#include "shared/core/build_config.h"
-
-#if DEBUG_BUILD
-
 #include <cstdarg>
 #include <string>
 #include <vector>
 
 #include "imgui.h"
+#include "shared/core/build_config.h"
 
 namespace UiComponents {
 
@@ -28,7 +25,5 @@ void TimelinePlot(const char* id, const float* values, int count, int offset, co
 void PercentageBar(const char* label, float percentage, float height = 18.0f);
 
 }  // namespace UiComponents
-
-#endif  // DEBUG_BUILD
 
 #endif  // UI_COMPONENTS_H

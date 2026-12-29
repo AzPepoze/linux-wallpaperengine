@@ -18,9 +18,8 @@ enum class CliGroup {
     Control,
     Audio,
     Web,
-    Diagnostics,
+    Debug,
     Capture,
-    Particles,
     Info,
     Compatibility,
     Count
@@ -32,16 +31,28 @@ enum class CliBuild { All, Debug };
 // How an option's value is read by the single resolve pass in cli_options.
 enum class OptionKind { Flag, String, Int, Real, Enum, Repeat };
 
+// Each row must pick one, or the build fails.
+enum class SettingsPage {
+    Undecided,
+    Hidden,
+    Shown,
+    ShownLive,
+};
+
 struct CliOption {
-    const char* names[4];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
+    const char* names[5];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
-    bool ignored = false;  // recognized for compatibility but reported as unsupported
-    const char* key = nullptr;     // config/record key; nullptr when never bound or recorded
+    SettingsPage page = SettingsPage::Undecided;
+    bool ignored = false;       // recognized for compatibility but reported as unsupported
+    const char* key = nullptr;  // config/record key; nullptr when never bound or recorded
     OptionKind kind = OptionKind::Flag;
-    const char* def = nullptr;     // default text; nullptr => not part of the resolve/record pass
-    const char* choices = nullptr; // pipe-separated Enum choices; nullptr otherwise
+    const char* def = nullptr;              // default text; nullptr => not part of the resolve/record pass
+    const char* choices = nullptr;          // pipe-separated choices; nullptr when there are none
+    std::string (*choices_fn)() = nullptr;
+    bool stops_without_debug = false;
+    bool custom_value = false;
 };
 
 // A help section and the options it owns; options are sentinel-terminated.
@@ -54,17 +65,46 @@ struct CliGroupDef {
 // The single declaration site, indexed by CliGroup; length is (int)CliGroup::Count.
 const CliGroupDef* cliGroups();
 
-// Prints the grouped option reference. Debug-only rows are hidden in release.
-void printHelp(FILE* out);
+enum class SettingsSection { General, Audio, Interaction, Advanced };
+
+const char* settingsSectionId(SettingsSection section);
+
+struct SettingsGroupDef {
+    SettingsSection section;
+    const char* heading;
+    const char* const* keys;
+};
+
+const SettingsGroupDef* settingsGroups();
+size_t settingsGroupCount();
+
+const CliOption* optionForKey(const char* key);
+
+// The caller fills this, so this file stays free of GPU code.
+using DetectedChoices = std::map<std::string, std::vector<std::string>>;
+
+std::vector<std::string> detectedFor(const DetectedChoices& detected, const CliOption& option);
+
+void printHelp(FILE* out, const DetectedChoices& detected = {});
+
+bool visible(const CliOption& option);
 
 // Options that consume the following argument unless written as --name=value.
 bool takesValue(const std::string& arg);
 
+// Only needs lwe::debug::setEnabled() to be called first.
+struct DebugOnlyUse {
+    std::string spelling;
+    bool stops;
+};
+
+std::vector<DebugOnlyUse> debugOnlyUses(const std::vector<std::string>& args);
+
 // Result of one pass over argv against the option table.
 struct ScanResult {
-    std::map<std::string, std::string> values;                        // key -> last value (flags excluded)
-    std::map<std::string, std::vector<std::string>> repeats;          // key -> every value, in order
-    std::map<std::string, std::vector<std::string>> spellings;        // key -> spellings seen, in order
+    std::map<std::string, std::string> values;                  // key -> last value (flags excluded)
+    std::map<std::string, std::vector<std::string>> repeats;    // key -> every value, in order
+    std::map<std::string, std::vector<std::string>> spellings;  // key -> spellings seen, in order
     std::string positional;
     std::vector<std::string> unknown;
 

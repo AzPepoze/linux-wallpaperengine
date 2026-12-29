@@ -53,10 +53,19 @@ static void checkOutputs() {
     CHECK(findOutput({}, "DP-4") == -1);
 }
 
+static void checkScaledSizes() {
+    CHECK(scaledSize(1600, 144) == 1920);
+    CHECK(scaledSize(900, 144) == 1080);
+    CHECK(scaledSize(1600, 240) == 3200);
+    CHECK(scaledSize(1707, 180) == 2561);
+    CHECK(scaledSize(480, 120) == 480);
+}
+
 int main() {
     checkLayers();
     checkSizes();
     checkAnchors();
     checkOutputs();
+    checkScaledSizes();
     return test::finish("layer option checks");
 }

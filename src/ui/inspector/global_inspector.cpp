@@ -1,7 +1,5 @@
 #include "global_inspector.h"
 
-#if DEBUG_BUILD
-
 #include <algorithm>
 #include <cstdio>
 
@@ -13,7 +11,6 @@
 #include "shared/core/system_stats.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 #include "shared/graphics/backend/performance_profile.h"
-#include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "ui/widgets/ui_components.h"
 #include "wallpaper/2d/layers/image/image_layer.h"
 #include "wallpaper/web/web_transport.h"
@@ -96,6 +93,16 @@ void showSystem() {
     ImGui::Text("GPU busy: %llu%% | VRAM: %.0f of %.0f MB", static_cast<unsigned long long>(stats.gpu_busy_percent),
                 bytesToMiB(stats.vram_used_bytes), bytesToMiB(stats.vram_total_bytes));
 }
+
+void showParticleDebug(EngineContext& ctx) {
+    if (!ImGui::CollapsingHeader("Particle Debug", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    ImGui::Checkbox("Show Particle Bounds", &ctx.debug.particle_debug_bounds);
+    ImGui::Checkbox("Show Particle Velocity", &ctx.debug.particle_debug_velocity);
+    ImGui::DragFloat("Velocity Line Scale", &ctx.debug.particle_debug_velocity_scale, 0.005f, 0.001f, 1.0f, "%.3f",
+                     ImGuiSliderFlags_AlwaysClamp);
+    ImGui::DragInt("Max Particles", &ctx.debug.particle_debug_max_particles, 1.0f, 1, 10000, "%d",
+                   ImGuiSliderFlags_AlwaysClamp);
+}
 }  // namespace
 
 void GlobalInspector::show(EngineContext& ctx) {
@@ -117,6 +124,7 @@ void GlobalInspector::show(EngineContext& ctx) {
     showSystem();
     showRender(ctx);
     ImGui::Checkbox("Show node IDs in scene tree", &ctx.debug.show_node_ids);
+    showParticleDebug(ctx);
 
     ImGui::Separator();
     ImGui::TextDisabled("Wallpaper Path");
@@ -185,15 +193,7 @@ void GlobalInspector::show(EngineContext& ctx) {
         ImGui::DragFloat("HDR Feather", &ctx.scene.general.bloom.hdr_feather, 0.01f, 0.0f, 1.0f);
         ImGui::DragFloat("HDR Iterations", &ctx.scene.general.bloom.hdr_iterations, 1.0f, 1.0f, 16.0f);
     }
-
-    if (ImGui::CollapsingHeader("Diagnostics & Dump", ImGuiTreeNodeFlags_DefaultOpen)) {
-        const RenderDiagnostics& diagnostics = RenderDiagnostics::instance();
-        if (!diagnostics.config.output_dir.empty()) {
-            ImGui::TextDisabled("Output: %s", diagnostics.config.output_dir.c_str());
-        }
-    }
 }
 
 }  // namespace Inspector
 
-#endif  // DEBUG_BUILD

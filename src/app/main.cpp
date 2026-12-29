@@ -12,8 +12,10 @@
 #include <vector>
 
 #include "app/cli_args.h"
+#include "app/cli_json.h"
 #include "app/cli_options.h"
 #include "app/control/control_client.h"
+#include "app/control/control_command.h"
 #include "app/control/control_endpoint.h"
 #include "app/control/control_server.h"
 #include "app/frame_limiter.h"
@@ -35,6 +37,7 @@
 #include "shared/assets/shared_assets.h"
 #include "shared/audio/audio_engine.h"
 #include "shared/core/build_config.h"
+#include "shared/core/debug_mode.h"
 #include "shared/core/engine_context.h"
 #include "shared/core/logger.h"
 #include "shared/core/phase_timer.h"
@@ -46,10 +49,13 @@
 #include "shared/graphics/backend/sokol/sokol_log_bridge.h"
 #include "shared/graphics/backend/sokol/sokol_sync.h"
 #include "shared/graphics/backend/surface.h"
+#include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
 #include "sokol_time.h"
+#include "ui/debugger.h"
+#include "util/sokol_imgui.h"
 #include "wallpaper/2d/camera/parallax.h"
 #include "wallpaper/2d/scene_2d_wallpaper.h"
 #include "wallpaper/2d/script/script_engine.h"
@@ -59,12 +65,6 @@
 #include "wallpaper/wallpaper_loader.h"
 #include "wallpaper/wallpaper_manager.h"
 #include "wallpaper/web/web_renderer_process.h"
-
-#if DEBUG_BUILD
-#include "shared/graphics/diagnostics/render_diagnostics.h"
-#include "ui/debugger.h"
-#include "util/sokol_imgui.h"
-#endif
 
 namespace {
 WallpaperManager wallpaper_mgr;
@@ -85,7 +85,6 @@ static std::string gnome_desktop_title;
 static AssetManager asset_manager;
 static SharedAssets shared_assets;
 
-#if DEBUG_BUILD
 static bool loadSandboxPreviewScene(const char* scene_path) {
     if (!scene_path) return false;
 
@@ -96,7 +95,6 @@ static bool loadSandboxPreviewScene(const char* scene_path) {
     *separator = '\0';
     return wallpaper_mgr.load(scene_directory, ctx);
 }
-#endif
 
 static void logActiveGpu() {
     const auto& active_gpu = GpuDeviceManager::instance().getSelectedGpu();
@@ -141,7 +139,7 @@ static void applyCliToContext() {
     ctx.pass_action.colors[0].load_action = SG_LOADACTION_CLEAR;
     ctx.pass_action.colors[0].clear_value = {0.0f, 0.0f, 0.0f, 1.0f};
 
-    ctx.debug.show_ui = DEBUG_BUILD && !cli.no_ui;
+    ctx.debug.show_ui = lwe::debug::enabled() && !cli.no_ui;
     ctx.debug.selected_object = -1;
     ctx.scene.scaling_mode =
         (cli.graphics.cover || cli.graphics.scaling == Scaling::Default || cli.graphics.scaling == Scaling::Fill)
@@ -268,26 +266,20 @@ static void init(void) {
         PhaseTimer timer("audio init");
         initAudio();
     }
-#if DEBUG_BUILD
-    RenderDiagnostics::instance().init(cli.diagnostics);
-#endif
+    if (lwe::debug::enabled()) RenderDiagnostics::instance().init(cli.diagnostics);
     {
         PhaseTimer timer("graphics init");
         initGraphics();
     }
-#if DEBUG_BUILD
-    Debugger::init();
-#endif
+    if (lwe::debug::enabled()) Debugger::init();
     applyCliToContext();
     performance_profile::initialize(ctx.performance_profile);
 
-#if DEBUG_BUILD
-    if (ctx.runtime_mode == RuntimeMode::Sandbox) {
+    if (lwe::debug::enabled() && ctx.runtime_mode == RuntimeMode::Sandbox) {
         Debugger::startSandbox(ctx, loadSandboxPreviewScene);
         LOG_I("Wallpaper Engine sandbox initialized");
         return;
     }
-#endif
 
     if (ctx.wallpaper_path[0] != '\0') {
         PhaseTimer timer("wallpaper load (total)");
@@ -316,9 +308,7 @@ static void cleanup(void) {
     lwe_vk_wait_idle();
     performance_profile::shutdown();
 
-#if DEBUG_BUILD
-    RenderDiagnostics::instance().shutdown(terminationRequested());
-#endif
+    if (lwe::debug::enabled()) RenderDiagnostics::instance().shutdown(terminationRequested());
 
     stopCaptureSession();
     wallpaper_mgr.clear(ctx);
@@ -326,9 +316,7 @@ static void cleanup(void) {
     AudioEngine::instance().shutdown();
     renderer_cleanup(&ctx.renderer);
 
-#if DEBUG_BUILD
-    simgui_shutdown();
-#endif
+    if (lwe::debug::enabled()) simgui_shutdown();
 
     lwe_vk_wait_idle();
     sg_shutdown();
@@ -459,10 +447,20 @@ static int listProperties() {
     return EXIT_SUCCESS;
 }
 
+static control_command::Options controlCommandOptions() {
+    control_command::Options options;
+    options.pause = cli.control.pause;
+    options.resume = cli.control.resume;
+    options.toggle_debug_ui = cli.control.toggle_debug_ui;
+    options.screen_root = cli.control.target_output;
+    options.has_wallpaper = !cli.wallpaper.path.empty();
+    return options;
+}
+
 // These flags print their result on stdout, so logs are limited to errors while they run.
 static bool printsInfoOnly() {
-    return cli.info.version || cli.transition.list_transitions || cli.display.list_outputs ||
-           cli.wallpaper.list_properties;
+    return cli.info.version || cli.info.help || cli.info.help_json || cli.transition.list_transitions ||
+           cli.display.list_outputs || cli.wallpaper.list_properties;
 }
 
 // Read by the release and debug entry points to choose the headless loop over a window.
@@ -470,11 +468,32 @@ extern "C" bool lwe_headless_requested() {
     return cli.capture.enabled;
 }
 
+static void checkDebugOnlyOptions(const std::vector<std::string>& args) {
+    const std::vector<cli_args::DebugOnlyUse> uses = cli_args::debugOnlyUses(args);
+    for (const cli_args::DebugOnlyUse& use : uses) {
+        if (!use.stops) continue;
+        fprintf(stderr, "%s\n",
+                userMessage(use.spelling + " needs --debug", "Add --debug to use it.", {}, "", {}).c_str());
+        exit(EXIT_FAILURE);
+    }
+    for (const cli_args::DebugOnlyUse& use : uses)
+        LOG_TAG_W("OPTIONS", "%s needs --debug; ignoring", use.spelling.c_str());
+}
+
+static cli_args::DetectedChoices detectedChoices() {
+    GpuDeviceManager::instance().init();
+    return {{"gpu", GpuDeviceManager::instance().selectors()}, {"audio_device", AudioEngine::playbackDeviceNames()}};
+}
+
 extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     // One malloc arena: parallel loading otherwise leaves a separate heap per worker thread resident.
     mallopt(M_ARENA_MAX, 1);
     cli = CliOptions::parse(argc, argv);
     logger_init(printsInfoOnly() ? LOG_LEVEL_ERROR : cli.info.log_level);
+    if (cli.info.help_json) {
+        printf("%s\n", cliOptionsJson(lwe::identity::kVersion, detectedChoices()).c_str());
+        exit(EXIT_SUCCESS);
+    }
     // The GUI reads this line to recognize the engine, so it must come before GPU work and logging.
     if (cli.info.version) {
         printf("linux-wallpaperengine %s (%s)\n", lwe::identity::kVersion, lwe::identity::kImplementation);
@@ -487,9 +506,15 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     if (cli.display.list_outputs) exit(listOutputs());
     if (cli.display.install_gnome_support) exit(ensureGnomeExtension(true) ? EXIT_SUCCESS : EXIT_FAILURE);
     if (cli.info.help) {
-        cli_args::printHelp(stdout);
+        cli_args::printHelp(stdout, detectedChoices());
         exit(EXIT_SUCCESS);
     }
+    {
+        const std::vector<std::string> args(argv, argv + argc);
+        checkDebugOnlyOptions(args);
+    }
+    const control_command::Options control_options = controlCommandOptions();
+    if (control_command::requested(control_options)) exit(control_command::run(control_options));
     if (cli.audio.list_audio_devices) {
         for (const std::string& name : AudioEngine::playbackDeviceNames()) printf("%s\n", name.c_str());
         exit(EXIT_SUCCESS);
@@ -551,7 +576,10 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
             request.has_audio_processing = true;
             request.fps = cli.graphics.fps_limit;
             request.has_fps = cli.graphics.fps_limit > 0;
-            request.toggle_debug_ui = cli.control.toggle_debug_ui;
+            request.disable_mouse = cli.graphics.disable_mouse;
+            request.has_disable_mouse = true;
+            request.disable_parallax = cli.graphics.disable_parallax;
+            request.has_disable_parallax = true;
 
             bool continue_previous = false;
             std::string mode_error;
@@ -565,12 +593,9 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
                 exit(0);
             }
             LOG_D("[CONTROL] no live instance on %s (%s)", key.c_str(), handoff_error.c_str());
-            if (cli.control.toggle_debug_ui) {
-                LOG_W("[CONTROL] no running wallpaper on %s to toggle the debug panel", key.c_str());
-                exit(EXIT_FAILURE);
-            }
         }
 
+        control_server.setDebugAllowed(lwe::debug::enabled());
         if (control_server.bind(key)) {
             wallpaper_mgr.setControlServer(&control_server);
         } else {
@@ -638,11 +663,3 @@ extern "C" sapp_desc lwe_app_descriptor(int argc, char* argv[]) {
     if (lwe_headless_requested()) headless::setSize(cli.capture.width, cli.capture.height, cli.capture.fps);
     return desc;
 }
-
-#if DEBUG_BUILD
-extern "C" sapp_desc sokol_main(int argc, char* argv[]) {
-    const sapp_desc desc = lwe_app_descriptor(argc, argv);
-    if (lwe_headless_requested()) exit(headless::run(desc));
-    return desc;
-}
-#endif
