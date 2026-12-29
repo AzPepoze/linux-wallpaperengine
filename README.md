@@ -14,17 +14,38 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 
 ## Showcase
 
-| Scene | Video |
-| --- | --- |
-| ![Scene wallpaper](docs/imgs/scene.jpg) | ![Video wallpaper](docs/imgs/video.jpg) |
-| Web | Transition |
-| ![Web wallpaper](docs/imgs/web.jpg) | ![Transition between wallpapers](docs/imgs/transition.jpg) |
-| Preset | 3D model |
-| ![Preset wallpaper](docs/imgs/preset.jpg) | ![3D model wallpaper](docs/imgs/3d.jpg) |
-
-Find problems in a wallpaper with the debug panel. Start with `--debug`, click the wallpaper and press `F8`:
-
-![Debug panel over a wallpaper](docs/imgs/debug-ui.jpg)
+<table>
+  <tr>
+    <th width="50%">Scene</th>
+    <th width="50%">Video</th>
+  </tr>
+  <tr>
+    <td><img src="docs/imgs/scene.jpg" alt="Scene wallpaper"></td>
+    <td><img src="docs/imgs/video.jpg" alt="Video wallpaper"></td>
+  </tr>
+  <tr>
+    <th width="50%">Web</th>
+    <th width="50%">Transition</th>
+  </tr>
+  <tr>
+    <td><img src="docs/imgs/web.jpg" alt="Web wallpaper"></td>
+    <td><img src="docs/imgs/transition.jpg" alt="Transition between wallpapers"></td>
+  </tr>
+  <tr>
+    <th width="50%">Preset</th>
+    <th width="50%">3D model</th>
+  </tr>
+  <tr>
+    <td><img src="docs/imgs/preset.jpg" alt="Preset wallpaper"></td>
+    <td><img src="docs/imgs/3d.jpg" alt="3D model wallpaper"></td>
+  </tr>
+  <tr>
+    <th colspan="2"><a href="docs/usage/usage.md#debug">Debug panel</a></th>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/imgs/debug-ui.jpg" alt="Debug panel over a wallpaper"></td>
+  </tr>
+</table>
 
 ## Words used in this guide
 
