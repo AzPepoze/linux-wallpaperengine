@@ -139,6 +139,6 @@ void Debugger::drawPerformanceTab(EngineContext& ctx) {
     if (dump.enabled) {
         UiComponents::PropertyRow("Output:", "%s", dump.output_dir.c_str());
     } else {
-        ImGui::TextDisabled("Off (start with --capture-dump)");
+        ImGui::TextDisabled("Off (start with --debug-capture-dump)");
     }
 }

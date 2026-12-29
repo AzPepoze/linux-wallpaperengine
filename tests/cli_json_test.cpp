@@ -108,7 +108,7 @@ int main() {
         CHECK(rows.count("--bg") == 0);
     }
 
-    CHECK((rows.count("--sandbox") == 1) == (DEBUG_BUILD != 0));
+    CHECK((rows.count("--debug-sandbox") == 1) == (DEBUG_BUILD != 0));
 
     CHECK(rows.count("<wallpaper>") == 0);
 

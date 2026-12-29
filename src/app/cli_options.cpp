@@ -496,19 +496,19 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     // ============================
     // Bind: particles
     // ============================
-    opts.particles.debug_bounds = scanned.hasSpelling("particle_debug", "--particle-debug-bounds") ||
-                                  scanned.hasSpelling("particle_debug", "--particle-debug");
-    opts.particles.debug_velocity = flag("particle_debug_velocity") ||
-                                    scanned.hasSpelling("particle_debug", "--particle-debug");
+    opts.particles.debug_bounds = scanned.hasSpelling("particle_debug", "--debug-particles-bounds") ||
+                                  scanned.hasSpelling("particle_debug", "--debug-particles");
+    opts.particles.debug_velocity =
+        flag("particle_debug_velocity") || scanned.hasSpelling("particle_debug", "--debug-particles");
     if (scanned.has("particle_debug_velocity_scale")) {
         float value = 0.0f;
         if (parseStrictReal(text("particle_debug_velocity_scale"), value)) {
             opts.particles.debug_velocity_scale = value;
         } else {
             fprintf(stderr, "%s\n",
-                    invalidValueMessage("Invalid --particle-debug-velocity-scale '" +
+                    invalidValueMessage("Invalid --debug-particles-velocity-scale '" +
                                             text("particle_debug_velocity_scale") + "'; using 0.",
-                                        "--particle-debug-velocity-scale")
+                                        "--debug-particles-velocity-scale")
                         .c_str());
             opts.particles.debug_velocity_scale = 0.0f;
         }
@@ -519,9 +519,9 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
             opts.particles.max_particles = static_cast<int>(value);
         } else {
             fprintf(stderr, "%s\n",
-                    invalidValueMessage("Invalid --particle-debug-max-particles '" +
-                                            text("particle_debug_max_particles") + "'; using 0.",
-                                        "--particle-debug-max-particles")
+                    invalidValueMessage(
+                        "Invalid --debug-particles-max '" + text("particle_debug_max_particles") + "'; using 0.",
+                        "--debug-particles-max")
                         .c_str());
             opts.particles.max_particles = 0;
         }

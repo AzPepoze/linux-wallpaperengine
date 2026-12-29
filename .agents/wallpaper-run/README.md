@@ -2,7 +2,7 @@
 
 Runs the wallpaper engine in a small rectangle on your real desktop, so an agent can look at it and test it. Your own wallpapers and settings are not touched: the engine gets a private runtime folder, so its control socket cannot reach them.
 
-Needs Hyprland on Wayland, `grim`, `hyprctl`, `jq`, Python 3 with Pillow and numpy, and a build: `bin/release` or `bin/debug`. Use a debug build, or one that has `--debug` or `--layer-size` in `--help`.
+Needs Hyprland on Wayland, `grim`, `hyprctl`, `jq`, Python 3 with Pillow and numpy, and a build: `bin/release` or `bin/debug`. Use a debug build, or one that has `--debug` or `--debug-layer-size` in `--help`.
 
 A new git worktree has an empty `third_party/wlr-protocols` folder. Without it the engine cannot draw a layer, so run `git submodule update --init` once in the worktree first.
 

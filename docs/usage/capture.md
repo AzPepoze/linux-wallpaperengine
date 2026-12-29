@@ -39,10 +39,10 @@ linux-wallpaperengine /path/to/wallpaper --screenshot ./wallpaper.png --screensh
 | `--capture-dir` | `<dir>` | `./captures/<wallpaper>` | Folder for the output |
 | `--capture-size` | `<WxH>` | 1920x1080 | Size of each picture |
 | `--capture-fps` | `<n>` | 60 | Frames per second of scene time. See [How timing works](#how-timing-works) |
-| `--capture-dump` | | off | Also save a [capture dump](#capture-dump) for each shot. Needs `--debug` |
+| `--debug-capture-dump` | | off | Also save a [capture dump](#capture-dump) for each shot. Needs `--debug` |
 
 > [!IMPORTANT]
-> `--capture-from`, `--capture-until`, `--capture-limit`, `--capture-dir` and `--capture-dump` need `--capture` or `--capture-every`.
+> `--capture-from`, `--capture-until`, `--capture-limit`, `--capture-dir` and `--debug-capture-dump` need `--capture` or `--capture-every`.
 
 ## Output
 
@@ -93,7 +93,7 @@ Each shot in the list:
 
 ## Capture dump
 
-`--capture-dump` saves a folder for each shot, for example `shot-0001/`. The folder holds:
+`--debug-capture-dump` saves a folder for each shot, for example `shot-0001/`. The folder holds:
 
 - the render graph (`rendergraph.json`, `rendergraph.md`)
 - the shader sources (`shaders/`)
@@ -101,7 +101,7 @@ Each shot in the list:
 - a PNG per render pass, when the wallpaper has effects
 
 > [!NOTE]
-> `--capture-dump` needs `--debug`. See [Build](../dev/build.md).
+> `--debug-capture-dump` needs `--debug`. See [Build](../dev/build.md).
 
 ## How timing works
 

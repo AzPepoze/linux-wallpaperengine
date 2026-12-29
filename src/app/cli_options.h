@@ -110,7 +110,7 @@ struct ControlOptions {
 
 struct AudioOptions {
     bool silent = false;    // output muted; the spectrum still runs
-    bool no_audio = false;  // audio fully off (--no-ui, capture runs)
+    bool no_audio = false;  // audio fully off (--debug-no-ui, capture runs)
     bool no_audio_processing = false;
     float volume = 100.0f;  // master percent
     bool has_volume = false;

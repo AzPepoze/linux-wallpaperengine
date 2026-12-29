@@ -221,8 +221,8 @@ xmake f --help
 
 These need `--debug`. A release build has them too, but they are off without the flag.
 
-- **Debug options:** `--sandbox`, `--capture-dump` and the rest are only listed in `--help` with `--debug`. See [Development](development.md#debug-options).
-- **Capture dump:** `--capture-dump` saves the drawing details of each shot to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
+- **Debug options:** `--debug-sandbox`, `--debug-capture-dump` and the rest are only listed in `--help` with `--debug`. See [Development](development.md#debug-options).
+- **Capture dump:** `--debug-capture-dump` saves the drawing details of each shot to a folder. It can be slow, so use it when you are finding a bug. See [Capture](../usage/capture.md).
 - **Effect sandbox:** this builds the debug build and starts the sandbox:
 
   ```bash

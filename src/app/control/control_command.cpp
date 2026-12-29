@@ -80,7 +80,7 @@ int run(const Options& options) {
         return EXIT_FAILURE;
     }
     if (options.has_wallpaper)
-        LOG_TAG_W("CONTROL", "ignoring the wallpaper path: --pause, --resume and --toggle-debug-ui never start one");
+        LOG_TAG_W("CONTROL", "ignoring the wallpaper path: --pause, --resume and --debug-toggle-ui never start one");
 
     const SwitchRequest request = buildRequest(options);
     Tally tally;

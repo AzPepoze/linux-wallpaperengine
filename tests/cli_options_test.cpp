@@ -209,22 +209,23 @@ int main() {
     {
         CHECK(parse({"app", "/wp"}).debug == (DEBUG_BUILD != 0));
         CHECK(parse({"app", "--debug", "/wp"}).debug);
-        const CliOptions opts = parse({"app", "--layer-size", "320x180", "--disable-effects", "bloom", "/wp"});
+        const CliOptions opts = parse({"app", "--debug-layer-size", "320x180", "--debug-no-effects", "bloom", "/wp"});
         CHECK(opts.wallpaper.path == "/wp");
         CHECK(opts.display.layer_size == (DEBUG_BUILD ? "320x180" : ""));
         CHECK(opts.diagnostics.disable_effects == (DEBUG_BUILD ? "bloom" : ""));
     }
     {
-        const CliOptions opts = parse({"app", "--debug", "--layer-size", "320x180", "--disable-particles", "/wp"});
+        const CliOptions opts =
+            parse({"app", "--debug", "--debug-layer-size", "320x180", "--debug-no-particles", "/wp"});
         CHECK(opts.display.layer_size == "320x180");
         CHECK(opts.diagnostics.disable_particles);
         CHECK(opts.wallpaper.path == "/wp");
     }
 
 #if DEBUG_BUILD
-    // Only --capture-dump turns the capture dump on; the old --diagnose flag is gone.
+    // Only --debug-capture-dump turns the capture dump on; the old --diagnose flag is gone.
     {
-        const CliOptions opts = parse({"app", "--capture", "0.5", "--capture-dump", "/wp"});
+        const CliOptions opts = parse({"app", "--capture", "0.5", "--debug-capture-dump", "/wp"});
         CHECK(opts.diagnostics.enabled);
         CHECK(opts.audio.no_audio);
     }

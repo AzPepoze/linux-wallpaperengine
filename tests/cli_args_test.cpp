@@ -40,20 +40,20 @@ int main() {
     CHECK(cli_args::positional(trailing) == "/wp");
     CHECK(cli_args::optionValue(trailing, {"--fps"}, value) && value == "30");
 
-    const V optionsOnly = {"app", "--no-ui", "--gpu", "1"};
+    const V optionsOnly = {"app", "--debug-no-ui", "--gpu", "1"};
     CHECK(cli_args::positional(optionsOnly).empty());
     CHECK(!cli_args::optionValue(optionsOnly, {"--assets-dir"}, value));
 
     const V keyValue = {"app", "pkg=/x.pkg", "/wp"};
     CHECK(cli_args::positional(keyValue) == "/wp");
 
-    const V layerDebug = {"app", "--layer-size", "320x180", "--layer-anchor", "top-left", "/wp"};
+    const V layerDebug = {"app", "--debug-layer-size", "320x180", "--debug-layer-anchor", "top-left", "/wp"};
     CHECK(cli_args::positional(layerDebug) == "/wp");
-    CHECK(cli_args::optionValue(layerDebug, {"--layer-size"}, value) && value == "320x180");
+    CHECK(cli_args::optionValue(layerDebug, {"--debug-layer-size"}, value) && value == "320x180");
 
-    const V captureDump = {"app", "--capture-dump", "--disable-effects", "bloom", "/wp"};
+    const V captureDump = {"app", "--debug-capture-dump", "--debug-no-effects", "bloom", "/wp"};
     CHECK(cli_args::positional(captureDump) == "/wp");
-    CHECK(cli_args::optionValue(captureDump, {"--disable-effects"}, value) && value == "bloom");
+    CHECK(cli_args::optionValue(captureDump, {"--debug-no-effects"}, value) && value == "bloom");
 
     const V setProps = {"app", "--set-property", "a=1", "--set-property", "b=two words", "--set-property=c=3", "/wp"};
     CHECK(cli_args::positional(setProps) == "/wp");
@@ -87,7 +87,7 @@ int main() {
     CHECK(cli_args::takesValue("--fps"));
     CHECK(cli_args::takesValue("--web-transport"));
     CHECK(cli_args::takesValue("--volume"));
-    CHECK(cli_args::takesValue("--layer-size"));  // value option even in release
+    CHECK(cli_args::takesValue("--debug-layer-size"));  // value option even in release
     CHECK(!cli_args::takesValue("--no-audio"));
     CHECK(!cli_args::takesValue("--cover"));
     CHECK(!cli_args::takesValue("--web-devtools"));
@@ -109,12 +109,12 @@ int main() {
     CHECK(cli_args::unknownOptions({"app", "--screenshot", "shot.png", "--screenshot-delay", "2", "/wp"}).empty());
 
     // Capture flags are implemented; their values are not taken as the wallpaper.
-    const V capture = {"app", "--capture", "0.2,1", "--capture-dir", "/out", "--capture-dump", "/wp"};
+    const V capture = {"app", "--capture", "0.2,1", "--capture-dir", "/out", "--debug-capture-dump", "/wp"};
     CHECK(cli_args::positional(capture) == "/wp");
     CHECK(cli_args::takesValue("--capture"));
     CHECK(cli_args::takesValue("--capture-every"));
     CHECK(cli_args::takesValue("--capture-dir"));
-    CHECK(!cli_args::takesValue("--capture-dump"));
+    CHECK(!cli_args::takesValue("--debug-capture-dump"));
     CHECK(cli_args::unknownOptions(capture).empty());
 
     const V mixed = {"app", "--gpu", "1", "--fps=30", "--totally-new", "shot.png", "/wp"};
@@ -141,7 +141,6 @@ int main() {
     CHECK(help.find("Audio:") != std::string::npos);
     CHECK(help.find("Web:") != std::string::npos);
     CHECK(help.find("Capture:") != std::string::npos);
-    CHECK(help.find("Particles:") != std::string::npos);
     CHECK(help.find("Info:") != std::string::npos);
     CHECK(help.find("--web-transport") != std::string::npos);
     CHECK(help.find("--fps") != std::string::npos);
@@ -153,41 +152,41 @@ int main() {
     const std::string release_help = helpText();
     CHECK(release_help.find("--debug") != std::string::npos);
     CHECK(release_help.find("Turn on the debug panel and debug options") != std::string::npos);
-    CHECK((release_help.find("--sandbox") != std::string::npos) == (DEBUG_BUILD != 0));
-    CHECK((release_help.find("--toggle-debug-ui") != std::string::npos) == (DEBUG_BUILD != 0));
-    CHECK((release_help.find("--disable-effects") != std::string::npos) == (DEBUG_BUILD != 0));
-    CHECK((release_help.find("--capture-dump") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--debug-sandbox") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--debug-toggle-ui") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--debug-no-effects") != std::string::npos) == (DEBUG_BUILD != 0));
+    CHECK((release_help.find("--debug-capture-dump") != std::string::npos) == (DEBUG_BUILD != 0));
     lwe::debug::setEnabled(true);
     const std::string debug_help = helpText();
     CHECK(debug_help.find("Debug:") != std::string::npos);
-    CHECK(debug_help.find("--sandbox") != std::string::npos);
-    CHECK(debug_help.find("--toggle-debug-ui") != std::string::npos);
-    CHECK(debug_help.find("--disable-effects <pattern>") != std::string::npos);
-    CHECK(debug_help.find("--capture-dump") != std::string::npos);
-    CHECK(debug_help.find("--layer-size <WxH>") != std::string::npos);
+    CHECK(debug_help.find("--debug-sandbox") != std::string::npos);
+    CHECK(debug_help.find("--debug-toggle-ui") != std::string::npos);
+    CHECK(debug_help.find("--debug-no-effects <pattern>") != std::string::npos);
+    CHECK(debug_help.find("--debug-capture-dump") != std::string::npos);
+    CHECK(debug_help.find("--debug-layer-size <WxH>") != std::string::npos);
 
     lwe::debug::setEnabled(false);
     if (DEBUG_BUILD) {
-        CHECK(cli_args::debugOnlyUses({"app", "--sandbox", "/wp"}).empty());
+        CHECK(cli_args::debugOnlyUses({"app", "--debug-sandbox", "/wp"}).empty());
     } else {
-        const std::vector<cli_args::DebugOnlyUse> sandbox = cli_args::debugOnlyUses({"app", "--sandbox", "/wp"});
-        CHECK(sandbox.size() == 1 && sandbox[0].spelling == "--sandbox" && sandbox[0].stops);
-        const std::vector<cli_args::DebugOnlyUse> toggle = cli_args::debugOnlyUses({"app", "--toggle-debug-ui", "/wp"});
-        CHECK(toggle.size() == 1 && toggle[0].spelling == "--toggle-debug-ui" && toggle[0].stops);
-        const std::vector<cli_args::DebugOnlyUse> layer =
-            cli_args::debugOnlyUses({"app", "--layer-size", "320x180", "--layer-anchor", "top-left", "/wp"});
-        CHECK(layer.size() == 2 && layer[0].spelling == "--layer-size" && !layer[0].stops);
-        CHECK(layer[1].spelling == "--layer-anchor" && !layer[1].stops);
+        const std::vector<cli_args::DebugOnlyUse> sandbox = cli_args::debugOnlyUses({"app", "--debug-sandbox", "/wp"});
+        CHECK(sandbox.size() == 1 && sandbox[0].spelling == "--debug-sandbox" && sandbox[0].stops);
+        const std::vector<cli_args::DebugOnlyUse> toggle = cli_args::debugOnlyUses({"app", "--debug-toggle-ui", "/wp"});
+        CHECK(toggle.size() == 1 && toggle[0].spelling == "--debug-toggle-ui" && toggle[0].stops);
+        const std::vector<cli_args::DebugOnlyUse> layer = cli_args::debugOnlyUses(
+            {"app", "--debug-layer-size", "320x180", "--debug-layer-anchor", "top-left", "/wp"});
+        CHECK(layer.size() == 2 && layer[0].spelling == "--debug-layer-size" && !layer[0].stops);
+        CHECK(layer[1].spelling == "--debug-layer-anchor" && !layer[1].stops);
         const std::vector<cli_args::DebugOnlyUse> effects =
-            cli_args::debugOnlyUses({"app", "--disable-effects", "bloom", "--disable-particles", "/wp"});
-        CHECK(effects.size() == 2 && effects[0].spelling == "--disable-effects" && !effects[0].stops);
-        CHECK(effects[1].spelling == "--disable-particles" && !effects[1].stops);
-        CHECK(cli_args::positional({"app", "--disable-effects", "bloom", "--disable-particles", "/wp"}) == "/wp");
-        CHECK(cli_args::positional({"app", "--layer-size", "320x180", "/wp"}) == "/wp");
+            cli_args::debugOnlyUses({"app", "--debug-no-effects", "bloom", "--debug-no-particles", "/wp"});
+        CHECK(effects.size() == 2 && effects[0].spelling == "--debug-no-effects" && !effects[0].stops);
+        CHECK(effects[1].spelling == "--debug-no-particles" && !effects[1].stops);
+        CHECK(cli_args::positional({"app", "--debug-no-effects", "bloom", "--debug-no-particles", "/wp"}) == "/wp");
+        CHECK(cli_args::positional({"app", "--debug-layer-size", "320x180", "/wp"}) == "/wp");
     }
     lwe::debug::setEnabled(true);
-    CHECK(cli_args::debugOnlyUses({"app", "--sandbox", "/wp"}).empty());
-    CHECK(cli_args::debugOnlyUses({"app", "--layer-size", "320x180", "/wp"}).empty());
+    CHECK(cli_args::debugOnlyUses({"app", "--debug-sandbox", "/wp"}).empty());
+    CHECK(cli_args::debugOnlyUses({"app", "--debug-layer-size", "320x180", "/wp"}).empty());
 
     CHECK(cli_args::takesValue("--config"));
     CHECK(cli_args::takesValue("--log-level"));

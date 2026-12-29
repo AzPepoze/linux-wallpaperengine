@@ -20,7 +20,6 @@ enum class CliGroup {
     Web,
     Debug,
     Capture,
-    Particles,
     Info,
     Compatibility,
     Count

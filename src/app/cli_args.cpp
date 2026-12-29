@@ -89,8 +89,6 @@ constexpr CliOption kDisplay[] = {
     {{"--backend", nullptr}, "<auto|layer-shell|gnome|window>", CliBuild::All, "Desktop backend (default auto)", SettingsPage::Shown, false, "backend", OptionKind::Enum, "auto", "auto|layer-shell|gnome|window"},
     {{"--gnome", nullptr}, nullptr, CliBuild::All, "Use the GNOME extension window backend (same as --backend gnome)", SettingsPage::Hidden, false, "gnome", OptionKind::Flag, ""},
     {{"--install-gnome-support", nullptr}, nullptr, CliBuild::All, "Install or update the GNOME Shell extension, even when GNOME is not detected, and exit", SettingsPage::Hidden, false, "install_gnome_support", OptionKind::Flag, ""},
-    {{"--layer-size", nullptr}, "<WxH>", CliBuild::Debug, "Use a small anchored rectangle (for example 320x180)", SettingsPage::Hidden, false, "layer_size", OptionKind::String, ""},
-    {{"--layer-anchor", nullptr}, "<edges>", CliBuild::Debug, "Anchor edges for --layer-size (for example top-left)", SettingsPage::Hidden, false, "layer_anchor", OptionKind::String, ""},
     {{"--window", nullptr}, "<XxYxWxH>", CliBuild::All, "Windowed mode at this size; the X,Y position is not applied", SettingsPage::Hidden, false, "window", OptionKind::String, ""},
     {{"--list-outputs", nullptr}, nullptr, CliBuild::All, "List output names for -r and exit", SettingsPage::Hidden, false, "list_outputs", OptionKind::Flag, ""},
     kSentinel,
@@ -115,7 +113,6 @@ constexpr CliOption kTransition[] = {
 
 constexpr CliOption kControl[] = {
     {{"--no-control", nullptr}, nullptr, CliBuild::All, "Do not hand off to or own a control socket", SettingsPage::Hidden, false, "no_control", OptionKind::Flag, ""},
-    {{"--toggle-debug-ui", nullptr}, nullptr, CliBuild::Debug, "Show or hide the debug panel of the running wallpaper on this output", SettingsPage::Hidden, false, "toggle_debug_ui", OptionKind::Flag, "", nullptr, nullptr, true},
     {{"--pause", nullptr}, nullptr, CliBuild::All, "Pause every running wallpaper, or only the one on -r <output>", SettingsPage::Hidden, false, "pause", OptionKind::Flag, nullptr},
     {{"--resume", nullptr}, nullptr, CliBuild::All, "Continue paused wallpapers", SettingsPage::Hidden, false, "resume", OptionKind::Flag, nullptr},
     kSentinel,
@@ -148,11 +145,19 @@ constexpr CliOption kWeb[] = {
 
 constexpr CliOption kDebug[] = {
     {{"--debug", nullptr}, nullptr, CliBuild::All, "Turn on the debug panel and debug options", SettingsPage::Shown, false, "debug", OptionKind::Flag, ""},
-    {{"--sandbox", nullptr}, nullptr, CliBuild::Debug, "Run the debug effect sandbox", SettingsPage::Hidden, false, "sandbox", OptionKind::Flag, "", nullptr, nullptr, true},
-    {{"--no-ui", nullptr}, nullptr, CliBuild::Debug, "Start without the ImGui UI", SettingsPage::Hidden, false, "no_ui", OptionKind::Flag, ""},
-    {{"--disable-effects", nullptr}, "<pattern>", CliBuild::Debug, "Turn off effects matching a name (*/all = all)", SettingsPage::Hidden, false, "disable_effects", OptionKind::String, ""},
-    {{"--disable-particles", nullptr}, nullptr, CliBuild::Debug, "Turn off particles", SettingsPage::Hidden, false, "disable_particles", OptionKind::Flag, ""},
-    {{"--disable-bloom", nullptr}, nullptr, CliBuild::Debug, "Turn off bloom", SettingsPage::Hidden, false, "disable_bloom", OptionKind::Flag, ""},
+    {{"--debug-toggle-ui", nullptr}, nullptr, CliBuild::Debug, "Show or hide the debug panel of the running wallpaper on this output", SettingsPage::Hidden, false, "toggle_debug_ui", OptionKind::Flag, "", nullptr, nullptr, true},
+    {{"--debug-sandbox", nullptr}, nullptr, CliBuild::Debug, "Run the debug effect sandbox", SettingsPage::Hidden, false, "sandbox", OptionKind::Flag, "", nullptr, nullptr, true},
+    {{"--debug-no-ui", nullptr}, nullptr, CliBuild::Debug, "Start without the ImGui UI", SettingsPage::Hidden, false, "no_ui", OptionKind::Flag, ""},
+    {{"--debug-no-effects", nullptr}, "<pattern>", CliBuild::Debug, "Turn off effects matching a name (*/all = all)", SettingsPage::Hidden, false, "disable_effects", OptionKind::String, ""},
+    {{"--debug-no-particles", nullptr}, nullptr, CliBuild::Debug, "Turn off particles", SettingsPage::Hidden, false, "disable_particles", OptionKind::Flag, ""},
+    {{"--debug-no-bloom", nullptr}, nullptr, CliBuild::Debug, "Turn off bloom", SettingsPage::Hidden, false, "disable_bloom", OptionKind::Flag, ""},
+    {{"--debug-layer-size", nullptr}, "<WxH>", CliBuild::Debug, "Use a small anchored rectangle (for example 320x180)", SettingsPage::Hidden, false, "layer_size", OptionKind::String, ""},
+    {{"--debug-layer-anchor", nullptr}, "<edges>", CliBuild::Debug, "Anchor edges for --debug-layer-size (for example top-left)", SettingsPage::Hidden, false, "layer_anchor", OptionKind::String, ""},
+    {{"--debug-capture-dump", nullptr}, nullptr, CliBuild::Debug, "Capture dump: a folder per shot (render graph, shaders, uniforms)", SettingsPage::Hidden, false, "capture_dump", OptionKind::Flag, nullptr},
+    {{"--debug-particles", "--debug-particles-bounds", nullptr}, nullptr, CliBuild::All, "Draw particle bounds", SettingsPage::Shown, false, "particle_debug", OptionKind::Flag, ""},
+    {{"--debug-particles-velocity", nullptr}, nullptr, CliBuild::All, "Draw particle velocity vectors", SettingsPage::Shown, false, "particle_debug_velocity", OptionKind::Flag, ""},
+    {{"--debug-particles-velocity-scale", nullptr}, "<f>", CliBuild::All, "Velocity vector scale", SettingsPage::Shown, false, "particle_debug_velocity_scale", OptionKind::Real, "0"},
+    {{"--debug-particles-max", nullptr}, "<n>", CliBuild::All, "Cap the number of particles drawn", SettingsPage::Shown, false, "particle_debug_max_particles", OptionKind::Int, "0"},
     kSentinel,
 };
 
@@ -165,17 +170,8 @@ constexpr CliOption kCapture[] = {
     {{"--capture-dir", nullptr}, "<dir>", CliBuild::All, "Output folder (default ./captures/<wallpaper>)", SettingsPage::Hidden, false, "capture_dir", OptionKind::String, nullptr},
     {{"--capture-size", nullptr}, "<WxH>", CliBuild::All, "Output size (default 1920x1080)", SettingsPage::Hidden, false, "capture_size", OptionKind::String, nullptr},
     {{"--capture-fps", nullptr}, "<n>", CliBuild::All, "Fixed time step (default 60)", SettingsPage::Hidden, false, "capture_fps", OptionKind::String, nullptr},
-    {{"--capture-dump", nullptr}, nullptr, CliBuild::Debug, "Capture dump: a folder per shot (render graph, shaders, uniforms)", SettingsPage::Hidden, false, "capture_dump", OptionKind::Flag, nullptr},
     {{"--screenshot", nullptr}, "<path>", CliBuild::All, "One shot written to this exact path", SettingsPage::Hidden, false, "screenshot", OptionKind::String, nullptr},
     {{"--screenshot-delay", nullptr}, "<s>", CliBuild::All, "Scene time of the --screenshot shot (default 0)", SettingsPage::Hidden, false, "screenshot_delay", OptionKind::String, nullptr},
-    kSentinel,
-};
-
-constexpr CliOption kParticles[] = {
-    {{"--particle-debug", "--particle-debug-bounds", nullptr}, nullptr, CliBuild::All, "Draw particle bounds", SettingsPage::Shown, false, "particle_debug", OptionKind::Flag, ""},
-    {{"--particle-debug-velocity", nullptr}, nullptr, CliBuild::All, "Draw particle velocity vectors", SettingsPage::Shown, false, "particle_debug_velocity", OptionKind::Flag, ""},
-    {{"--particle-debug-velocity-scale", nullptr}, "<f>", CliBuild::All, "Velocity vector scale", SettingsPage::Shown, false, "particle_debug_velocity_scale", OptionKind::Real, "0"},
-    {{"--particle-debug-max-particles", nullptr}, "<n>", CliBuild::All, "Cap the number of particles drawn", SettingsPage::Shown, false, "particle_debug_max_particles", OptionKind::Int, "0"},
     kSentinel,
 };
 
@@ -220,7 +216,6 @@ constexpr CliGroupDef kGroups[] = {
     {CliGroup::Web, "Web", kWeb},
     {CliGroup::Debug, "Debug", kDebug},
     {CliGroup::Capture, "Capture", kCapture},
-    {CliGroup::Particles, "Particles", kParticles},
     {CliGroup::Info, "Info", kInfo},
     {CliGroup::Compatibility, "Compatibility", kCompatibility},
 };

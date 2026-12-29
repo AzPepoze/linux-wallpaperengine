@@ -238,8 +238,8 @@ check_rectangle_flags() {
     help=$("$binary" --help 2>&1 || true)
     START_FLAGS=()
     if grep -qE '^ *--debug[, ]' <<< "$help"; then START_FLAGS+=(--debug); fi
-    grep -qE '^ *--(debug|layer-size)[, ]' <<< "$help" \
-        || die "this build cannot draw a small rectangle: --help lists neither --debug nor --layer-size"
+    grep -qE '^ *--(debug|debug-layer-size)[, ]' <<< "$help" \
+        || die "this build cannot draw a small rectangle: --help lists neither --debug nor --debug-layer-size"
 }
 
 guard_not_running() {
@@ -269,8 +269,8 @@ start_args() {
     ARGS=(
         -r "$output"
         --layer overlay
-        --layer-size "$START_SIZE"
-        --layer-anchor top-left
+        --debug-layer-size "$START_SIZE"
+        --debug-layer-anchor top-left
         --config "$dir/empty-config.json"
     )
     if [[ -n "$START_ASSETS" ]]; then ARGS+=(--assets-dir "$START_ASSETS"); fi
