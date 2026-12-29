@@ -159,10 +159,12 @@ void RenderDiagnostics::onFrameEnd(uint64_t frame_index, EngineContext& ctx) {
 }
 
 void RenderDiagnostics::registerShaderDump(const ShaderDump& dump) {
+    if (!config.enabled) return;
     shader_dumps_.push_back(dump);
 }
 
 void RenderDiagnostics::registerUniformProvenance(const PassUniformProvenance& prov) {
+    if (!config.enabled) return;
     provenance_list_.push_back(prov);
 }
 
