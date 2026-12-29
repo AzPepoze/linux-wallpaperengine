@@ -12,7 +12,6 @@
 #include "shared/core/system_stats.h"
 #include "shared/graphics/backend/gpu_device_manager.h"
 #include "shared/graphics/backend/performance_profile.h"
-#include "shared/graphics/diagnostics/render_diagnostics.h"
 #include "ui/widgets/ui_components.h"
 #include "wallpaper/2d/layers/image/image_layer.h"
 #include "wallpaper/web/web_transport.h"
@@ -183,13 +182,6 @@ void GlobalInspector::show(EngineContext& ctx) {
         ImGui::DragFloat("HDR Threshold", &ctx.scene.general.bloom.hdr_threshold, 0.01f, 0.0f, 2.0f);
         ImGui::DragFloat("HDR Feather", &ctx.scene.general.bloom.hdr_feather, 0.01f, 0.0f, 1.0f);
         ImGui::DragFloat("HDR Iterations", &ctx.scene.general.bloom.hdr_iterations, 1.0f, 1.0f, 16.0f);
-    }
-
-    if (ImGui::CollapsingHeader("Diagnostics & Dump", ImGuiTreeNodeFlags_DefaultOpen)) {
-        const RenderDiagnostics& diagnostics = RenderDiagnostics::instance();
-        if (!diagnostics.config.output_dir.empty()) {
-            ImGui::TextDisabled("Output: %s", diagnostics.config.output_dir.c_str());
-        }
     }
 }
 

@@ -127,7 +127,7 @@ int main() {
         for (const cJSON* group = groups->child; group; group = group->next) ids.insert(textOf(group, "id"));
         CHECK(ids.count("graphics") == 1);
         CHECK(ids.count("compatibility") == 0);
-        CHECK(ids.count("diagnostics") == 1);
+        CHECK(ids.count("debug") == 1);
     }
 
     {

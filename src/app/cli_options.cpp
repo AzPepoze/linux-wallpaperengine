@@ -255,7 +255,7 @@ CliOptions CliOptions::parse(int argc, char* argv[]) {
     auto flag = [&](const char* key) { return scanned.has(key); };
 
     // ============================
-    // Bind: diagnostics flags
+    // Bind: debug flags
     // ============================
     if (opts.debug) {
         opts.sandbox = flag("sandbox");

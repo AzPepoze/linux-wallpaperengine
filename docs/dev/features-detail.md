@@ -518,7 +518,7 @@ Reference: [SceneScript documentation](https://docs.wallpaperengine.io/en/scene/
 - [x] Headless capture ([Capture](../usage/capture.md)): `--capture`, `--capture-every`, `--capture-dir` and the other `--capture-*` flags, and `--screenshot` for one file
   - Works: PNG shots at scene times, repeats by interval or every frame, `manifest.json` with the times of each shot, and a fixed step so the same wallpaper gives the same picture
   - Missing: video and web wallpapers may not move exactly with scene time
-- [x] Debug diagnostics (`--debug`): `--capture-dump` folder per shot (render graph, shaders, uniforms), `--disable-effects`, `--disable-particles`, `--disable-bloom`, `--sandbox`, `--no-ui`, and an ImGui inspector
+- [x] Debug options (`--debug`): `--capture-dump` folder per shot (render graph, shaders, uniforms), `--disable-effects`, `--disable-particles`, `--disable-bloom`, `--sandbox`, `--no-ui`, and an ImGui inspector
 - [x] Scene-tree search by name or ID: results show IDs and parent paths; selecting a result expands its ancestors, and clearing search preserves the selection. Automatic scrolling is limited to revealing search selections.
 - [x] Debug selection bounds: image/text outlines follow rotated placement; selected groups show descendant outlines, combined bounds and world origin
 - [x] Headless scene-data corpus checks: `bin/debug/scene_parser_tests --corpus <workshop-content-dir>` checks metadata, object retention, IDs, parent links, finite scales and numeric scale bindings through the production parser. These checks do not verify GPU output or unsupported scene features.

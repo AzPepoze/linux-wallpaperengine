@@ -18,7 +18,7 @@ enum class CliGroup {
     Control,
     Audio,
     Web,
-    Diagnostics,
+    Debug,
     Capture,
     Particles,
     Info,

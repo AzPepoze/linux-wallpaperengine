@@ -159,7 +159,7 @@ int main() {
     CHECK((release_help.find("--capture-dump") != std::string::npos) == (DEBUG_BUILD != 0));
     lwe::debug::setEnabled(true);
     const std::string debug_help = helpText();
-    CHECK(debug_help.find("Diagnostics:") != std::string::npos);
+    CHECK(debug_help.find("Debug:") != std::string::npos);
     CHECK(debug_help.find("--sandbox") != std::string::npos);
     CHECK(debug_help.find("--toggle-debug-ui") != std::string::npos);
     CHECK(debug_help.find("--disable-effects <pattern>") != std::string::npos);

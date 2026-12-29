@@ -36,10 +36,8 @@ void drawGpuPassTable(const EngineContext& ctx) {
 }
 }  // namespace
 
-void Debugger::drawDiagnosticsTab(EngineContext& ctx) {
-    RenderDiagnostics& diagnostics = RenderDiagnostics::instance();
-
-    UiComponents::SectionHeader("Performance", "Frame Metrics");
+void Debugger::drawPerformanceTab(EngineContext& ctx) {
+    UiComponents::SectionHeader("Frame Metrics");
 
     const float current_fps = static_cast<float>(ctx.profiler.measured_fps);
     const float avg_fps =
@@ -136,8 +134,11 @@ void Debugger::drawDiagnosticsTab(EngineContext& ctx) {
         }
     }
 
-    UiComponents::SectionHeader("Diagnostics Capture");
-    if (!diagnostics.config.output_dir.empty()) {
-        UiComponents::PropertyRow("Output:", "%s", diagnostics.config.output_dir.c_str());
+    UiComponents::SectionHeader("Capture Dump");
+    const DiagnosticConfig& dump = RenderDiagnostics::instance().getConfig();
+    if (dump.enabled) {
+        UiComponents::PropertyRow("Output:", "%s", dump.output_dir.c_str());
+    } else {
+        ImGui::TextDisabled("Off (start with --capture-dump)");
     }
 }

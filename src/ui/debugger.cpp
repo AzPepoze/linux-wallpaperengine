@@ -263,8 +263,8 @@ void Debugger::drawSceneTab(EngineContext& ctx) {
             drawInspectorPanel(ctx);
             ImGui::EndTabItem();
         }
-        if (ImGui::BeginTabItem("Diagnostics")) {
-            drawDiagnosticsTab(ctx);
+        if (ImGui::BeginTabItem("Performance")) {
+            drawPerformanceTab(ctx);
             ImGui::EndTabItem();
         }
         ImGui::EndTabBar();

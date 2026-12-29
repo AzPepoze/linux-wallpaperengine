@@ -222,7 +222,7 @@ int main() {
     }
 
 #if DEBUG_BUILD
-    // Only --capture-dump turns the diagnostics bundle on; the old --diagnose flag is gone.
+    // Only --capture-dump turns the capture dump on; the old --diagnose flag is gone.
     {
         const CliOptions opts = parse({"app", "--capture", "0.5", "--capture-dump", "/wp"});
         CHECK(opts.diagnostics.enabled);

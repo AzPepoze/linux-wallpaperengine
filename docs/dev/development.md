@@ -113,9 +113,9 @@ Pick a GPU by index or name:
 - **Debug:** extracts to `extracted/<wallpaper-id>/` and keeps the `project.json` next to it.
 - Compiled shaders are cached in `$XDG_CACHE_HOME/linux-wallpaperengine/` (default `~/.cache/linux-wallpaperengine/`).
 
-## Render diagnostics (needs `--debug`)
+## Capture dump (needs `--debug`)
 
-To save a diagnostics folder for each shot, use `--debug` with `--capture-dump`. See [Capture](../usage/capture.md#diagnostics-bundle).
+To save a capture dump, a folder of drawing details for each shot, use `--debug` with `--capture-dump`. See [Capture](../usage/capture.md#capture-dump).
 
 ```bash
 ./bin/debug/linux-wallpaperengine /path/to/wallpaper --capture 1 --capture-dump
@@ -157,7 +157,7 @@ These need `--debug` in every build. Without it, a release build ignores them. `
 | `--disable-bloom` | | off | Turn off bloom |
 | `--sandbox` | | off | Run the effect sandbox |
 | `--no-ui` | | off | Start without the debug UI |
-| `--capture-dump` | | off | Also save a diagnostics folder for each capture shot |
+| `--capture-dump` | | off | Also save a capture dump for each shot |
 
 ## Add a distro to the install script
 

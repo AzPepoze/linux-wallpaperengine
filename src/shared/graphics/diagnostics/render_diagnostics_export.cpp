@@ -367,10 +367,9 @@ void exportBundleAsync(DiagnosticExportPayload payload, const std::atomic<bool>*
 
     const double export_ms =
         std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - export_start).count();
-    effect_log.info("Effect diagnostic capture complete in %.0f ms (written to: %s/)", export_ms,
-                    payload.output_dir.c_str());
+    effect_log.info("Capture dump complete in %.0f ms (written to: %s/)", export_ms, payload.output_dir.c_str());
     printf("\n=======================================================\n");
-    printf("Effect diagnostic capture written to:\n%s/\n", payload.output_dir.c_str());
+    printf("Capture dump written to:\n%s/\n", payload.output_dir.c_str());
     printf("=======================================================\n\n");
 }
 }  // namespace render_diagnostics_internal

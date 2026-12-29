@@ -39,7 +39,7 @@ linux-wallpaperengine /path/to/wallpaper --screenshot ./wallpaper.png --screensh
 | `--capture-dir` | `<dir>` | `./captures/<wallpaper>` | Folder for the output |
 | `--capture-size` | `<WxH>` | 1920x1080 | Size of each picture |
 | `--capture-fps` | `<n>` | 60 | Frames per second of scene time. See [How timing works](#how-timing-works) |
-| `--capture-dump` | | off | Also save a diagnostics folder for each shot. Debug builds only |
+| `--capture-dump` | | off | Also save a [capture dump](#capture-dump) for each shot. Needs `--debug` |
 
 > [!IMPORTANT]
 > `--capture-from`, `--capture-until`, `--capture-limit`, `--capture-dir` and `--capture-dump` need `--capture` or `--capture-every`.
@@ -91,7 +91,7 @@ Each shot in the list:
 - It writes no `manifest.json`.
 - It does not take the `--capture-*` flags. Mixing them is an error.
 
-## Diagnostics bundle
+## Capture dump
 
 `--capture-dump` saves a folder for each shot, for example `shot-0001/`. The folder holds:
 

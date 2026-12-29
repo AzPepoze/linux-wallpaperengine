@@ -146,13 +146,13 @@ constexpr CliOption kWeb[] = {
     kSentinel,
 };
 
-constexpr CliOption kDiagnostics[] = {
+constexpr CliOption kDebug[] = {
     {{"--debug", nullptr}, nullptr, CliBuild::All, "Turn on the debug panel and debug options", SettingsPage::Shown, false, "debug", OptionKind::Flag, ""},
     {{"--sandbox", nullptr}, nullptr, CliBuild::Debug, "Run the debug effect sandbox", SettingsPage::Hidden, false, "sandbox", OptionKind::Flag, "", nullptr, nullptr, true},
     {{"--no-ui", nullptr}, nullptr, CliBuild::Debug, "Start without the ImGui UI", SettingsPage::Hidden, false, "no_ui", OptionKind::Flag, ""},
-    {{"--disable-effects", nullptr}, "<pattern>", CliBuild::Debug, "Disable effects matching substring (*/all = all)", SettingsPage::Hidden, false, "disable_effects", OptionKind::String, ""},
-    {{"--disable-particles", nullptr}, nullptr, CliBuild::Debug, "Disable particles in diagnostics", SettingsPage::Hidden, false, "disable_particles", OptionKind::Flag, ""},
-    {{"--disable-bloom", nullptr}, nullptr, CliBuild::Debug, "Disable bloom in diagnostics", SettingsPage::Hidden, false, "disable_bloom", OptionKind::Flag, ""},
+    {{"--disable-effects", nullptr}, "<pattern>", CliBuild::Debug, "Turn off effects matching a name (*/all = all)", SettingsPage::Hidden, false, "disable_effects", OptionKind::String, ""},
+    {{"--disable-particles", nullptr}, nullptr, CliBuild::Debug, "Turn off particles", SettingsPage::Hidden, false, "disable_particles", OptionKind::Flag, ""},
+    {{"--disable-bloom", nullptr}, nullptr, CliBuild::Debug, "Turn off bloom", SettingsPage::Hidden, false, "disable_bloom", OptionKind::Flag, ""},
     kSentinel,
 };
 
@@ -165,7 +165,7 @@ constexpr CliOption kCapture[] = {
     {{"--capture-dir", nullptr}, "<dir>", CliBuild::All, "Output folder (default ./captures/<wallpaper>)", SettingsPage::Hidden, false, "capture_dir", OptionKind::String, nullptr},
     {{"--capture-size", nullptr}, "<WxH>", CliBuild::All, "Output size (default 1920x1080)", SettingsPage::Hidden, false, "capture_size", OptionKind::String, nullptr},
     {{"--capture-fps", nullptr}, "<n>", CliBuild::All, "Fixed time step (default 60)", SettingsPage::Hidden, false, "capture_fps", OptionKind::String, nullptr},
-    {{"--capture-dump", nullptr}, nullptr, CliBuild::Debug, "Diagnostics folder per shot (render graph, shaders, uniforms)", SettingsPage::Hidden, false, "capture_dump", OptionKind::Flag, nullptr},
+    {{"--capture-dump", nullptr}, nullptr, CliBuild::Debug, "Capture dump: a folder per shot (render graph, shaders, uniforms)", SettingsPage::Hidden, false, "capture_dump", OptionKind::Flag, nullptr},
     {{"--screenshot", nullptr}, "<path>", CliBuild::All, "One shot written to this exact path", SettingsPage::Hidden, false, "screenshot", OptionKind::String, nullptr},
     {{"--screenshot-delay", nullptr}, "<s>", CliBuild::All, "Scene time of the --screenshot shot (default 0)", SettingsPage::Hidden, false, "screenshot_delay", OptionKind::String, nullptr},
     kSentinel,
@@ -218,7 +218,7 @@ constexpr CliGroupDef kGroups[] = {
     {CliGroup::Control, "Control", kControl},
     {CliGroup::Audio, "Audio", kAudio},
     {CliGroup::Web, "Web", kWeb},
-    {CliGroup::Diagnostics, "Diagnostics", kDiagnostics},
+    {CliGroup::Debug, "Debug", kDebug},
     {CliGroup::Capture, "Capture", kCapture},
     {CliGroup::Particles, "Particles", kParticles},
     {CliGroup::Info, "Info", kInfo},

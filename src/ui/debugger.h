@@ -23,7 +23,7 @@ class Debugger {
 
    private:
     static void drawSceneTab(EngineContext& ctx);
-    static void drawDiagnosticsTab(EngineContext& ctx);
+    static void drawPerformanceTab(EngineContext& ctx);
     static void drawLogsTab();
     static void drawSandbox(EngineContext& ctx);
 };
