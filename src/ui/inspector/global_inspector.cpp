@@ -1,6 +1,5 @@
 #include "global_inspector.h"
 
-
 #include <algorithm>
 #include <cstdio>
 
@@ -94,6 +93,16 @@ void showSystem() {
     ImGui::Text("GPU busy: %llu%% | VRAM: %.0f of %.0f MB", static_cast<unsigned long long>(stats.gpu_busy_percent),
                 bytesToMiB(stats.vram_used_bytes), bytesToMiB(stats.vram_total_bytes));
 }
+
+void showParticleDebug(EngineContext& ctx) {
+    if (!ImGui::CollapsingHeader("Particle Debug", ImGuiTreeNodeFlags_DefaultOpen)) return;
+    ImGui::Checkbox("Show Particle Bounds", &ctx.debug.particle_debug_bounds);
+    ImGui::Checkbox("Show Particle Velocity", &ctx.debug.particle_debug_velocity);
+    ImGui::DragFloat("Velocity Line Scale", &ctx.debug.particle_debug_velocity_scale, 0.005f, 0.001f, 1.0f, "%.3f",
+                     ImGuiSliderFlags_AlwaysClamp);
+    ImGui::DragInt("Max Particles", &ctx.debug.particle_debug_max_particles, 1.0f, 1, 10000, "%d",
+                   ImGuiSliderFlags_AlwaysClamp);
+}
 }  // namespace
 
 void GlobalInspector::show(EngineContext& ctx) {
@@ -115,6 +124,7 @@ void GlobalInspector::show(EngineContext& ctx) {
     showSystem();
     showRender(ctx);
     ImGui::Checkbox("Show node IDs in scene tree", &ctx.debug.show_node_ids);
+    showParticleDebug(ctx);
 
     ImGui::Separator();
     ImGui::TextDisabled("Wallpaper Path");

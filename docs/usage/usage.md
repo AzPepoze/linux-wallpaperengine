@@ -267,7 +267,7 @@ The options that print and exit (`--version`, `--help-json`, `--list-*`) print o
 | --- | --- | --- |
 | `--debug` | off | Turn on the debug panel and the debug options. Only then does `--help` list them. A debug build has them on already |
 
-On a desktop layer the debug panel starts hidden with `--debug`. Press `F8` to open it. The debug options are listed in [Development](../dev/development.md#debug-and-profiling-options).
+On a desktop layer the debug panel starts hidden with `--debug`. Click the wallpaper and press `F8` to open it. The debug options are listed in [Development](../dev/development.md#debug-and-profiling-options).
 
 ## Config file
 

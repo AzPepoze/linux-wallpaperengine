@@ -22,6 +22,10 @@ Wallpaper Engine is a program that shows animated wallpapers. People share their
 | Preset | 3D model |
 | ![Preset wallpaper](docs/imgs/preset.jpg) | ![3D model wallpaper](docs/imgs/3d.jpg) |
 
+Find problems in a wallpaper with the debug panel. Start with `--debug`, click the wallpaper and press `F8`:
+
+![Debug panel over a wallpaper](docs/imgs/debug-ui.jpg)
+
 ## Words used in this guide
 
 | Word | Meaning |
