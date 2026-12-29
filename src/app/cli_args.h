@@ -41,7 +41,7 @@ enum class SettingsPage {
 };
 
 struct CliOption {
-    const char* names[5];
+    const char* names[5];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
@@ -50,9 +50,10 @@ struct CliOption {
     const char* key = nullptr;  // config/record key; nullptr when never bound or recorded
     OptionKind kind = OptionKind::Flag;
     const char* def = nullptr;              // default text; nullptr => not part of the resolve/record pass
-    const char* choices = nullptr;          // pipe-separated Enum choices; nullptr otherwise
+    const char* choices = nullptr;          // pipe-separated choices; nullptr when there are none
     std::string (*choices_fn)() = nullptr;
     bool stops_without_debug = false;
+    bool custom_value = false;
 };
 
 // A help section and the options it owns; options are sentinel-terminated.

@@ -91,11 +91,10 @@ cJSON* optionJson(const cli_args::CliOption& option, const cli_args::DetectedCho
     cJSON_AddStringToObject(node, "kind", kindName(option.kind));
     cJSON_AddStringToObject(node, "value", option.value ? option.value : "");
     cJSON_AddStringToObject(node, "default", option.def ? option.def : "");
-    const std::vector<std::string> found = cli_args::detectedFor(detected, option);
-    if (option.kind == cli_args::OptionKind::Enum)
-        cJSON_AddItemToObject(node, "choices", choicesJson(splitChoices(choicesText(option))));
-    else if (!found.empty())
-        cJSON_AddItemToObject(node, "choices", choicesJson(found));
+    std::vector<std::string> choices = splitChoices(choicesText(option));
+    if (choices.empty()) choices = cli_args::detectedFor(detected, option);
+    if (!choices.empty()) cJSON_AddItemToObject(node, "choices", choicesJson(choices));
+    cJSON_AddBoolToObject(node, "custom", option.custom_value);
     cJSON_AddStringToObject(node, "description", option.description);
     cJSON_AddBoolToObject(node, "setting", option.page != cli_args::SettingsPage::Hidden);
     cJSON_AddBoolToObject(node, "live", option.page == cli_args::SettingsPage::ShownLive);

@@ -70,7 +70,9 @@ int main() {
     {
         const cJSON* resolution = rows.at("--resolution");
         CHECK(textOf(resolution, "kind") == "string");
-        CHECK(cJSON_GetObjectItemCaseSensitive(resolution, "choices") == nullptr);
+        CHECK((stringsOf(cJSON_GetObjectItemCaseSensitive(resolution, "choices")) ==
+               std::vector<std::string>{"auto", "native"}));
+        CHECK(namesWhere(root, "custom") == std::set<std::string>{"--resolution"});
     }
 
     {
