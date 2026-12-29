@@ -194,7 +194,7 @@ To test without a real distro or release, point the script at fakes:
 | Variable | Points the script at |
 | --- | --- |
 | `LWE_OS_RELEASE` | A fake `/etc/os-release` file |
-| `LWE_RELEASE_API` | A fake GitHub release JSON (a `file://` URL works) |
+| `LWE_RELEASE_API` | A fake GitHub release JSON (a `file://` URL works). Each asset needs a `digest` (`sha256:<hash>`) before its `browser_download_url` |
 | `LWE_RAW_BASE` | Where to get `common.sh` and the distro script, for example `file://$PWD` |
 | `LWE_GIT_URL`, `LWE_GIT_REF` | The repo and branch that `--git` clones |
 

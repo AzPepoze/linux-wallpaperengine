@@ -24,7 +24,7 @@ Publish runs after every package workflow passes. The tag must be `v` plus the `
 
 | Step | What it does |
 | --- | --- |
-| Upload | Adds every package, the source tarball and `SHA256SUMS` to the GitHub release |
+| Upload | Adds every package and the source tarball to the GitHub release. The installer checks each download against the sha256 GitHub lists for it |
 | AppStream | Adds the release entry to the AppStream file on `dev` |
 | AUR | Runs after publish, in `release-aur.yml`. Pushes `linux-wallpaperengine-azpepoze-bin` and `linux-wallpaperengine-azpepoze-git` (needs the `AUR_SSH_PRIVATE_KEY` secret) |
 

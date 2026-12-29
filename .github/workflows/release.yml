@@ -51,10 +51,6 @@ jobs:
           path: ${{ runner.temp }}/dist
       - name: Build source tarball
         run: packaging/shared/lib/source-tarball.sh "$VERSION" "$RUNNER_TEMP/dist"
-      - name: Write SHA256SUMS
-        run: |
-          cd "$RUNNER_TEMP/dist"
-          sha256sum * > SHA256SUMS
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
