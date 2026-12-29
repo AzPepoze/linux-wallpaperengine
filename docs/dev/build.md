@@ -130,7 +130,7 @@ Each mode keeps its own compiled files, so switching between `xmake dev` and `xm
 
 ## Version
 
-The version lives in the `VERSION` file, for example `0.3.1`. A build made on the matching git tag (`v0.3.1`) prints just that. Any other build adds the commits since the tag and the commit, for example `0.3.1-87-g2a8d08a`. Check it with:
+The version lives in the `VERSION` file, for example `0.3.2`. A build made on the matching git tag (`v0.3.2`) prints just that. Any other build adds the commits since the tag and the commit, for example `0.3.2-87-g2a8d08a`. Check it with:
 
 ```bash
 xmake dev -- --version

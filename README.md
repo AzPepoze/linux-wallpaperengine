@@ -191,7 +191,7 @@ To build it by hand and pick the build options yourself, follow [Build](docs/dev
    linux-wallpaperengine --version
    ```
 
-   It prints the version, for example `0.3.1`.
+   It prints the version, for example `0.3.2`.
 
 2. Run it on a wallpaper. Replace `/path/to/wallpaper` with the folder of the wallpaper project:
 

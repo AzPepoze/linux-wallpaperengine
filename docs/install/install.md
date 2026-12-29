@@ -60,7 +60,7 @@ sudo pacman -R linux-wallpaper-engine
    linux-wallpaperengine --version
    ```
 
-   It prints the version, for example `0.3.1`.
+   It prints the version, for example `0.3.2`.
 
 3. Run the program on a wallpaper:
 
