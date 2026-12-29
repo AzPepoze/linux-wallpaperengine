@@ -37,7 +37,6 @@ target("linux-wallpaperengine")
 
     local web_helper_sources =
         "|wallpaper/web/web_renderer_main.cpp|wallpaper/web/web_widget_backend.cpp|wallpaper/web/web_render_control.cpp|wallpaper/web/web_vulkan_backend.cpp|wallpaper/web/web_quick_view.cpp|wallpaper/web/web_renderer_shared.cpp|wallpaper/web/web_local_server.cpp"
-    -- The debug UI (src/ui) is in every build; --debug switches it on at run time.
     add_packages("imgui")
     if is_mode("debug", "asan", "ubsan") then
         add_files(src .. "**.cpp" .. web_helper_sources .. "|shared/graphics/diagnostics/**.cpp" ..

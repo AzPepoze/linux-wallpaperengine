@@ -12,7 +12,6 @@
 #include "test_util.h"
 
 namespace {
-// Polls a server on a worker thread so sendControl can wait for its reply on this thread.
 class Responder {
    public:
     explicit Responder(ControlServer& server) : server_(server) {}

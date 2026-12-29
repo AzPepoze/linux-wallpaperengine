@@ -46,16 +46,12 @@ class WallpaperManager {
     void applyAudioRequest(EngineContext& ctx, const SwitchRequest& request);
     void applyLiveSettings(EngineContext& ctx, const SwitchRequest& request);
 
-    // User pause: set by --pause and cleared by --resume only; window suspend and switches leave it alone.
     bool paused() const {
         return paused_;
     }
     void setPaused(bool paused);
-    // Pauses the active wallpaper once the pending work has settled; called every frame.
     void freezeIfSettled();
-    // True while a switch, load, transition or web first frame is still in progress.
     bool hasPendingWork() const;
-    // Paused and nothing left to finish: the frame loop skips frames except when a redraw is due.
     bool frozen() const {
         return paused_ && !hasPendingWork();
     }

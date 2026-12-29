@@ -32,16 +32,16 @@ enum class CliBuild { All, Debug };
 // How an option's value is read by the single resolve pass in cli_options.
 enum class OptionKind { Flag, String, Int, Real, Enum, Repeat };
 
-// Whether a GUI settings page offers the option. Each row must pick one, or the build fails.
+// Each row must pick one, or the build fails.
 enum class SettingsPage {
     Undecided,
-    Hidden,     // one-time commands, and values the GUI passes itself
-    Shown,      // a change restarts the wallpaper
-    ShownLive,  // a running wallpaper takes the change
+    Hidden,
+    Shown,
+    ShownLive,
 };
 
 struct CliOption {
-    const char* names[5];  // nullptr-terminated spellings: {"-f", "--fps", nullptr}
+    const char* names[5];
     const char* value;     // nullptr => flag; else placeholder, e.g. "<n>"
     CliBuild build = CliBuild::All;
     const char* description = "";
@@ -51,8 +51,8 @@ struct CliOption {
     OptionKind kind = OptionKind::Flag;
     const char* def = nullptr;              // default text; nullptr => not part of the resolve/record pass
     const char* choices = nullptr;          // pipe-separated Enum choices; nullptr otherwise
-    std::string (*choices_fn)() = nullptr;  // pipe-separated Enum choices built from code, e.g. the transition catalog
-    bool stops_without_debug = false;       // a debug-only row that ends the run when used without --debug
+    std::string (*choices_fn)() = nullptr;
+    bool stops_without_debug = false;
 };
 
 // A help section and the options it owns; options are sentinel-terminated.
@@ -80,30 +80,24 @@ size_t settingsGroupCount();
 
 const CliOption* optionForKey(const char* key);
 
-// Values found on this machine, by option key, e.g. "gpu" -> GPU names. The caller fills it, so this file stays free of
-// GPU code.
+// The caller fills this, so this file stays free of GPU code.
 using DetectedChoices = std::map<std::string, std::vector<std::string>>;
 
-// The detected values of an option; empty when there are none.
 std::vector<std::string> detectedFor(const DetectedChoices& detected, const CliOption& option);
 
-// Prints the grouped option reference, with the detected values under their option. Debug-only rows are hidden in
-// release.
 void printHelp(FILE* out, const DetectedChoices& detected = {});
 
-// False for rows the running build does not list: debug-only rows in release.
 bool visible(const CliOption& option);
 
 // Options that consume the following argument unless written as --name=value.
 bool takesValue(const std::string& arg);
 
-// A debug-only option given while debug is off. Only needs lwe::debug::setEnabled() to be called first.
+// Only needs lwe::debug::setEnabled() to be called first.
 struct DebugOnlyUse {
-    std::string spelling;  // as typed, e.g. "--layer-size"
-    bool stops;            // true: the run must end with an error
+    std::string spelling;
+    bool stops;
 };
 
-// Debug-only options used in args; empty while lwe::debug::enabled() is true.
 std::vector<DebugOnlyUse> debugOnlyUses(const std::vector<std::string>& args);
 
 // Result of one pass over argv against the option table.

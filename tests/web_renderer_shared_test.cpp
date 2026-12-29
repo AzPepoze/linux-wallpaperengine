@@ -177,7 +177,6 @@ int main() {
     const uint8_t blue_only[] = {9, 0, 0, 0};
     CHECK(web_renderer::frameHasVisiblePixels(blue_only, sizeof(blue_only)));
 
-    // Pause and resume decode to their own kinds; shutdown keeps decoding while paused.
     CHECK(WEB_INPUT_PAUSE == 8 && WEB_INPUT_RESUME == 9);
     WebInputMessage pause_msg = {};
     pause_msg.type = WEB_INPUT_PAUSE;
@@ -186,7 +185,6 @@ int main() {
     resume_msg.type = WEB_INPUT_RESUME;
     CHECK(web_renderer::decodeInput(resume_msg).kind == web_renderer::EventKind::Resume);
 
-    // A repeated pause or resume changes nothing.
     web_renderer::PauseState pause_state;
     CHECK(!pause_state.paused());
     CHECK(!pause_state.set(false));
@@ -195,7 +193,6 @@ int main() {
     CHECK(pause_state.set(false) && !pause_state.paused());
     CHECK(!pause_state.set(false) && !pause_state.paused());
 
-    // Every slot in flight: the wait ends with -1 once keep_waiting says stop, so a pause cannot hang it.
     std::vector<uint8_t> full_storage(sizeof(WebFrameBuffer));
     std::memset(full_storage.data(), 0, full_storage.size());
     auto* full = reinterpret_cast<WebFrameBuffer*>(full_storage.data());
@@ -206,7 +203,6 @@ int main() {
     CHECK(web_renderer::acquireDmaBuf(full, [&spins]() { return ++spins < 3; }) == -1);
     CHECK(spins == 3);
 
-    // A free slot is returned without asking keep_waiting.
     bool asked = false;
     full->consumed_frame.store(1);
     CHECK(web_renderer::acquireDmaBuf(full, [&asked]() {

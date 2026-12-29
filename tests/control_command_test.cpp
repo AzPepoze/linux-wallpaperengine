@@ -27,7 +27,6 @@ constexpr int kExitFailure = 1;
 
 enum class Reply { Accept, Reject, Silent };
 
-// A stand-in for a running wallpaper: listens on the control socket of one key and answers.
 class FakeOwner {
    public:
     FakeOwner(const std::string& key, Reply reply) : key_(key), reply_(reply) {
@@ -104,7 +103,6 @@ class FakeOwner {
     std::thread worker_;
 };
 
-// Leaves a socket file that no process listens on, as a crashed wallpaper would.
 void leaveDeadSocket(const std::string& key) {
     std::filesystem::create_directories(controlSocketDir());
     const std::string path = controlSocketPath(key);
@@ -116,7 +114,6 @@ void leaveDeadSocket(const std::string& key) {
     ::close(fd);
 }
 
-// Points XDG_RUNTIME_DIR at a private folder for the whole run.
 class PrivateRuntimeDir {
    public:
     PrivateRuntimeDir() {

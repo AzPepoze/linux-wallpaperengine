@@ -12,7 +12,6 @@ std::string controlSocketDir();
 
 std::string controlSocketPath(const std::string& key);
 
-// Keys of the running sockets a request for `screen_root` reaches; empty root means every socket.
 std::vector<std::string> controlTargets(const std::string& screen_root);
 
 #endif  // CONTROL_ENDPOINT_H

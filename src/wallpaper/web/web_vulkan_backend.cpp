@@ -144,7 +144,6 @@ void VulkanBackend::Impl::quit() {
     qApp->quit();
 }
 
-// Returns false once the helper must quit.
 bool VulkanBackend::Impl::pollInput() {
     if (ctrl_fd < 0) return true;
     for (;;) {

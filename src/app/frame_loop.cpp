@@ -27,10 +27,8 @@
 #include "wallpaper/2d/script/media_events.h"
 #include "wallpaper/2d/script/script_engine.h"
 
-// Frozen frames sleep this long between control socket polls.
 constexpr int kFrozenPollMs = 100;
 
-// main.cpp: true for headless capture runs, which never skip a frame.
 extern "C" bool lwe_headless_requested();
 
 static Scene2DRuntime* activeRuntime(WallpaperManager& mgr) {
@@ -65,7 +63,7 @@ static void updateGlobalPointer(EngineContext& ctx) {
     ctx.input.mouse_position_valid = true;
 }
 
-// True once per change of the output size, so a resize while paused gets one fresh frame.
+// A resize while paused gets one fresh frame.
 static bool outputResized() {
     static int width = -1;
     static int height = -1;
@@ -75,13 +73,11 @@ static bool outputResized() {
     return changed;
 }
 
-// Frozen frames are skipped unless a redraw is due; capture runs never skip.
 static bool skipFrozenFrame(WallpaperManager& mgr) {
     if (lwe_headless_requested() || !mgr.frozen()) return false;
     return !mgr.takeRedraw();
 }
 
-// Frozen redraws and the first frame after a resume advance no time.
 static float frameStepSeconds(WallpaperManager& mgr) {
     const bool resume_frame = mgr.takeResumeFrame();
     if (resume_frame || mgr.frozen()) return 0.0f;

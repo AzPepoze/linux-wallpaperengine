@@ -139,7 +139,6 @@ bool decodeSwitchRequest(const std::string& json, SwitchRequest& out, std::strin
         parsed.toggle_debug_ui = cJSON_IsTrue(toggle);
     }
 
-    // A path is required unless the request only changes settings or the debug panel.
     const bool has_settings = parsed.has_volume || parsed.has_muted || parsed.has_audio_processing ||
                               !parsed.audio_device.empty() || parsed.has_fps || parsed.has_paused ||
                               parsed.has_disable_mouse || parsed.has_disable_parallax || parsed.toggle_debug_ui;

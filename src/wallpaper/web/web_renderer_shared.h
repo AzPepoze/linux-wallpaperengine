@@ -33,10 +33,8 @@ struct RenderEvent {
 
 RenderEvent decodeInput(const WebInputMessage& msg);
 
-// The engine's pause requests. A request that repeats the current state changes nothing.
 class PauseState {
    public:
-    // Returns true when the state changed.
     bool set(bool paused);
     bool paused() const;
 
@@ -44,7 +42,6 @@ class PauseState {
     bool paused_ = false;
 };
 
-// Logs the lifecycle state read back after a pause; a page that is not Frozen is a warning.
 void reportPauseLifecycle(const char* backend, bool frozen);
 
 // Path to hand to the view: the directory when the entry file is index.html, so the document URL
@@ -82,8 +79,6 @@ inline bool frameHasVisiblePixels(const uint8_t* pixels, size_t size) {
 // Copies a BGRA8 frame under the buffer mutex; flip_y fixes bottom-up GL readbacks.
 bool publishFrame(WebFrameBuffer* frame, const uint8_t* bgra, uint32_t width, uint32_t height, bool flip_y = false);
 
-// Zero-copy ring: the helper acquires a slot, renders, then publishes. While all slots are in flight,
-// acquireDmaBuf calls keep_waiting between spins and returns -1 once it returns false.
 int acquireDmaBuf(const WebFrameBuffer* frame, const std::function<bool()>& keep_waiting);
 void publishDmaBuf(WebFrameBuffer* frame, uint32_t index);
 

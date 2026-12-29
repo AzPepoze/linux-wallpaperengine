@@ -105,7 +105,7 @@ struct ControlOptions {
     bool toggle_debug_ui = false;
     bool pause = false;
     bool resume = false;
-    std::string target_output;  // -r from the command line only; empty reaches every wallpaper
+    std::string target_output;
 };
 
 struct AudioOptions {
@@ -128,7 +128,7 @@ struct ParticleOptions {
 struct InfoOptions {
     bool help = false;
     bool version = false;       // --version
-    bool help_json = false;     // --help-json
+    bool help_json = false;
     std::string config_path;    // --config
     log_level_t log_level = LOG_LEVEL_INFO;  // --log-level, --quiet
 };
@@ -146,7 +146,7 @@ struct CliOptions {
     WebOptions web;
     DiagnosticOptions diagnostics;
     capture::CaptureOptions capture;  // --capture*, --screenshot
-    bool debug = false;               // the debug panel and options are on (--debug, or always in a debug build)
+    bool debug = false;
     bool sandbox = false;
     bool no_ui = false;
 

@@ -12,7 +12,6 @@
 #include "test_util.h"
 
 namespace {
-// Every option row as {first name -> row}, across all groups in the document.
 std::map<std::string, const cJSON*> optionsByName(const cJSON* root) {
     std::map<std::string, const cJSON*> rows;
     const cJSON* groups = cJSON_GetObjectItemCaseSensitive(root, "groups");
@@ -55,7 +54,6 @@ int main() {
 
     const auto rows = optionsByName(root);
 
-    // The --scaling row, exactly as the GUI reads it.
     {
         const cJSON* scaling = rows.at("--scaling");
         CHECK(textOf(scaling, "kind") == "enum");
@@ -69,14 +67,12 @@ int main() {
         CHECK(cJSON_GetObjectItemCaseSensitive(scaling, "names")->child->valuestring == std::string("--scaling"));
     }
 
-    // --resolution is a free string: its WxH choice is a placeholder, so no choices.
     {
         const cJSON* resolution = rows.at("--resolution");
         CHECK(textOf(resolution, "kind") == "string");
         CHECK(cJSON_GetObjectItemCaseSensitive(resolution, "choices") == nullptr);
     }
 
-    // --gpu stays a free string; the GPUs found on this machine become its choices.
     {
         CHECK(cJSON_GetObjectItemCaseSensitive(rows.at("--gpu"), "choices") == nullptr);
         cJSON* detected_root = cJSON_Parse(cliOptionsJson("test-version", {{"gpu", {"Card A", "Card B"}}}).c_str());
@@ -88,7 +84,6 @@ int main() {
         cJSON_Delete(detected_root);
     }
 
-    // --transition lists none, random, then all catalog effects: 2 + 27.
     {
         const cJSON* transition = rows.at("--transition");
         CHECK(textOf(transition, "kind") == "enum");
@@ -97,7 +92,6 @@ int main() {
         CHECK(choices.size() >= 3 && choices[0] == "none" && choices[1] == "random" && choices[2] == "fade");
     }
 
-    // --transition-mode and --transition-duration defaults.
     {
         const cJSON* mode = rows.at("--transition-mode");
         CHECK(textOf(mode, "default") == "freeze");
@@ -106,20 +100,16 @@ int main() {
         CHECK(textOf(rows.at("--transition-duration"), "default") == "1000");
     }
 
-    // The info group lists --help-json as a flag, and the ignored launcher flags are left out.
     {
         CHECK(textOf(rows.at("--help-json"), "kind") == "flag");
         CHECK(rows.count("--noautomute") == 0);
         CHECK(rows.count("--bg") == 0);
     }
 
-    // Debug-only rows follow the build: listed in debug, left out in release.
     CHECK((rows.count("--sandbox") == 1) == (DEBUG_BUILD != 0));
 
-    // The <wallpaper> positional is not an option, so it never appears.
     CHECK(rows.count("<wallpaper>") == 0);
 
-    // The table decides the settings page: one row of each kind. Live rows are always settings.
     {
         const std::set<std::string> setting = namesWhere(root, "setting");
         const std::set<std::string> live = namesWhere(root, "live");
@@ -129,7 +119,6 @@ int main() {
         CHECK(std::includes(setting.begin(), setting.end(), live.begin(), live.end()));
     }
 
-    // Each group id is its title in lowercase, and no empty group is printed.
     {
         std::set<std::string> ids;
         const cJSON* groups = cJSON_GetObjectItemCaseSensitive(root, "groups");

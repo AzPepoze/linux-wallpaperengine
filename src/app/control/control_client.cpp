@@ -17,7 +17,6 @@ void setError(std::string* error, const char* message) {
     if (error) *error = message;
 }
 
-// Returns the connected socket with the request already sent, or -1 with `error` set.
 int connectAndSend(const std::string& key, const SwitchRequest& request, std::string* error) {
     const std::string path = controlSocketPath(key);
     if (path.empty() || path.size() >= sizeof(sockaddr_un::sun_path)) {
@@ -50,7 +49,6 @@ int connectAndSend(const std::string& key, const SwitchRequest& request, std::st
     return fd;
 }
 
-// Waits up to timeout_ms for the reply; false when none arrives or the peer closes first.
 bool readReply(int fd, int timeout_ms, std::string& reply) {
     pollfd pfd = {.fd = fd, .events = POLLIN, .revents = 0};
     if (::poll(&pfd, 1, timeout_ms) <= 0) return false;
@@ -62,7 +60,6 @@ bool readReply(int fd, int timeout_ms, std::string& reply) {
     return true;
 }
 
-// A reply that is not a clear yes or no counts as unanswered.
 ControlResult parseReply(const std::string& text, std::string* error) {
     cJSON* root = cJSON_Parse(text.c_str());
     if (!root) {

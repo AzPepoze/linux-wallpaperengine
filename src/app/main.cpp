@@ -468,7 +468,6 @@ extern "C" bool lwe_headless_requested() {
     return cli.capture.enabled;
 }
 
-// A debug-only option without --debug: a required one ends the run, the others are dropped with a warning.
 static void checkDebugOnlyOptions(const std::vector<std::string>& args) {
     const std::vector<cli_args::DebugOnlyUse> uses = cli_args::debugOnlyUses(args);
     for (const cli_args::DebugOnlyUse& use : uses) {
@@ -481,7 +480,6 @@ static void checkDebugOnlyOptions(const std::vector<std::string>& args) {
         LOG_TAG_W("OPTIONS", "%s needs --debug; ignoring", use.spelling.c_str());
 }
 
-// The values --help and --help-json can only know by looking at this machine.
 static cli_args::DetectedChoices detectedChoices() {
     GpuDeviceManager::instance().init();
     return {{"gpu", GpuDeviceManager::instance().selectors()}, {"audio_device", AudioEngine::playbackDeviceNames()}};

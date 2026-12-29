@@ -47,7 +47,6 @@ int main() {
         config);
     fclose(config);
 
-    // Runtime commands come from the command line only; config.json never triggers them or sets their output.
     {
         const CliOptions opts = parse({"app", "/wp"});
         CHECK(!opts.control.pause && !opts.control.resume);
@@ -207,7 +206,6 @@ int main() {
               (DEBUG_BUILD ? LOG_LEVEL_DEBUG : LOG_LEVEL_INFO));
     }
 
-    // --debug turns the debug options on; without it a release build ignores them and keeps the wallpaper path.
     {
         CHECK(parse({"app", "/wp"}).debug == (DEBUG_BUILD != 0));
         CHECK(parse({"app", "--debug", "/wp"}).debug);
@@ -262,7 +260,6 @@ int main() {
         configPathOverride().clear();
     }
 
-    // Every spelling of the mute row sets the same silent flag.
     {
         CHECK(parse({"app", "-s", "/wp"}).audio.silent);
         CHECK(parse({"app", "--mute", "/wp"}).audio.silent);
@@ -270,7 +267,6 @@ int main() {
         CHECK(!parse({"app", "/wp"}).audio.silent);
     }
 
-    // The transition defaults: 1000 ms and freeze.
     {
         const CliOptions opts = parse({"app", "/wp"});
         CHECK(opts.transition.duration_ms == 1000);

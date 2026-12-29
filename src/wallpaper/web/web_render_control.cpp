@@ -81,7 +81,6 @@ void RenderControlBackend::Impl::quit() {
     qApp->quit();
 }
 
-// Returns false once the helper must quit.
 bool RenderControlBackend::Impl::pollInput() {
     if (ctrl_fd < 0) return true;
     for (;;) {

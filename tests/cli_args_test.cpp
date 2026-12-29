@@ -149,7 +149,6 @@ int main() {
     CHECK(help.find("--capture-dir <dir>") != std::string::npos);
     CHECK(help.find("--screenshot-delay <s>") != std::string::npos);
     CHECK(help.find("Accepted for launcher compatibility; ignored") != std::string::npos);
-    // Debug rows follow lwe::debug::enabled(); a debug build keeps it on, so only release shows the change.
     lwe::debug::setEnabled(false);
     const std::string release_help = helpText();
     CHECK(release_help.find("--debug") != std::string::npos);
@@ -167,7 +166,6 @@ int main() {
     CHECK(debug_help.find("--capture-dump") != std::string::npos);
     CHECK(debug_help.find("--layer-size <WxH>") != std::string::npos);
 
-    // Debug-only uses without --debug: --sandbox and --toggle-debug-ui stop the run, the rest is ignored.
     lwe::debug::setEnabled(false);
     if (DEBUG_BUILD) {
         CHECK(cli_args::debugOnlyUses({"app", "--sandbox", "/wp"}).empty());

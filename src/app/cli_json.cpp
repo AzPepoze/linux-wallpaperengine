@@ -33,14 +33,12 @@ const char* kindName(cli_args::OptionKind kind) {
     return "string";
 }
 
-// Group ids are the title in lowercase, e.g. "Graphics" -> "graphics".
 std::string groupId(const char* title) {
     std::string id = title;
     for (char& letter : id) letter = static_cast<char>(std::tolower(static_cast<unsigned char>(letter)));
     return id;
 }
 
-// Rows a GUI can offer: visible in this build, not ignored, and a real option spelling.
 bool listed(const cli_args::CliOption& option) {
     return cli_args::visible(option) && !option.ignored && option.names[0][0] == kSpellingPrefix;
 }
@@ -104,7 +102,6 @@ cJSON* optionJson(const cli_args::CliOption& option, const cli_args::DetectedCho
     return node;
 }
 
-// Null when no row of the group is listed, so the group is left out.
 cJSON* groupJson(const cli_args::CliGroupDef& group, const cli_args::DetectedChoices& detected) {
     cJSON* options = cJSON_CreateArray();
     for (const cli_args::CliOption* option = group.options; option->names[0]; ++option)

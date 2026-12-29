@@ -68,7 +68,6 @@ void testPreferredOutputSelection() {
     CHECK(findPreferredOutput("", outputs) == -1);
     CHECK(findPreferredOutput("default", outputs) == -1);
 }
-// Offline engine: no device, so the test pulls the same read the device callback uses.
 class OfflineSound {
    public:
     OfflineSound() {
@@ -95,7 +94,6 @@ class OfflineSound {
         return ready_;
     }
 
-    // Reads one device buffer of kCallbackFrames and returns its samples.
     std::vector<float> callback() {
         std::vector<float> output(kCallbackFrames * kChannels, 1.0f);
         audio_engine_internal::readPlayback(&engine_, paused_, output.data(), kCallbackFrames, ma_format_f32,
@@ -131,7 +129,6 @@ bool allZero(const std::vector<float>& samples) {
 
 constexpr int kResumeBuffers = 4;
 
-// A paused callback writes silence, counts as a callback, and leaves the sound where it was.
 void testPausedCallbackKeepsSoundPosition() {
     OfflineSound offline;
     CHECK(offline.ready());

@@ -387,7 +387,6 @@ bool planObjectEdits(EngineContext& ctx, const wallpaper_engine::SceneObjectDocu
     return true;
 }
 
-// Maps a scaling request text to the scene mode; false for an empty or unknown text, which keeps the current mode.
 bool scalingModeFromText(const std::string& text, scaling_mode_t& out) {
     if (text == "fit") {
         out = SCALING_FIT;
@@ -743,8 +742,6 @@ void WallpaperManager::applyAudioRequest([[maybe_unused]] EngineContext& ctx, co
                       .c_str());
 }
 
-// Applies the options a running wallpaper takes without a reload. Scaling only goes to the same wallpaper or a
-// request without a path; a switch to another wallpaper applies it when that wallpaper loads.
 void WallpaperManager::applyLiveSettings(EngineContext& ctx, const SwitchRequest& request) {
     if (request.has_fps) ctx.fps_limit = request.fps;
 
@@ -771,7 +768,6 @@ void WallpaperManager::applyLiveSettings(EngineContext& ctx, const SwitchRequest
 void WallpaperManager::setPaused(bool paused) {
     if (paused == paused_) return;
     paused_ = paused;
-    // Audio stops at once, also while a new wallpaper is still loading.
     AudioEngine::instance().setPaused(paused);
     redraw_due_ = true;
     if (paused) return;
@@ -782,7 +778,6 @@ void WallpaperManager::setPaused(bool paused) {
 
 void WallpaperManager::freezeIfSettled() {
     if (!paused_) return;
-    // Work in progress keeps the new wallpaper running; it is paused once, when the work settles.
     if (hasPendingWork()) {
         frozen_applied_ = false;
         return;
@@ -799,7 +794,6 @@ bool WallpaperManager::hasPendingWork() const {
     return web && !web->firstFrameSeen();
 }
 
-// Returns the flag and clears it, so each frame consumes it once.
 static bool takeFlag(bool& flag) {
     const bool value = flag;
     flag = false;

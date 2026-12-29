@@ -26,7 +26,6 @@ class WebWallpaper : public Scene2DWallpaper {
     void pause() override;
     void resume() override;
     void clear() override;
-    // False until the page has painted its first frame.
     bool firstFrameSeen() const {
         return first_frame_seen_;
     }

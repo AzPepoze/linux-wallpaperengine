@@ -92,7 +92,6 @@ constexpr CliOption kDisplay[] = {
     kSentinel,
 };
 
-// The transition choices come from the catalog: none and random, then every effect name in index order.
 std::string transitionChoices() {
     std::string choices = "none|random";
     for (int index = 0; index < lwe::transition::effectCount(); ++index) {

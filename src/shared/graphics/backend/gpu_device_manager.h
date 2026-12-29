@@ -30,7 +30,6 @@ class LWE_HOST_API GpuDeviceManager {
 
     void init();
     const std::vector<GpuDeviceInfo>& getDevices() const;
-    // One selector per GPU for --gpu: its name, or its PCI id when two GPUs share a name.
     std::vector<std::string> selectors() const;
     bool selectGpu(const std::string& selector);
     const GpuDeviceInfo& getSelectedGpu() const;
