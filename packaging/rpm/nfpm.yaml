@@ -1,5 +1,4 @@
-# Read by packaging/shared/lib/nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy,
-# and replaces the soname line near the end with the sonames the binary needs.
+# Read by packaging/shared/lib/nfpm.sh, which fills the @VERSION@ and @STAGE@ placeholders into a temporary copy.
 name: linux-wallpaperengine
 arch: amd64
 platform: linux
@@ -37,6 +36,5 @@ depends:
   - libwayland-client
   - libxkbcommon
   - systemd-libs
-  @SONAME_DEPENDS@
 recommends:
   - qt6-qtwebengine

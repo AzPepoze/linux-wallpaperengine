@@ -45,10 +45,21 @@ jobs:
           VERSION="$(packaging/shared/lib/version.sh)"
           mkdir -p dist
           packaging/tarball/build.sh "$VERSION" "$RUNNER_TEMP/stage" dist
+      - name: Package rpm
+        # From the portable stage, so one rpm works on every Fedora version whatever its FFmpeg is.
+        run: |
+          VERSION="$(packaging/shared/lib/version.sh)"
+          mkdir -p dist-rpm
+          packaging/shared/lib/nfpm.sh rpm "$VERSION" "$RUNNER_TEMP/stage" dist-rpm
       - uses: actions/upload-artifact@v7
         with:
           name: release-tarball
           path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-rpm
+          path: dist-rpm/
           if-no-files-found: error
 
   verify:
@@ -74,3 +85,29 @@ jobs:
           mkdir -p "$RUNNER_TEMP/tarball"
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/tarball"
           "$RUNNER_TEMP"/tarball/*/bin/linux-wallpaperengine --version
+
+  verify-rpm:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Nobara and other Fedora-based distros stay on the previous Fedora for months.
+        image: ['fedora:44', 'fedora:latest']
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-rpm
+          path: dist
+      - name: Install the rpm
+        run: dnf install -y ./dist/*.rpm
+      - name: Run --version
+        run: linux-wallpaperengine --version
+      - name: Check the web helper's libraries
+        # Built against Ubuntu's Qt, so Fedora's Qt must be new enough to load it.
+        run: |
+          dnf install -y qt6-qtwebengine
+          if ldd /usr/bin/linux-wallpaperengine-webrender | grep 'not found'; then
+            exit 1
+          fi

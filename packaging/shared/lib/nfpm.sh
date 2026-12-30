@@ -23,22 +23,10 @@ nfpm_binary() {
     echo "$dir/nfpm"
 }
 
-# The sonames of the libraries the binary loads from system packages that the rpm must require.
-readonly RPM_SONAME_PATTERN='^(libavcodec|libavformat|libavutil|libswscale|libswresample|libcjson|liblz4)\.so\.'
-
-# One nfpm depends item per needed soname, as an rpm capability (libavcodec.so.61()(64bit)); nfpm does not scan binaries like rpmbuild.
-write_rpm_soname_depends() {
-    local binary="$1" items="$2" sonames
-    sonames="$(readelf -d "$binary" | sed -n 's/.*(NEEDED).*Shared library: \[\(.*\)\].*/\1/p' | grep -E "$RPM_SONAME_PATTERN" || true)"
-    [[ -n "$sonames" ]] || die "no FFmpeg, cJSON or lz4 soname in $binary"
-    sed -e 's/$/()(64bit)/' -e 's/^/  - /' <<<"$sonames" > "$items"
-}
-
-# Fills @VERSION@ and @STAGE@ in the format's nfpm.yaml and swaps @SONAME_DEPENDS@ for the soname file (rpm only; deb has no such line).
+# Fills @VERSION@ and @STAGE@ in the format's nfpm.yaml.
 render_config() {
-    local format="$1" version="$2" stage="$3" sonames="$4" rendered="$5"
-    sed -e "s|@VERSION@|$version|g" -e "s|@STAGE@|$stage|g" \
-        -e "/@SONAME_DEPENDS@/{r $sonames" -e "d}" "$PACKAGING_DIR/$format/nfpm.yaml" > "$rendered"
+    local format="$1" version="$2" stage="$3" rendered="$4"
+    sed -e "s|@VERSION@|$version|g" -e "s|@STAGE@|$stage|g" "$PACKAGING_DIR/$format/nfpm.yaml" > "$rendered"
 }
 
 main() {
@@ -48,18 +36,12 @@ main() {
         *) die "format must be deb or rpm, not '$format'" ;;
     esac
     [[ -d "$stage/usr" ]] || die "stage has no usr/ folder: $stage"
-    local nfpm rendered sonames
+    local nfpm rendered
     nfpm="$(nfpm_binary)"
     mkdir -p "$outdir"
     rendered="$(mktemp)"
-    sonames="$(mktemp)"
-    trap "rm -f '$rendered' '$sonames'" EXIT
-    if [[ "$format" == rpm ]]; then
-        write_rpm_soname_depends "$stage/usr/bin/linux-wallpaperengine" "$sonames"
-    else
-        : > "$sonames"
-    fi
-    render_config "$format" "$version" "$(cd "$stage" && pwd)" "$sonames" "$rendered"
+    trap "rm -f '$rendered'" EXIT
+    render_config "$format" "$version" "$(cd "$stage" && pwd)" "$rendered"
     timed "$nfpm" package --config "$rendered" --packager "$format" --target "$outdir"
     compgen -G "$outdir/*.$format" >/dev/null || die "nfpm wrote no .$format file to $outdir"
 }
