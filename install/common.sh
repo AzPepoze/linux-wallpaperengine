@@ -10,7 +10,6 @@ readonly XMAKE_INSTALLER_URL=https://xmake.io/shget.text
 readonly RELEASE_TOOLS=(curl tar sha256sum)
 readonly RELEASE_ARCH=x86_64
 readonly TARBALL_ENDING="-${RELEASE_ARCH}.tar.gz"
-readonly SUMS_ENDING=SHA256SUMS
 readonly RELEASE_STEPS=4
 readonly GIT_STEPS=5
 readonly BAR_WIDTH=20
@@ -33,7 +32,6 @@ NATIVE_URL=""
 PACKAGE_FILE=""
 RELEASE_JSON=""
 TARBALL_URL=""
-SUMS_URL=""
 ASSET_NAME=""
 RELEASE_ROOT=""
 CLONE_DIR=""
@@ -200,8 +198,7 @@ find_release_urls() {
     start_step "Finding the latest release"
     RELEASE_JSON="$(fetch_release_json)"
     TARBALL_URL="$(find_asset_url "$TARBALL_ENDING")"
-    SUMS_URL="$(find_asset_url "$SUMS_ENDING")"
-    [[ -n "$TARBALL_URL" && -n "$SUMS_URL" ]] || die "$MSG_NO_RELEASE"
+    [[ -n "$TARBALL_URL" ]] || die "$MSG_NO_RELEASE"
 }
 
 # Sets NATIVE_URL to the release's native package for this distro. Leaves it empty for the tar.gz.
@@ -231,13 +228,30 @@ download_asset() {
     curl_with_retry -f "$progress" -o "$path" "$url" || die "Could not download $url"
 }
 
-# Checks the downloaded file $1 against its own SHA256SUMS line; a file with no line fails.
-verify_checksums() {
-    local file="$1" line
+# Prints the sha256 GitHub lists for the release asset at URL $1. Prints nothing when it lists none.
+release_asset_sha256() {
+    local url="$1" field digest=""
+    while IFS= read -r field; do
+        case "$field" in
+            '"digest"'*) digest="$(sed -n 's/.*"sha256:\([0-9a-f]\{64\}\)"$/\1/p' <<< "$field")" ;;
+            *"\"$url\"")
+                printf '%s\n' "$digest"
+                return 0
+                ;;
+            # Another asset's URL: its digest must not carry over to the next one.
+            *) digest="" ;;
+        esac
+    done < <(grep -oE '"(digest|browser_download_url)": *("[^"]*"|null)' <<< "$RELEASE_JSON")
+}
+
+# Checks the file downloaded from URL $1 against GitHub's sha256; a file with none fails.
+verify_checksum() {
+    local url="$1" file sha256
+    file="$(basename -- "$url")"
     start_step "Verifying checksums"
-    line="$(grep -E "^[0-9a-f]{64}  [*]?${file//./[.]}\$" "$TMP_DIR/SHA256SUMS" || true)"
-    [[ -n "$line" ]] || die "SHA256SUMS has no line for $file. Nothing was installed."
-    (cd "$TMP_DIR" && sha256sum -c - <<<"$line") || die "Checksum check failed. Nothing was installed."
+    sha256="$(release_asset_sha256 "$url")"
+    [[ -n "$sha256" ]] || die "GitHub lists no checksum for $file. Nothing was installed."
+    (cd "$TMP_DIR" && sha256sum -c - <<<"$sha256  $file") || die "Checksum check failed. Nothing was installed."
 }
 
 extract_release() {
@@ -280,8 +294,7 @@ install_native_release() {
     PACKAGE_FILE="$(basename -- "$NATIVE_URL")"
     start_step "Downloading the release"
     download_asset "$NATIVE_URL"
-    download_asset "$SUMS_URL"
-    verify_checksums "$PACKAGE_FILE"
+    verify_checksum "$NATIVE_URL"
     start_step "Installing $PACKAGE_FILE"
     cd "$TMP_DIR"
     install_release_package "./$PACKAGE_FILE" || die "Installing $PACKAGE_FILE failed. The output above shows why."
@@ -295,8 +308,7 @@ install_native_release() {
 install_tarball_release() {
     start_step "Downloading the release"
     download_asset "$TARBALL_URL"
-    download_asset "$SUMS_URL"
-    verify_checksums "$(basename -- "$TARBALL_URL")"
+    verify_checksum "$TARBALL_URL"
     start_step "Installing to $PREFIX"
     extract_release
     install_runtime_libs

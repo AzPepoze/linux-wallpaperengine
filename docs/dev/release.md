@@ -6,17 +6,16 @@ For maintainers: what CI builds, what a release publishes, and how to cut one.
 
 ## What CI builds
 
-Release builds run only when a `v*` tag is pushed. `release.yml` calls one workflow per package, `release-<job>.yml`.
+Release builds run when a `v*` tag is pushed. To build and check every package without publishing, run `release.yml` by hand on a branch: `gh workflow run release.yml --ref dev`. `release.yml` calls the workflows named `release-<job>.yml`. The `tarball` job also makes the `.rpm`.
 
 | Job | Container | Output |
 | --- | --- | --- |
 | `deb` | Ubuntu 26.04 | `.deb` package |
-| `rpm` | `fedora:latest` | `.rpm` package (system FFmpeg) |
 | `appimage` | Ubuntu 26.04 | `.AppImage` (portable) |
-| `tarball` | Ubuntu 26.04 | `.tar.gz` (portable) |
+| `tarball` | Ubuntu 26.04 | `.tar.gz` and `.rpm` package (portable) |
 | `arch` | `archlinux:latest` | `.pkg.tar.zst` |
 
-Each package workflow has a `build` job and a `verify` job. The `verify` job installs the package in a clean container and runs `--version`.
+Each package workflow has a `build` job and a `verify` job. The `verify` job installs the package in a clean container and runs `--version`. The `.rpm` is checked by `verify-rpm`, on Fedora 44 and the latest Fedora.
 
 ## Publish
 
@@ -24,7 +23,7 @@ Publish runs after every package workflow passes. The tag must be `v` plus the `
 
 | Step | What it does |
 | --- | --- |
-| Upload | Adds every package, the source tarball and `SHA256SUMS` to the GitHub release |
+| Upload | Adds every package and the source tarball to the GitHub release. The installer checks each download against the sha256 GitHub lists for it |
 | AppStream | Adds the release entry to the AppStream file on `dev` |
 | AUR | Runs after publish, in `release-aur.yml`. Pushes `linux-wallpaperengine-azpepoze-bin` and `linux-wallpaperengine-azpepoze-git` (needs the `AUR_SSH_PRIVATE_KEY` secret) |
 
