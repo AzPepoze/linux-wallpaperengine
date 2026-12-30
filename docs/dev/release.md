@@ -6,7 +6,7 @@ For maintainers: what CI builds, what a release publishes, and how to cut one.
 
 ## What CI builds
 
-Release builds run only when a `v*` tag is pushed. `release.yml` calls the workflows named `release-<job>.yml`. The `tarball` job also makes the `.rpm`.
+Release builds run when a `v*` tag is pushed. To build and check every package without publishing, run `release.yml` by hand on a branch: `gh workflow run release.yml --ref dev`. `release.yml` calls the workflows named `release-<job>.yml`. The `tarball` job also makes the `.rpm`.
 
 | Job | Container | Output |
 | --- | --- | --- |

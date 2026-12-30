@@ -3,6 +3,8 @@ name: release
 on:
   push:
     tags: ['v*']
+  # Run by hand to build and check every package. Nothing is published without a tag.
+  workflow_dispatch:
 
 permissions:
   contents: read
