@@ -20,7 +20,7 @@ readonly DEB_EXTRA_PACKAGES=(
     libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev fonts-dejavu-core
 )
 readonly ARCH_PACKAGES=(
-    base-devel xmake gcc pkgconf git cmake
+    base-devel xmake libatomic gcc pkgconf git cmake
     vulkan-icd-loader shader-slang libx11 libxcursor libxi libxrandr ffmpeg cjson lz4 libva libdrm
     wayland wayland-protocols libxkbcommon systemd qt6-webengine
     clang lld nasm unzip file
